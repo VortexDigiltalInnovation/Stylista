@@ -1,0 +1,32 @@
+{
+  "id": "./",
+  "name": "Stylista — Assistente di stile",
+  "short_name": "Stylista",
+  "lang": "it",
+  "description": "Armadio digitale, outfit, meteo e assistente di stile.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6eefa",
+  "theme_color": "#2e1a47",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
