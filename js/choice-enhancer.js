@@ -47,12 +47,16 @@
   ICON.imggrid=svg('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>');
   ICON.man=ICON.person;
   window.stylistaChoiceIcon=ICON;
-  const CAT={all:['Tutte','grid'],top:['Top','tshirt'],bottom:['Pantaloni','pants'],outerwear:['Capospalla','coat2'],shoes:['Scarpe','shoe'],full_body:['Interi','dress'],hat:['Cappelli','hat']};
-  const WARM={all:['Tutti','grid'],1:['Estivo','sun'],2:['Leggero','sundim'],3:['Medio','cloud2'],4:['Pesante','coat2'],5:['Invernale','snow']};
+  const CAT={all:['Tutte','grid'],top:['Top','tshirt'],knit:['Maglieria','layers'],bottom:['Bottom','pants'],outer:['Capispalla','coat2'],sets:['Completi','dress'],shoes:['Calzature','shoe'],base:['Intimo','square'],acc:['Accessori','hat'],outerwear:['Capospalla','coat2'],full_body:['Interi','dress'],hat:['Cappelli','hat']};
+  const WARM={all:['Tutti','grid'],1:['Molto fresco','sun'],2:['Leggero','sundim'],3:['Intermedio','cloud2'],4:['Caldo','coat2'],5:['Termico','snow']};
+  const FORMAL={all:['Tutte','grid'],1:['Sportivo','bolt'],2:['Casual','tshirt'],3:['Smart casual','sparkles'],4:['Business casual','shield'],5:['Formale','star']};
+  const FITCUT={slim:['Slim','fitslim'],regular:['Regular','fitreg'],oversize:['Relaxed','fitwide']};
+  const LAYERS={all:['Tutti','grid'],base:['Base','layers'],mid_layer:['Mid-layer','layers'],outer_layer:['Outer-layer','coat2'],stand_alone:['Stand-alone','square']};
   const FIT={all:['Tutti','star'],6:['6+','star'],7:['7+','star'],8:['8+','star'],9:['9+','star']};
   const CONFIG={
     filterCategorySelect:CAT,manualCategory:CAT,editCategorySelect:CAT,
     filterWarmthSelect:WARM,manualWarmth:WARM,editWarmthSelect:WARM,
+    filterFormalitySelect:FORMAL,editFormalitySelect:FORMAL,editFitSelect:FITCUT,filterLayerSelect:LAYERS,
     filterFitScoreSelect:FIT,outfitMinFitSelect:FIT,
     outfitWarmthFilterSelect:{all:['Tutti','grid'],lte_2:['Leggero','sun'],lte_3:['Fino a medio','cloud2'],gte_3:['Medio+','coat2'],gte_4:['Pesante+','snow'],_only:true},
     sortWardrobeSelect:{inserted:['Recenti','clock'],fit_desc:['Fit alto','trendup'],fit_asc:['Fit basso','trenddown'],warmth_desc:['Più caldi','flame'],warmth_asc:['Più leggeri','sun']},
@@ -71,7 +75,7 @@
     makeupFinish:{soft:['Morbida','drop'],matte:['Opaca','square'],glossy:['Lucida','sparkles']},
     editAvailabilitySelect:{available:['Disponibile','check'],wash:['Da lavare','drop'],unavailable:['Non disponibile','ban']}
   };
-  const SCROLL_IDS=new Set(['filterCategorySelect','filterWarmthSelect','filterFitScoreSelect','sortWardrobeSelect']);
+  const SCROLL_IDS=new Set(['filterCategorySelect','filterWarmthSelect','filterFormalitySelect','filterLayerSelect','filterFitScoreSelect','sortWardrobeSelect']);
   (function collapseFilters(){const fb=document.querySelector('.filter-bar');if(fb&&!fb.closest('details')){const d=document.createElement('details');d.className='settings-group filters-details';const s=document.createElement('summary');s.textContent='Filtri e ordinamento';fb.before(d);d.append(s,fb);}})();
   const desc=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value');
   function autoLabel(opt){ return opt.textContent.trim().replace(/\s*\(.*$/,'').replace(/^gemini-/,'Gemini ').replace(/^openai\//,'').replace(/-flash/,' Flash').replace(/-pro/,' Pro').slice(0,26); }

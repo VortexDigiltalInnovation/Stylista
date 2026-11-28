@@ -1,0 +1,225 @@
+/* ==========================================================================
+   Stylista · Maison — linguaggio visivo da alta moda
+   Avorio & inchiostro (tema chiaro) · Noir & oro champagne (tema scuro)
+   Caricato dopo styles.css: ridefinisce variabili e componenti.
+   ========================================================================== */
+@font-face{font-family:'Bodoni Moda';font-style:normal;font-weight:400;font-display:swap;src:url(./fonts/bodoni-moda-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Bodoni Moda';font-style:normal;font-weight:500;font-display:swap;src:url(./fonts/bodoni-moda-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:'Bodoni Moda';font-style:normal;font-weight:600;font-display:swap;src:url(./fonts/bodoni-moda-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Bodoni Moda';font-style:italic;font-weight:400;font-display:swap;src:url(./fonts/bodoni-moda-latin-400-italic.woff2) format('woff2')}
+@font-face{font-family:'Bodoni Moda';font-style:italic;font-weight:500;font-display:swap;src:url(./fonts/bodoni-moda-latin-500-italic.woff2) format('woff2')}
+@font-face{font-family:'Jost';font-style:normal;font-weight:300;font-display:swap;src:url(./fonts/jost-latin-300-normal.woff2) format('woff2')}
+@font-face{font-family:'Jost';font-style:normal;font-weight:400;font-display:swap;src:url(./fonts/jost-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Jost';font-style:normal;font-weight:500;font-display:swap;src:url(./fonts/jost-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:'Jost';font-style:normal;font-weight:600;font-display:swap;src:url(./fonts/jost-latin-600-normal.woff2) format('woff2')}
+
+:root{
+  --font-display:'Bodoni Moda','Didot','Bodoni 72','Playfair Display',Georgia,'Times New Roman',serif;
+  --font-body:'Jost','Avenir Next','Helvetica Neue',Arial,sans-serif;
+  --bg:#f6f2ea; --surface:#fffdf9; --surface-2:#eee7da; --text:#14110f; --muted:#6c6256;
+  --accent:#14110f; --accent-hover:#3a332c; --gold:#8a6a33; --gold-line:#b8975a;
+  --ok:#476247; --warn:#8f6429; --err:#9b3b3b; --border:#d8cfbe; --hair:rgba(20,17,15,.16);
+  --btn-bg:#14110f; --btn-fg:#f6f2ea; --btn-hover-bg:#8a6a33; --btn-hover-fg:#fffdf9;
+  --radius:0px; --shadow:0 1px 0 rgba(20,17,15,.05),0 22px 44px -30px rgba(20,17,15,.35);
+  color-scheme:light;
+}
+html.dark-theme,body.dark-theme{
+  --bg:#0c0b0a; --surface:#151311; --surface-2:#1e1b18; --text:#f1ece2; --muted:#a39a8d;
+  --accent:#e4d3ac; --accent-hover:#f3e7c6; --gold:#d6bd88; --gold-line:#a98a52;
+  --ok:#8fb08f; --warn:#d9a95e; --err:#d98080; --border:#2d2924; --hair:rgba(241,236,226,.16);
+  --btn-bg:#e4d3ac; --btn-fg:#14110f; --btn-hover-bg:#f3e7c6; --btn-hover-fg:#14110f;
+  --shadow:0 1px 0 rgba(255,255,255,.03),0 24px 46px -28px rgba(0,0,0,.8);
+  color-scheme:dark;
+}
+html{-webkit-text-size-adjust:100%;background:var(--bg)}
+body{font-family:var(--font-body);font-weight:300;font-size:16px;line-height:1.55;letter-spacing:.01em;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+::selection{background:var(--gold-line);color:#fffdf9}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+a{color:var(--text);text-decoration-color:var(--gold-line);text-underline-offset:3px}
+
+/* ---------- Tipografia ---------- */
+h1,h2,h3,h4{font-family:var(--font-display);font-weight:500;letter-spacing:-.01em;line-height:1.08;color:var(--text)}
+h2{font-size:clamp(1.55rem,6vw,2.1rem)}
+h3{font-size:1.25rem}
+em{font-family:var(--font-display);font-style:italic;font-weight:400;color:var(--gold)}
+.sub,.hint,small{color:var(--muted);font-weight:300;font-size:.9rem}
+label{display:block;font-family:var(--font-body);font-size:.66rem;font-weight:500;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin:1.1rem 0 .2rem}
+.ui-kicker,.dc-kicker{font-size:.62rem;font-weight:500;letter-spacing:.34em;text-transform:uppercase;color:var(--gold)}
+
+/* ---------- Intestazione ---------- */
+header{border-bottom:1px solid var(--hair);padding:14px 0 16px;margin-bottom:6px;align-items:center}
+.brand-lockup{gap:14px;align-items:center}
+.brand-mark{width:42px;height:42px;border-radius:0;background:transparent;border:1px solid var(--text);color:var(--text);display:grid;place-items:center;font-family:var(--font-display);font-style:italic;font-weight:500;font-size:1.45rem;box-shadow:none}
+.brand-eyebrow{font-size:.56rem;letter-spacing:.36em;text-transform:uppercase;color:var(--gold);margin:0 0 2px;font-weight:500}
+header h1{margin:0;line-height:1;display:flex;align-items:baseline;gap:10px;font-size:1rem}
+.brand-word{font-family:var(--font-display);font-size:1.75rem;font-weight:500;letter-spacing:.03em;color:var(--text)}
+.app-version{font-size:.56rem;letter-spacing:.16em;color:var(--muted);border:0;background:none;padding:0}
+.theme-toggle,.icon-settings{width:40px;height:40px;border-radius:0;border:1px solid var(--hair);background:transparent;color:var(--text);display:grid;place-items:center;transition:background .25s,color .25s,border-color .25s}
+@media (hover:hover) and (pointer:fine){.theme-toggle:hover,.icon-settings:hover{background:var(--text);color:var(--bg);border-color:var(--text)}}
+
+/* ---------- Navigazione ---------- */
+.tabs{background:color-mix(in srgb,var(--bg) 90%,transparent);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:0;border-top:1px solid var(--hair);border-radius:0;gap:0;box-shadow:none}
+.tab-btn{border:0;border-radius:0;background:transparent;color:var(--muted);font-size:.58rem;font-weight:500;letter-spacing:.2em;text-transform:uppercase;box-shadow:none;position:relative;transition:color .25s}
+@media (hover:hover) and (pointer:fine){.tab-btn:hover{transform:none;color:var(--text)}}
+.tab-btn.active{background:transparent;color:var(--text);border:0;box-shadow:inset 0 2px 0 var(--gold-line)}
+.tab-btn .nav-icon svg{stroke-width:1.3}
+.tab-btn.active .nav-icon svg{stroke-width:1.5}
+.icon-accent{stroke:var(--gold-line)}
+
+/* ---------- Superfici ---------- */
+.card,.settings-group,details.card{background:var(--surface);border:1px solid var(--hair);border-radius:var(--radius);box-shadow:var(--shadow);position:relative}
+.card>h2:first-child,.card>h3:first-child{padding-bottom:.55rem;margin-bottom:.9rem;border-bottom:1px solid var(--hair)}
+.panel.active{animation:maisonIn .55s cubic-bezier(.2,.7,.2,1) both}
+@keyframes maisonIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.screen-intro h2,.home-section-title h2{font-size:clamp(1.9rem,8vw,2.7rem);font-weight:400}
+.home-section-title span{font-size:.62rem;letter-spacing:.3em;text-transform:uppercase;color:var(--gold)}
+.back-home{border:0;background:none;color:var(--muted);font-size:.62rem;letter-spacing:.24em;text-transform:uppercase;padding:0}
+@media (hover:hover) and (pointer:fine){.back-home:hover{color:var(--text)}}
+
+/* ---------- Pulsanti ---------- */
+button,.primary,.secondary,.danger{font-family:var(--font-body)}
+button.primary,.primary{background:var(--btn-bg);color:var(--btn-fg);border:1px solid var(--btn-bg);border-radius:0;box-shadow:none;font-size:.7rem;font-weight:500;letter-spacing:.22em;text-transform:uppercase;padding:1rem 1.5rem;transition:background .3s,color .3s,border-color .3s}
+@media (hover:hover) and (pointer:fine){button.primary:hover,.primary:hover{filter:none;background:var(--btn-hover-bg);border-color:var(--btn-hover-bg);color:var(--btn-hover-fg)}}
+button.secondary,.secondary{background:transparent;color:var(--text);border:1px solid var(--text);border-radius:0;box-shadow:none;font-size:.66rem;font-weight:500;letter-spacing:.2em;text-transform:uppercase;padding:.8rem 1.2rem;transition:background .3s,color .3s}
+@media (hover:hover) and (pointer:fine){button.secondary:hover,.secondary:hover{background:var(--text);color:var(--bg)}}
+button.danger,.danger{background:transparent;color:var(--err);border:1px solid var(--err);border-radius:0;font-size:.66rem;letter-spacing:.2em;text-transform:uppercase}
+@media (hover:hover) and (pointer:fine){button.danger:hover{background:var(--err);color:#fff}}
+button:disabled{opacity:.4}
+
+/* ---------- Campi ---------- */
+input,select,textarea{font-family:var(--font-body);font-weight:300;font-size:1rem;color:var(--text);background:transparent;border:0;border-bottom:1px solid var(--text);border-radius:0;padding:.65rem 0;box-shadow:none;transition:border-color .25s,box-shadow .25s}
+input::placeholder,textarea::placeholder{color:var(--muted);opacity:.7;font-style:italic;font-family:var(--font-display)}
+input:focus,select:focus,textarea:focus{outline:none;border-bottom-color:var(--gold);box-shadow:0 1px 0 var(--gold)}
+select{background-image:none;-webkit-appearance:none;appearance:none;padding-right:1.4rem;background:linear-gradient(45deg,transparent 50%,var(--text) 50%) right 8px center/5px 5px no-repeat,linear-gradient(-45deg,transparent 50%,var(--text) 50%) right 3px center/5px 5px no-repeat}
+input[type=checkbox],input[type=radio]{accent-color:var(--gold)}
+input[type=range]{accent-color:var(--gold);border:0}
+.checkbox-row{border:0;border-bottom:1px solid var(--hair);border-radius:0;background:transparent}
+
+/* ---------- Etichette, chip, indicatori ---------- */
+.badge{display:inline-block;background:transparent;color:var(--muted);border:1px solid var(--hair);border-radius:0;font-size:.58rem;font-weight:500;letter-spacing:.14em;text-transform:uppercase;padding:.28rem .5rem;margin:0 .25rem .25rem 0}
+.badge-shift{color:var(--gold);border-color:var(--gold-line)}
+.event-chips{gap:8px}
+.event-chip{background:transparent;color:var(--text);border:1px solid var(--hair);border-radius:0;font-size:.62rem;font-weight:500;letter-spacing:.2em;text-transform:uppercase;padding:.7rem .9rem;transition:all .25s}
+@media (hover:hover) and (pointer:fine){.event-chip:hover{border-color:var(--text)}}
+.event-chip.active{background:var(--text);color:var(--bg);border-color:var(--text)}
+.event-chip .icon,.event-chip svg{stroke-width:1.3}
+.dresscode-chip{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;margin:.7rem 0 0;padding:.6rem 0 .6rem .9rem;border-left:2px solid var(--gold-line);background:transparent}
+.dresscode-chip strong{font-family:var(--font-display);font-size:1.15rem;font-weight:500;color:var(--text)}
+.dresscode-chip .dc-sub{font-size:.72rem;letter-spacing:.08em;color:var(--muted)}
+.status{border-radius:0;border:0;border-left:2px solid var(--gold-line);background:var(--surface-2);font-size:.88rem}
+
+/* ---------- Home ---------- */
+.ui-welcome{display:grid;gap:1.4rem;padding:1.6rem 0 1.2rem;border-bottom:1px solid var(--hair);background:transparent;border-radius:0}
+.ui-welcome h2{font-size:clamp(2.7rem,14vw,4.4rem);font-weight:400;line-height:.92;letter-spacing:-.025em;margin:.6rem 0 1rem}
+.ui-welcome h2 em{font-weight:400}
+.ui-welcome p{max-width:36ch;color:var(--muted)}
+.ui-fashion .fashion-card{background:var(--surface-2);border:1px solid var(--hair);border-radius:0;box-shadow:var(--shadow);color:var(--muted);font-size:.58rem;letter-spacing:.22em;text-transform:uppercase}
+.ui-fashion .fashion-front svg path:first-child{fill:var(--text)}
+.ui-fashion .fashion-front svg path+path{stroke:var(--gold-line)}
+.ui-fashion .fashion-back svg path:first-child{fill:transparent;stroke:var(--gold-line)}
+.ui-fashion .fashion-back svg path+path{stroke:var(--gold-line)}
+.fashion-spark svg{stroke:var(--gold-line)}
+.ui-stats{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--hair);margin:0 0 1.2rem;background:transparent;border-radius:0;gap:0}
+.ui-stats>div{padding:1rem 0;text-align:left;border-left:1px solid var(--hair);padding-left:1rem;background:transparent}
+.ui-stats>div:first-child{border-left:0;padding-left:0}
+.ui-stats strong{display:block;font-family:var(--font-display);font-size:2.4rem;font-weight:400;line-height:1;color:var(--text)}
+.ui-stats span{font-size:.58rem;letter-spacing:.26em;text-transform:uppercase;color:var(--muted)}
+.home-shortcut{background:var(--surface);border:1px solid var(--hair);border-radius:0;box-shadow:none;transition:border-color .3s,transform .3s}
+@media (hover:hover) and (pointer:fine){.home-shortcut:hover{border-color:var(--gold-line);transform:translateY(-2px)}}
+.shortcut-symbol{border-radius:0;background:transparent;border:1px solid var(--hair);color:var(--text)}
+
+/* ---------- Armadio ---------- */
+.filter-bar{gap:14px 18px}
+.photo-tile,.item-card{background:var(--surface);border:1px solid var(--hair);border-radius:0;box-shadow:none;overflow:hidden;transition:border-color .3s,transform .3s}
+@media (hover:hover) and (pointer:fine){.photo-tile:hover,.item-card:hover{border-color:var(--gold-line);transform:translateY(-2px)}}
+.photo-tile img,.item-card img{border-radius:0;filter:saturate(.96)}
+.pt-cat,.pt-flag{border-radius:0;background:color-mix(in srgb,var(--bg) 88%,transparent);color:var(--text);border:1px solid var(--hair)}
+.item-body strong{font-family:var(--font-display);font-size:1.1rem;font-weight:500}
+
+/* ---------- Outfit ---------- */
+.outfit-card{background:var(--surface);border:1px solid var(--hair);border-top:2px solid var(--gold-line);border-radius:0;box-shadow:var(--shadow)}
+.outfit-header h3{font-size:1.6rem;font-weight:400}
+.piece-chip{background:transparent;border:0;border-bottom:1px solid var(--hair);border-radius:0;padding:.7rem 0}
+.piece-chip img{border-radius:0;border:1px solid var(--hair)}
+.piece-chip strong{font-family:var(--font-display);font-weight:500}
+.outfit-reason{font-family:var(--font-display);font-style:italic;font-size:1.05rem;color:var(--text);line-height:1.5}
+.layering-note{border-left:2px solid var(--gold-line);background:transparent;padding-left:.9rem}
+.rules-note{margin:1rem 0 .4rem;padding:.9rem 1rem;background:var(--surface-2);border-left:2px solid var(--gold-line)}
+.rules-note .rules-title{display:block;font-family:var(--font-display);font-size:1.05rem;font-weight:500;margin-bottom:.4rem}
+.rules-note ul{list-style:none;margin:0;padding:0;display:grid;gap:.35rem}
+.rules-note li{font-size:.84rem;line-height:1.45;padding-left:1.3rem;position:relative;color:var(--muted)}
+.rules-note li::before{position:absolute;left:0;top:0;font-weight:500}
+.rules-note .rule-ok{color:var(--ok)}.rules-note .rule-ok::before{content:'✓'}
+.rules-note .rule-hard{color:var(--err)}.rules-note .rule-hard::before{content:'×'}
+.rules-note .rule-soft{color:var(--warn)}.rules-note .rule-soft::before{content:'–'}
+.rules-note .rule-color{color:var(--gold)}.rules-note .rule-color::before{content:'◆';font-size:.6rem;top:.3em}
+.rules-note .rule-note::before{content:'·'}
+.missing-warn-text{color:var(--warn);font-size:.85rem}
+
+/* ---------- Finestre ---------- */
+dialog,.modal-content,.modal>div{background:var(--surface);color:var(--text);border:1px solid var(--hair);border-radius:0;box-shadow:0 40px 80px -30px rgba(0,0,0,.55)}
+dialog::backdrop,.modal{background:rgba(12,11,10,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.modal-footer{gap:10px}
+
+/* ---------- Trucco, camerino, guida ---------- */
+#makeupCanvas,.makeup-stage,.fitting-stage{border:1px solid var(--hair);border-radius:0}
+.guide-progress-track{background:var(--hair);height:2px;border-radius:0}
+#guideProgressFill{background:var(--gold-line);border-radius:0}
+#guideDock{background:var(--surface);border:1px solid var(--hair);border-radius:0;box-shadow:var(--shadow)}
+.guide-consent-box{border:1px solid var(--hair);border-radius:0;background:var(--surface-2)}
+details>summary{font-size:.66rem;font-weight:500;letter-spacing:.2em;text-transform:uppercase;color:var(--text);cursor:pointer}
+.json-box,pre{border-radius:0;border:1px solid var(--hair);background:var(--surface-2)}
+
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media print{.tabs,header,.theme-toggle{display:none!important}}
+
+/* ==========================================================================
+   Normalizzazioni globali (vincono sul CSS storico di styles.css)
+   ========================================================================== */
+*,*::before,*::after{border-radius:0!important}
+.onboarding-dots span,.tour-dots span,.assistant-fab{border-radius:50%!important}
+body,button,input,select,textarea{font-family:var(--font-body)!important}
+h1,h2,h3,h4,.brand-word,.brand-mark,.onboarding-card h2,.ui-stats strong,.dresscode-chip strong,.piece-chip strong,.item-body strong,.outfit-reason,.rules-title,em{font-family:var(--font-display)!important}
+.onboarding-overlay{background:rgba(12,11,10,.62);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.onboarding-card{background:var(--surface);color:var(--text);border:1px solid var(--hair);border-top:2px solid var(--gold-line);box-shadow:0 40px 80px -30px rgba(0,0,0,.6)}
+.onboarding-card h2{font-weight:400;font-size:clamp(1.8rem,8vw,2.4rem);line-height:1}
+.onboarding-card p{color:var(--muted)}
+.persona-chip{background:transparent;color:var(--text);border:1px solid var(--hair);font-size:.7rem;font-weight:500;letter-spacing:.22em;text-transform:uppercase;transition:all .25s}
+@media (hover:hover) and (pointer:fine){.persona-chip:hover{border-color:var(--text)}}
+.persona-chip.selected,.persona-chip.active,.persona-chip[aria-pressed="true"]{background:var(--text);color:var(--bg);border-color:var(--text)}
+.persona-icon{border:1px solid var(--hair);background:transparent}
+.onboarding-dots span{background:var(--hair)}
+.onboarding-dots span.active{background:var(--gold-line)}
+.assistant-fab{background:var(--btn-bg);color:var(--btn-fg);border:1px solid var(--gold-line);box-shadow:var(--shadow)}
+.choice{background:transparent;border:1px solid var(--hair);color:var(--text)}
+.choice.selected,.choice.active,.choice[aria-pressed="true"]{background:var(--text);color:var(--bg);border-color:var(--text)}
+
+#wardrobeCount{color:var(--gold);font-weight:500;margin-left:3px}
+:focus-visible,button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--gold)!important;outline-offset:3px}
+dialog::backdrop{background:rgba(12,11,10,.6)!important}
+
+button.icon-settings,a.icon-settings{background:transparent;color:var(--text);border:1px solid var(--hair);width:40px;height:40px;font-size:1rem}
+@media (hover:hover) and (pointer:fine){button.icon-settings:hover,a.icon-settings:hover{background:var(--text);color:var(--bg)}}
+.theme-toggle svg,.icon-settings svg{width:18px;height:18px}
+.ui-welcome{padding:1.7rem 1.25rem 1.5rem;border:1px solid var(--hair);background:var(--surface)}
+.ui-stats>div,.ui-stats>div:first-child{padding:1rem 0 1rem 1.25rem}
+.ui-fashion .fashion-card span{white-space:nowrap;font-size:.5rem;letter-spacing:.18em}
+
+.checkbox-row input[type="checkbox"]{width:44px!important;height:24px;background:transparent;border:1px solid var(--text)}
+.checkbox-row input[type="checkbox"]::after{top:3px;left:3px;width:16px;height:16px;background:var(--text);box-shadow:none}
+.checkbox-row input[type="checkbox"]:checked{background:var(--text)}
+.checkbox-row input[type="checkbox"]:checked::after{background:var(--bg);transform:translateX(20px)}
+.checkbox-row label,label.checkbox-row,label.checkbox-row span{text-transform:none;letter-spacing:.01em;font-size:.95rem;font-weight:300;color:var(--text);margin:0}
+input[type="file"]{width:100%;border:1px dashed var(--hair);padding:.8rem;font-size:.82rem;color:var(--muted)}
+input[type="file"]::file-selector-button{font:inherit;font-size:.62rem;font-weight:500;letter-spacing:.16em;text-transform:uppercase;background:transparent;color:var(--text);border:1px solid var(--text);padding:.55rem .9rem;margin-right:.9rem;cursor:pointer}
+.checkbox-row input[type="checkbox"]{padding:0;box-sizing:border-box;flex:0 0 44px}
+
+/* Capi dentro l'outfit: righe pulite immagine · testo · azione */
+.outfit-pieces{display:grid;gap:0;margin:.4rem 0 .8rem}
+.piece-chip{display:grid!important;grid-template-columns:56px 1fr auto;align-items:center;gap:14px;background:transparent!important;border:0;border-bottom:1px solid var(--hair);padding:.75rem 0;width:100%;box-sizing:border-box}
+.piece-chip:not(:has(img)){grid-template-columns:1fr auto}
+.piece-chip img{width:56px;height:68px;object-fit:cover;border:1px solid var(--hair)}
+.piece-chip strong{font-size:1.02rem;line-height:1.2;display:block}
+.piece-chip p{margin:.15rem 0 0;font-size:.78rem;color:var(--muted);letter-spacing:.04em}
+.piece-chip .swap-piece{padding:.55rem .75rem;font-size:.56rem;letter-spacing:.16em;white-space:nowrap}
+.checkbox-row input[type="checkbox"]{min-height:0!important;height:24px!important;max-height:24px;width:44px!important;min-width:44px}

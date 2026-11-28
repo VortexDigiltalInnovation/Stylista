@@ -256,6 +256,8 @@
         search: '',
         category: 'all',
         warmth: 'all',
+        formality: 'all',
+        layer: 'all',
         minFitScore: 'all',
         sortBy: 'inserted'
       },
@@ -730,6 +732,11 @@
       renderWardrobe();
     });
 
+    ['Formality', 'Layer'].forEach(name => {
+      const sel = document.getElementById('filter' + name + 'Select');
+      if (sel) sel.addEventListener('change', () => { state.filters[name.toLowerCase()] = sel.value; renderWardrobe(); });
+    });
+
     filterFitScoreSelect.addEventListener('change', () => {
       state.filters.minFitScore = filterFitScoreSelect.value;
       renderWardrobe();
@@ -744,6 +751,9 @@
       state.filters.search = '';
       state.filters.category = 'all';
       state.filters.warmth = 'all';
+      state.filters.formality = 'all';
+      state.filters.layer = 'all';
+      ['filterFormalitySelect', 'filterLayerSelect'].forEach(id => { const e = document.getElementById(id); if (e) e.value = 'all'; });
       state.filters.minFitScore = 'all';
       state.filters.sortBy = 'inserted';
       searchWardrobeInput.value = '';
@@ -760,7 +770,8 @@
       const tagged = state.wardrobe
         .map((item, idx) => ({ item, idx }))
         .filter(({ item }) => {
-          const itemCat = String(item.category || '').toLowerCase().trim();
+          if (!item.macro_category && window.StylistaStandards) window.StylistaStandards.enrich(item, item);
+          const itemCat = String(item.macro_category || item.category || '').toLowerCase().trim();
           const itemSubCat = String(item.sub_category || '').toLowerCase();
           const itemColor = String(item.primary_color || '').toLowerCase();
           const itemNote = String(item.suitability_note || '').toLowerCase();
@@ -769,14 +780,17 @@
 
           const matchSearch = !query || (
             itemSubCat.includes(query) ||
+            String(item.sub_family || '').toLowerCase().includes(query) ||
             itemColor.includes(query) ||
             itemNote.includes(query) ||
             itemCat.includes(query)
           );
           const matchCat = state.filters.category === 'all' || itemCat === state.filters.category;
+          const matchFormality = !state.filters.formality || state.filters.formality === 'all' || String(item.formality) === state.filters.formality;
+          const matchLayer = !state.filters.layer || state.filters.layer === 'all' || item.layering_role === state.filters.layer;
           const matchWarmth = state.filters.warmth === 'all' || itemWarmth === state.filters.warmth;
           const matchFitScore = state.filters.minFitScore === 'all' || (!Number.isNaN(itemFitScore) && itemFitScore >= minScore);
-          return matchSearch && matchCat && matchWarmth && matchFitScore;
+          return matchSearch && matchCat && matchWarmth && matchFitScore && matchFormality && matchLayer;
         });
 
       const sortBy = state.filters.sortBy || 'inserted';
@@ -858,23 +872,39 @@
       editItemId.value = '';
     }
 
+    function fillSubCategoryOptions(macroKey, selected) {
+      const sel = editSubCategoryInput;
+      sel.innerHTML = window.StylistaStandards.selectOptionsHtml(macroKey);
+      if (selected && ![...sel.options].some(o => o.value === selected)) {
+        const opt = document.createElement('option');
+        opt.value = selected; opt.textContent = selected + ' (personalizzata)';
+        sel.insertBefore(opt, sel.firstChild);
+      }
+      sel.value = selected || (sel.options[0] ? sel.options[0].value : '');
+    }
+    function applyLeafDefaults() {
+      const leaf = window.StylistaStandards.leafByLabel(editSubCategoryInput.value);
+      if (!leaf) return;
+      editWarmthSelect.value = String(leaf.warmth);
+      document.getElementById('editFormalitySelect').value = String(leaf.formality);
+      document.getElementById('editFiberSelect').value = leaf.fiber;
+      document.getElementById('editLayerSelect').value = leaf.layering;
+    }
+    editCategorySelect.addEventListener('change', () => { fillSubCategoryOptions(editCategorySelect.value, ''); applyLeafDefaults(); });
+    editSubCategoryInput.addEventListener('change', applyLeafDefaults);
+
     window.openEditItem = function(id) {
       const item = state.wardrobe.find(x => x.id === id);
       if (!item) return;
 
-      const normalizedCat = String(item.category || 'top').toLowerCase().trim();
-      const allowedCats = ['top', 'bottom', 'outerwear', 'shoes', 'full_body', 'hat'];
-      if (!allowedCats.includes(normalizedCat)) {
-        const opt = document.createElement('option');
-        opt.value = normalizedCat;
-        opt.textContent = normalizedCat;
-        editCategorySelect.appendChild(opt);
-      }
-
+      window.StylistaStandards.enrich(item, item);
+      const macroKey = item.macro_category || 'top';
       editItemId.value = item.id;
-      editCategorySelect.value = normalizedCat;
-      editSubCategoryInput.value = item.sub_category || '';
+      editCategorySelect.value = macroKey;
+      fillSubCategoryOptions(macroKey, item.sub_category || '');
       editColorInput.value = item.primary_color || '';
+      document.getElementById('editFormalitySelect').value = String(item.formality || 3);
+      document.getElementById('editFitSelect').value = item.fit_cut || 'regular';
 
       const warmthNum = Math.min(5, Math.max(1, Number(item.warmth_level) || 3));
       editWarmthSelect.value = String(warmthNum);
@@ -907,8 +937,10 @@
       const rawScore = Number(editFitScoreInput.value);
       const clampedScore = Number.isNaN(rawScore) ? 7 : Math.min(10, Math.max(1, Math.round(rawScore)));
       const clampedWarmth = Math.min(5, Math.max(1, Number(editWarmthSelect.value) || 3));
-      const cleanCategory = String(editCategorySelect.value || 'top').toLowerCase().trim();
-      const cleanSubCat = editSubCategoryInput.value.trim() || cleanCategory;
+      const macroKey = String(editCategorySelect.value || 'top');
+      const cleanSubCat = editSubCategoryInput.value.trim();
+      const leaf = window.StylistaStandards.leafByLabel(cleanSubCat);
+      const cleanCategory = leaf ? leaf.category : window.StylistaStandards.categoryFromMacro(macroKey);
       const cleanColor = editColorInput.value.trim() || 'n/d';
       const cleanNote = editSuitabilityNoteInput.value.trim();
       const cleanAvailability = ['available','wash','unavailable'].includes(editAvailabilitySelect.value) ? editAvailabilitySelect.value : 'available';
@@ -916,7 +948,11 @@
       state.wardrobe[idx] = {
         ...state.wardrobe[idx],
         category: cleanCategory,
-        sub_category: cleanSubCat,
+        macro_category: macroKey,
+        sub_family: leaf ? leaf.family : (state.wardrobe[idx].sub_family || ''),
+        sub_category: cleanSubCat || state.wardrobe[idx].sub_category,
+        formality: Math.min(5, Math.max(1, Number(document.getElementById('editFormalitySelect').value) || 3)),
+        fit_cut: document.getElementById('editFitSelect').value,
         primary_color: cleanColor,
         warmth_level: clampedWarmth,
         body_suitability_score: clampedScore,
@@ -1761,6 +1797,10 @@ async function perceptualHash(dataUrl) {
     }
 
     function normalizeCatalogMeta(raw, sourceLabel = '') {
+      const meta = normalizeCatalogMetaBase(raw, sourceLabel);
+      return window.StylistaStandards ? window.StylistaStandards.enrich(meta, raw || {}) : meta;
+    }
+    function normalizeCatalogMetaBase(raw, sourceLabel = '') {
       const allowedCats = ['top', 'bottom', 'outerwear', 'shoes', 'full_body', 'hat', 'accessories', 'intimo'];
       let cat = String(raw?.category || 'top').toLowerCase().trim();
       if (!allowedCats.includes(cat)) {
@@ -1828,7 +1868,7 @@ async function perceptualHash(dataUrl) {
         };
       }
 
-      const sysJson = 'Rispondi ESCLUSIVAMENTE con un JSON valido contenente category, sub_category, primary_color, warmth_level, formality, fit_cut, fiber, layering_role, body_suitability_score, suitability_note.';
+      const sysJson = 'Rispondi ESCLUSIVAMENTE con un JSON valido contenente category, macro_category, sub_family, sub_category, primary_color, warmth_level, formality, fit_cut, fiber, layering_role, body_suitability_score, suitability_note.';
 
       if (mode === 'all_available_auto') {
         const { results, failures, breakdown, usedProvidersLabel } = await runAllAvailableAIs({
@@ -2454,9 +2494,8 @@ Restituisci un oggetto JSON con:
             <div>
               <strong>${escapeHtml(item.sub_category || item.category)}</strong>
               <div style="margin-top:4px;">
-                <span class="badge">${escapeHtml(item.category || '-')}</span>
+                ${window.StylistaStandards.itemBadges(item)}
                 <span class="badge">${escapeHtml(item.primary_color)}</span>
-                <span class="badge">Calore ${item.warmth_level}/5</span>
                 <span class="badge">${item.availability === 'wash' ? 'Da lavare' : item.availability === 'unavailable' ? 'Non disponibile' : 'Disponibile'}</span>
                 <span class="badge">Fit ${item.body_suitability_score}/10</span>
                 ${item.catalogSource ? `<span class="badge badge-shift">${escapeHtml(item.catalogSource)}</span>` : ''}
@@ -2487,6 +2526,8 @@ Restituisci un oggetto JSON con:
       type: 'OBJECT',
       properties: {
         category: { type: 'STRING' },
+        macro_category: { type: 'INTEGER' },
+        sub_family: { type: 'STRING' },
         sub_category: { type: 'STRING' },
         primary_color: { type: 'STRING' },
         warmth_level: { type: 'INTEGER' },
@@ -2524,15 +2565,15 @@ Restituisci un oggetto JSON con:
 Profilo fisico utente: ${profileContext}
 Restituisci un JSON con:
 - category (top | bottom | outerwear | shoes | full_body | hat | accessories | intimo — regole: full_body per smoking/tuxedo, completi, tute intere, abiti, jumpsuit, salopette; hat per cappelli, berretti; accessories per sciarpe, cinture, cravatte, borse, guanti; intimo per slip, boxer, reggiseno, calze, collant, maglie termiche)
-- sub_category (vocabolario Guida Catalogazione: top: t-shirt, polo, canotta, camicia classica/Oxford/denim/lino, blusa, body; maglieria: maglione, dolcevita, cardigan, gilet, felpa, pile; bottom: chino, pantalone sartoriale, cargo, palazzo, velluto a coste, jeans, bermuda, shorts; outerwear: blazer, bomber, overshirt, trench, cappotto, parka, piumino; full_body: abito spezzato, abito completo, smoking, tuta, jumpsuit; shoes: sneakers, Oxford, Derby, mocassini, ballerine, décolleté, Chelsea boots, stivali, running; hat: beanie, cappello visiera, cappello elegante; accessories: sciarpa, foulard, cravatta, papillon, cintura, borsa, zaino; intimo: slip, boxer, reggiseno, calzini, collant, maglia termica)
+${window.StylistaStandards.promptBlock()}
 - primary_color
 - warmth_level (1 = Molto Fresco >28°C, 2 = Leggero 22-28°C, 3 = Intermedio 15-22°C, 4 = Caldo 5-15°C, 5 = Termico <5°C)
 - formality (1 = Sportivo/Casa, 2 = Casual, 3 = Smart Casual, 4 = Business Casual, 5 = Formale/Cerimonia)
-- fit_cut (slim | regular | oversize)
+- fit_cut (slim = Slim/Aderente | regular = Regular/Standard | oversize = Relaxed/Oversize)
 - Armocromia (Guida Catalogazione): considera sottotono, valore, contrasto, intensità della palette (color_season). Colori vicino al viso (camicie, giacche, cravatte, sciarpe) devono appartenere alla palette stagionale; capo fuori palette ammesso solo nella parte bassa. Nero puro solo per Inverno; altre stagioni bilanciare con punto di bianco vicino al viso (bianco latte Estate, panna Autunno, avorio Primavera).
 - Palette: Inverno (nero, bianco ottico, blu notte, grigio antracite, borgogna, verde smeraldo, rosso ciliegia, blu reale; argento/oro bianco/platino), Estate (blu avio, grigio perla, tortora freddo, bianco latte, azzurro polvere, rosa cipria, lavanda, verde salvia; argento satinato/oro bianco), Autunno (cammello, testa di moro, verde oliva, verde bosco, terracotta, senape, ottanio, bianco panna; oro giallo/bronzo/rame/ottone), Primavera (beige caldo, avorio, blu navy luminoso, corallo, pesca, verde mela, turchese, giallo girasole; oro giallo/oro rosa).
-- fiber (naturale_estiva | naturale_invernale | sintetica_tecnica | mista)
-- layering_role (base | mid_layer | outer_layer | stand_alone)
+- fiber (naturale_estiva = cotone/lino | naturale_invernale = lana/cashmere | sintetica_tecnica = poliestere/nylon/Gore-Tex | mista)
+- layering_role (base = a contatto con la pelle | mid_layer = isolamento termico | outer_layer = protezione esterna | stand_alone = pezzo unico)
 - body_suitability_score (1-10 rispetto al profilo)
 - suitability_note (max 12 parole).`;
 
@@ -3229,6 +3270,20 @@ Non includere scatole, grucce vuote o sfondi generici se non contengono un capo 
         });
         card.append(pieces);
         const reason=readableAiText(outfit.rationale);if(reason)card.append(el('p',reason,'outfit-reason'));
+        try{
+          const outfitItems=ids.map(id=>byId[id]).filter(Boolean);
+          const rep=window.stylistaOutfitReport&&window.stylistaOutfitReport(outfitItems,ctx.occasion||document.getElementById('occasionInput').value);
+          if(rep&&outfitItems.length){
+            const box=el('div',undefined,'rules-note');
+            box.append(el('strong','Codice '+rep.det.label+' · '+rep.det.sub+(rep.avg?' · formalità media '+rep.avg.toFixed(1)+'/5':''),'rules-title'));
+            const list=el('ul');
+            if(!rep.check.issues.length)list.append(el('li','Rispetta le regole del codice: formalità, galateo e calzature coerenti.','rule-ok'));
+            rep.check.issues.forEach(i=>list.append(el('li',i.text,i.level==='hard'?'rule-hard':'rule-soft')));
+            rep.color.forEach(t=>list.append(el('li',t,'rule-color')));
+            rep.det.notes.forEach(t=>list.append(el('li',t,'rule-note')));
+            box.append(list);card.append(box);
+          }
+        }catch(e){console.warn('Rapporto regole',e);}
         const layers=readableAiText(outfit.layering_and_shift_note);if(layers){const block=el('div',undefined,'layering-note');block.append(el('strong','Durante la giornata'),el('p',layers));card.append(block);}
         if(missing)card.append(el('p','Alcuni capi di questo outfit non sono più nell’armadio.','missing-warn-text'));
         if(unavailable)card.append(el('p','Questo outfit include capi da lavare o non disponibili oggi.','missing-warn-text'));
@@ -3295,6 +3350,7 @@ Armadio disponibile (JSON): ${JSON.stringify(compactWardrobe)}.
 
 Se meteo attuale o evoluzione ore mancano, deduci una stima realistica per l'occasione e l'armadio disponibile (es. temperatura mite/mezza stagione), indicandola chiaramente.
 Regole sport: per sport, allenamento, palestra o corsa usa tuta (full_body sportivo), felpa, jogger, leggings, t-shirt e sneaker; mai smoking, camicie, blazer o scarpe eleganti.
+${window.stylistaDressCodePrompt ? window.stylistaDressCodePrompt(occasion) : ''}
 Regole formalità: per sera, cerimonia, eventi eleganti e lavoro NON proporre mai pantaloncini, bermuda, canotte, costumi, infradito/ciabatte, tute sportive né capi con formality 1-2; usa capi con formality 4-5. Con uno smoking, completo o abito (full_body formale) usalo come base con scarpe eleganti; se mancano capi adatti dichiaralo in missing_items_note.
 Regole categorie: i capi full_body (smoking, completo, tuta intera, abito, jumpsuit) sono outfit interi e NON vanno abbinati a top o bottom (puoi aggiungere scarpe, capospalla, cappello). Se esiste un capo full_body coerente con l'occasione, almeno una delle due proposte deve usarlo. I capi hat (cappelli) vanno inseriti, al massimo uno per outfit, quando coerenti con meteo, formalità e stile: almeno una proposta deve includerne uno se disponibile.
 Restituisci un JSON con:
@@ -3425,6 +3481,7 @@ Regole:
 - Rispetta il profilo fisico come vincolo esplicito: privilegia capi con body_suitability_score alto (7-10 quando disponibili), coerenti con fit_preference e color_season; evita capi con adeguatezza bassa salvo necessità. Comfort e preferenze dell'utente hanno precedenza sulle convenzioni sulla forma del corpo; se non trovi capi coerenti, dichiaralo in missing_items_note.
 - Non inventare mai ID non presenti nell'elenco.
 - Capi full_body (smoking, completo, tuta intera, abito, jumpsuit): sono outfit interi, NON abbinarli a top o bottom; puoi aggiungere scarpe, capospalla e cappello. Se nell'armadio c'è un capo full_body coerente con l'occasione (smoking per sera o cerimonia, tuta soprattutto per sport o relax (e, con minore priorità, per una giornata informale), abito o completo per lavoro o eventi), almeno UNA delle due proposte deve basarsi su di esso; l'altra può usare capi separati.
+${window.stylistaDressCodePrompt ? window.stylistaDressCodePrompt(occasion) : ''}
 - Coerenza di formalità: rispetta il campo formality di ogni capo. Per sera, cerimonia, eventi eleganti e lavoro NON proporre mai pantaloncini, bermuda, canotte, costumi, infradito/ciabatte, tute sportive né capi con formality 1-2; usa capi con formality 4-5. Se nell'armadio c'è uno smoking, un completo o un abito (full_body con formality alta), proponilo come base con scarpe eleganti. Se mancano capi adatti, dichiaralo in missing_items_note invece di forzare un capo casual.
 - Per sport, allenamento, palestra o corsa usa capi sportivi e comodi (tuta, felpa, jogger, leggings, t-shirt, sneaker, running). Se c'è una tuta (full_body sportiva) proponila come base, con scarpe da ginnastica. NON proporre smoking, camicie, blazer, abiti o scarpe eleganti.
 - Cappelli (category hat): se nell'armadio c'è un cappello coerente con occasione, formalità, colori e meteo, almeno UNA delle due proposte deve includerlo (mai due cappelli nello stesso outfit). Cappello caldo (warmth alto) per il freddo, leggero per il sole; cappello elegante solo per occasioni eleganti, cappellino sportivo per sport e casual.
@@ -3472,6 +3529,15 @@ Regole:
       updateKeyStatusSummary();
       document.getElementById('privacyStatus').textContent = 'Chiavi rimosse dal browser. Le chiavi non sono state revocate presso i fornitori.';
     });
+    const manualCat = document.getElementById('manualCategory'), manualSub = document.getElementById('manualSubCategory');
+    function applyManualDefaults() {
+      const leaf = window.StylistaStandards.leafByLabel(manualSub.value);
+      if (leaf) document.getElementById('manualWarmth').value = String(leaf.warmth);
+    }
+    function fillManualSub() { manualSub.innerHTML = window.StylistaStandards.selectOptionsHtml(manualCat.value); applyManualDefaults(); }
+    manualCat.addEventListener('change', fillManualSub);
+    manualSub.addEventListener('change', applyManualDefaults);
+    fillManualSub();
     document.getElementById('manualGarmentForm').addEventListener('submit', async (event) => {
       event.preventDefault();
       const form = event.currentTarget;
@@ -3482,7 +3548,7 @@ Regole:
       try {
         const name = document.getElementById('manualName').value.trim();
         const color = document.getElementById('manualColor').value.trim();
-        if (!name || !color) throw new Error('Inserisci nome e colore.');
+        if (!color) throw new Error('Inserisci il colore.');
         const file = document.getElementById('manualPhoto').files[0];
         let imageDataUrl = null;
         const id = 'item_' + crypto.randomUUID();
@@ -3493,9 +3559,10 @@ Regole:
           imageId = 'img_' + id;
           await saveImageToIDB(imageId, imageDataUrl);
         }
-        const item = {id, imageId, imageDataUrl, ...normalizeCatalogMeta({
-          category: document.getElementById('manualCategory').value,
-          sub_category: name, primary_color: color,
+        const manualLeaf = window.StylistaStandards.leafByLabel(document.getElementById('manualSubCategory').value);
+        const item = {id, imageId, imageDataUrl, display_name: name, ...normalizeCatalogMeta({
+          category: manualLeaf ? manualLeaf.category : window.StylistaStandards.categoryFromMacro(document.getElementById('manualCategory').value),
+          sub_category: manualLeaf ? manualLeaf.label : (name || 'Capo'), primary_color: color,
           warmth_level: document.getElementById('manualWarmth').value,
           body_suitability_score: 5,
           suitability_note: 'Inserimento manuale: punteggio neutro, non valutato dall’AI.',
@@ -3503,7 +3570,7 @@ Regole:
         }, 'Manuale')};
         state.wardrobe.push(item);
         try { persistWardrobeMeta(); } catch (err) { state.wardrobe.pop(); throw err; }
-        renderWardrobe(); renderSavedOutfits(); form.reset();
+        renderWardrobe(); renderSavedOutfits(); form.reset(); fillManualSub();
         setStatus(status, 'Capo salvato localmente, senza invio ai servizi AI.', 'ok');
       } catch (err) {
         if (imageId) { try { await deleteImageFromIDB(imageId); } catch {} }
@@ -4722,6 +4789,11 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
         new Promise(resolve => setTimeout(resolve, 8000))
       ]);
       await migrateAndHydrateWardrobe();
+      try {
+        let changed = false;
+        state.wardrobe.forEach(it => { if (!it.macro_category) { window.StylistaStandards.enrich(it, it); changed = true; } });
+        if (changed) persistWardrobeMeta();
+      } catch (e) { console.warn('Allineamento alla tassonomia non riuscito', e); }
       renderProfile();
       renderWardrobe();
       renderSavedOutfits();

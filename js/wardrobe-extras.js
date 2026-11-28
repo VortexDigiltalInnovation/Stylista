@@ -40,15 +40,18 @@
   const themeBtn = document.getElementById('themeToggleBtn');
   const themeColorMeta = document.querySelector('meta[name="theme-color"]');
   function applyTheme(theme) {
-    document.body.classList.toggle('light-theme', theme === 'light');
-    if (themeBtn) themeBtn.innerHTML = theme === 'light' ? window.stylistaIcon('sun',18) : window.stylistaIcon('moon',18);
-    if (themeColorMeta) themeColorMeta.setAttribute('content', theme === 'light' ? '#f5f6f8' : '#0f1115');
+    // Avorio (chiaro, predefinito) e Noir (scuro): la classe dark-theme attiva la palette nera e oro
+    document.body.classList.remove('light-theme');
+    document.body.classList.toggle('dark-theme', theme === 'dark');
+    document.documentElement.classList.toggle('dark-theme', theme === 'dark');
+    if (themeBtn) themeBtn.innerHTML = theme === 'dark' ? window.stylistaIcon('sun',18) : window.stylistaIcon('moon',18);
+    if (themeColorMeta) themeColorMeta.setAttribute('content', theme === 'dark' ? '#0c0b0a' : '#f6f2ea');
   }
-  let theme = 'dark';
-  try { theme = localStorage.getItem(THEME_KEY) || 'dark'; } catch {}
+  let theme = 'light';
+  try { theme = localStorage.getItem(THEME_KEY) || 'light'; } catch {}
   applyTheme(theme);
   if (themeBtn) themeBtn.addEventListener('click', function(){
-    theme = theme === 'light' ? 'dark' : 'light';
+    theme = theme === 'dark' ? 'light' : 'dark';
     try { localStorage.setItem(THEME_KEY, theme); } catch {}
     applyTheme(theme);
   });
@@ -76,7 +79,9 @@
     if (formality === 'dark') base = DARK.some(k => c.includes(k)) ? 1.6 : 0.7;
     else if (formality === 'light') base = LIGHT.some(k => c.includes(k)) ? 1.6 : 0.8;
     else if (formality === 'neutral') base = (DARK.some(k => c.includes(k)) || LIGHT.some(k => c.includes(k))) ? 1.4 : 0.9;
-    if (profile && profile.color_season) {
+    if (profile && profile.color_season && window.StylistaDressCode && window.StylistaDressCode.seasonOf(profile)) {
+      base *= window.StylistaDressCode.colorWeight(item, profile); // armocromia: palette vicino al viso, libertà lontano dal viso
+    } else if (profile && profile.color_season) {
       const s = String(profile.color_season).toLowerCase();
       const isWarm = /primavera|autunno|cald/.test(s);
       const isCool = /estate|inverno|fredd/.test(s);
@@ -125,6 +130,10 @@
     note.text = (note.rain ? window.stylistaIcon('rain',14)+' Possibili piogge (' + note.maxPrecip + '%): incluso outerwear. ' : '') +
                 (note.cold ? window.stylistaIcon('coat',14)+' Fa freddo (' + note.avgT + '°C percepiti): privilegiati capi più pesanti. ' : '') +
                 (!note.rain && !note.cold ? window.stylistaIcon('cloud',14)+' Meteo mite (' + note.avgT + '°C percepiti).' : '');
+    if (window.StylistaDressCode && window.StylistaStandards) {
+      note.level = window.StylistaDressCode.thermalForTemp(note.avgT);
+      note.text += ' Livello termico consigliato ' + note.level + '/5 (' + window.StylistaStandards.THERMAL[note.level] + ').';
+    }
     return note;
   }
   function suggestEvent() {
@@ -267,11 +276,12 @@
     try { salt = parseInt(localStorage.getItem('daily_outfit_salt')||'0',10)||0; } catch {}
     const rand = seededRandom([...dayKey].reduce((a,c)=>a+c.charCodeAt(0),0) + salt*7919);
     const boost = wh ? wh.warmthBoost : 0;
-    const warmthOk = it => it.warmth_level == null || (it.warmth_level >= ev.warmth[0] && it.warmth_level <= Math.min(5, ev.warmth[1] + boost));
-    const FORMAL_TARGET = { cerimonia:5, sera:4, lavoro:3.5, giorno:3, casual:2, sport:1.5, casuale:3 };
+    const tLevel = (wh && window.StylistaDressCode) ? window.StylistaDressCode.thermalForTemp(wh.avgT) : null; // livello termico 1-5 dal meteo
+    const warmthOk = it => it.warmth_level == null || (tLevel ? Math.abs(it.warmth_level - tLevel) <= 1 : (it.warmth_level >= ev.warmth[0] && it.warmth_level <= Math.min(5, ev.warmth[1] + boost)));
+    const FORMAL_TARGET = { cerimonia:5, sera:4.5, lavoro:4, giorno:3, casual:2, sport:1, casuale:3 }; // scala Guida Codici di Abbigliamento
     const targetF = Math.max(...String(effectiveEvent).split('+').map(k => FORMAL_TARGET[k] != null ? FORMAL_TARGET[k] : 3));
     const itemFormality = it => { const f = Number(it.formality); if (Number.isFinite(f) && f > 0) return f; const s = String(it.sub_category||'').toLowerCase(); if (/(smoking|tuxedo|abito da sera|gown|oxford|papillon)/.test(s)) return 5; if (/(tuta|jogger|felpa|sneaker|canott|short|pantaloncin|cappellino|k-way)/.test(s)) return 1.5; return 3; };
-    const affinity = it => { const d = Math.abs(itemFormality(it) - targetF); return d <= 0.5 ? 1.9 : d <= 1 ? 1.4 : d <= 1.5 ? 1 : d <= 2 ? 0.45 : d <= 3 ? 0.2 : 0.06; };
+    const affinity = it => { const d = Math.abs(itemFormality(it) - targetF); return d <= 0.5 ? 1.9 : d <= 1 ? 1.4 : d <= 1.5 ? 1 : d <= 2 ? 0.45 : d <= 3 ? 0.12 : 0.03; };
     const formalityBoost = it => { let a = affinity(it); if (evLevel==='sport' && window.stylistaSporty(it)) a *= 1.5; return a; };
     const score = it => ((warmthOk(it) || (evLevel==='sport' && window.stylistaSporty(it)))
       ? colorScore(it, ev.formality, profile) * fitScore(it, profile) * (wh && wh.cold && (it.warmth_level||0) >= 4 ? 1.5 : 1)
@@ -279,7 +289,13 @@
     const evLevel = (evHas(effectiveEvent,'sera') || evHas(effectiveEvent,'cerimonia')) ? 'very' : (evHas(effectiveEvent,'lavoro') ? 'formal' : (evHas(effectiveEvent,'sport') ? 'sport' : ''));
     const baseWardrobe = evLevel ? window.stylistaFormalFilter(wardrobe, evLevel) : wardrobe;
     const catOf = it => { const inf = window.stylistaInferCategory && window.stylistaInferCategory(String(it.sub_category||'')); return (inf==='full_body' || inf==='hat') ? inf : it.category; };
-    const byCat = c => baseWardrobe.filter(it => catOf(it) === c);
+    // Tetto di formalità dai codici informali (Guida ai Codici): Sport ≤2, Casual ≤3, Giorno/Smart Casual ≤4
+    const ceilingFor = evHas(effectiveEvent,'sport') ? 2 : (evHas(effectiveEvent,'casual') ? 3 : (evHas(effectiveEvent,'giorno') ? 4 : 5));
+    const byCat = c => {
+      const all = baseWardrobe.filter(it => catOf(it) === c);
+      const within = all.filter(it => ['accessories','intimo','hat'].includes(it.category) || itemFormality(it) <= ceilingFor);
+      return within.length ? within : all;
+    };
     const pieces = [];
     const top = pickAvailable(byCat('top'), rand, score);
     const bottom = pickAvailable(byCat('bottom'), rand, score);
@@ -362,6 +378,16 @@
   }
   function clearHomeOcc(){ const h = document.getElementById('homeOccasionInput'); if (h) h.value = ''; }
   function eventKeysFromText(t){
+    // Prima il riconoscimento del codice di abbigliamento (Guida ai Codici): White/Black Tie e Formal = cerimonia (+ sera),
+    // Cocktail = sera, Business Casual = lavoro, Smart Casual = giorno/sera, Casual, Sport.
+    if (window.stylistaDetectDressCode) {
+      const d = window.stylistaDetectDressCode(t);
+      if (d.known) {
+        const evening = d.flags.evening;
+        const map = { white_tie:['cerimonia','sera'], black_tie:['cerimonia','sera'], formal: evening ? ['cerimonia','sera'] : ['cerimonia'], cocktail:['sera'], business_casual:['lavoro'], smart_casual: evening ? ['sera'] : ['giorno'], casual:['casual'], sport:['sport'] };
+        return map[d.id].slice();
+      }
+    }
     t = String(t || '').toLowerCase(); const keys = [];
     if (/(cerimonia|matrimonio|nozze|gala|battesimo|laurea|comunione)/.test(t)) keys.push('cerimonia');
     if (/(sera|cena|serata|teatro|aperitivo|disco)/.test(t)) keys.push('sera');

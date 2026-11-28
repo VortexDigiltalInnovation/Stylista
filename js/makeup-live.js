@@ -140,7 +140,7 @@
  function tick(now){
    if(!stream||!task)return;
    const video=get('makeupVideo');
-   if(frozen&&lastPoints){try{paint(lastPoints);}catch{}frame=requestAnimationFrame(tick);return;}if(video.readyState>=2&&video.videoWidth>0&&video.currentTime!==lastFrame&&now-lastPaint>=100){
+   if(frozen&&lastPoints){try{paint(lastPoints);}catch{}frame=requestAnimationFrame(tick);return;}if(video.readyState>=2&&video.videoWidth>0&&now-lastPaint>=100){
      lastFrame=video.currentTime;lastPaint=now;
      try{
        const result=task.detectForVideo(video,now),points=result.faceLandmarks?.[0];
@@ -174,25 +174,56 @@
    }
    frame=requestAnimationFrame(tick);
  }
+ async function openCamera(){
+   // Prima i vincoli ideali, poi sempre più semplici: alcuni telefoni Android rifiutano risoluzione/frame rate.
+   const attempts=[{facingMode:{ideal:'user'},width:{ideal:640},height:{ideal:480},frameRate:{ideal:24,max:30}},{facingMode:'user'},true];
+   let last;
+   for(const video of attempts){
+     try{return await navigator.mediaDevices.getUserMedia({audio:false,video});}
+     catch(error){last=error;if(error&&(error.name==='NotAllowedError'||error.name==='SecurityError'))throw error;}
+   }
+   throw last;
+ }
  async function start(){
    if(starting)return;
    if(!get('makeupConsent').checked){status('Autorizza prima la fotocamera e l’elaborazione locale.');return;}
    if(!navigator.mediaDevices?.getUserMedia||!window.isSecureContext){status('La fotocamera richiede la PWA su HTTPS e il permesso di Chrome.');return;}
    stop();starting=true;const token=epoch;get('makeupStart').disabled=true;get('makeupStop').disabled=false;
+   const video=get('makeupVideo');video.muted=true;video.defaultMuted=true;video.playsInline=true;video.setAttribute('playsinline','');
+   let stage='fotocamera';
    try{
      if(typeof stopLiveCamera==='function')stopLiveCamera();
-     status('Preparazione del modello viso per Android: uso la CPU per maggiore compatibilità. Il primo caricamento richiede Internet…');
-     let api;try{api=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm');}catch(e){api=await import('https://unpkg.com/@mediapipe/tasks-vision@0.10.14/+esm');}
-     const files=await api.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
-     const options={baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',delegate:'GPU'},runningMode:'VIDEO',numFaces:1,minFaceDetectionConfidence:.6,minFacePresenceConfidence:.6,minTrackingConfidence:.6};apiRef=api;filesRef=files;landmarkerOptions=options;usingGPU=true;
-     let tracker;
-     try{tracker=await api.FaceLandmarker.createFromOptions(files,options);}catch{options.baseOptions.delegate='CPU';usingGPU=false;tracker=await api.FaceLandmarker.createFromOptions(files,options);}
-     if(token!==epoch){tracker.close();return;}task=tracker;
-     const camera=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'user'},width:{ideal:640},height:{ideal:480},frameRate:{ideal:20,max:30}}});
+     // 1) Fotocamera per prima: il permesso va chiesto subito, mentre il tocco dell'utente è recente.
+     status('Richiesta della fotocamera…');
+     const camera=await openCamera();
      if(token!==epoch){camera.getTracks().forEach(track=>track.stop());return;}
-     stream=camera;get('makeupVideo').srcObject=camera;await get('makeupVideo').play();
-     if(token!==epoch)return;status('Specchio pronto. Guarda la fotocamera.');get('makeupFreeze').hidden=false;get('makeupResume').hidden=true;frame=requestAnimationFrame(tick);
-   }catch(error){if(token===epoch){stop();status(error.name==='NotAllowedError'?'Permesso fotocamera negato: autorizzalo nelle impostazioni del sito in Chrome.':'Avvio non riuscito: verifica rete, permessi e supporto del dispositivo. Nessuna foto inviata.');}}
+     stream=camera;video.srcObject=camera;
+     stage='anteprima';await video.play();
+     if(token!==epoch)return;
+     // 2) Modello viso. Su Android parto subito dalla CPU: il delegato GPU può restare muto senza dare errori.
+     stage='modello';
+     const android=/android/i.test(navigator.userAgent),first=android?'CPU':'GPU';
+     status('Preparazione del modello viso ('+(android?'CPU, per compatibilità Android':'GPU')+'). Il primo caricamento richiede Internet…');
+     let api;try{api=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm');}catch(e){api=await import('https://esm.sh/@mediapipe/tasks-vision@0.10.14');}
+     const files=await api.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+     const options={baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',delegate:first},runningMode:'VIDEO',numFaces:1,minFaceDetectionConfidence:.6,minFacePresenceConfidence:.6,minTrackingConfidence:.6};
+     let tracker;
+     try{tracker=await api.FaceLandmarker.createFromOptions(files,options);}
+     catch{options.baseOptions.delegate=first==='GPU'?'CPU':'GPU';tracker=await api.FaceLandmarker.createFromOptions(files,options);}
+     apiRef=api;filesRef=files;landmarkerOptions=options;usingGPU=options.baseOptions.delegate==='GPU';
+     if(token!==epoch){tracker.close();return;}
+     task=tracker;
+     status('Specchio pronto. Guarda la fotocamera.');get('makeupFreeze').hidden=false;get('makeupResume').hidden=true;frame=requestAnimationFrame(tick);
+   }catch(error){
+     if(token===epoch){
+       const name=error&&error.name||'Errore',detail=String(error&&error.message||error||'').slice(0,160);
+       stop();
+       status(name==='NotAllowedError'&&stage==='fotocamera'?'Permesso fotocamera negato: autorizzalo dalle impostazioni del sito in Chrome e riprova.'
+         :name==='NotFoundError'?'Nessuna fotocamera disponibile su questo dispositivo.'
+         :name==='NotReadableError'?'La fotocamera è in uso da un’altra app o scheda: chiudila e riprova.'
+         :'Avvio non riuscito ('+stage+', '+name+'): '+(detail||'verifica rete e permessi')+'. Nessuna foto inviata.');
+     }
+   }
    finally{starting=false;if(!stream)get('makeupStart').disabled=false;}
  }
  get('makeupFreeze').addEventListener('click',()=>{const v=get('makeupVideo');try{v.pause();}catch{}frozen=true;get('makeupFreeze').hidden=true;get('makeupResume').hidden=false;status('Foto bloccata: scorri gli effetti, la foto resta ferma.');if(lastPoints)setTimeout(()=>{try{paint(lastPoints);}catch{}},50);});
