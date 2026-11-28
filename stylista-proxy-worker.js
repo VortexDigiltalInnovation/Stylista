@@ -1,60 +1,113 @@
-// Stylista AI Proxy — Cloudflare Worker (token di accesso + rate limiting per token+IP)
-// Segreti: GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY, ACCESS_TOKEN. Opzionale: KV binding RATE_KV.
-const CORS = {'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type, X-Stylista-Token'};
+// Stylista AI Proxy — Cloudflare Worker
+// Segreti: GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY, ACCESS_TOKEN.
+// Variabili consigliate:
+//   ALLOWED_ORIGIN  origini autorizzate, separate da virgola (es. https://tuonome.github.io). Se vuota accetta qualsiasi origine.
+//   GEMINI_MODEL    modello Gemini di default (default: gemini-2.0-flash)
+// Limite di richieste (in ordine di preferenza):
+//   1) binding "Rate Limiting" RATE_LIMITER (limite atomico, per token+IP)
+//   2) KV RATE_KV (30/ora; lettura+scrittura non atomiche: un picco di richieste parallele può superare di poco il limite)
+//   3) memoria dell'isolate (si azzera spesso: solo come ultima rete di sicurezza)
 const RATE_LIMIT_PER_HOUR = 30;
+const MAX_BODY_BYTES = 12 * 1024 * 1024;
+const MAX_IMAGES = 6;
+
+function allowedOrigins(env) { return String(env.ALLOWED_ORIGIN || '').split(',').map(x => x.trim()).filter(Boolean); }
+function corsFor(request, env) {
+  const list = allowedOrigins(env), origin = request.headers.get('Origin') || '';
+  const h = { 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, X-Stylista-Token', 'Access-Control-Max-Age': '86400', 'Vary': 'Origin' };
+  h['Access-Control-Allow-Origin'] = list.length ? (list.includes(origin) ? origin : list[0]) : '*';
+  return h;
+}
+function json(obj, status, cors) { return new Response(JSON.stringify(obj), { status: status || 200, headers: { 'Content-Type': 'application/json', ...cors } }); }
+
+async function sha256(text) { return new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))); }
+async function safeEqual(a, b) { // confronto a tempo costante sugli hash
+  const x = await sha256(a), y = await sha256(b); let diff = 0;
+  for (let i = 0; i < x.length; i++) diff |= x[i] ^ y[i];
+  return diff === 0;
+}
+const hex = bytes => Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
+
+async function rateLimited(env, token, ip) {
+  const key = 'rl:' + hex(await sha256(token)) + ':' + ip;
+  if (env.RATE_LIMITER && typeof env.RATE_LIMITER.limit === 'function') {
+    const { success } = await env.RATE_LIMITER.limit({ key });
+    return !success;
+  }
+  if (env.RATE_KV) {
+    const count = parseInt(await env.RATE_KV.get(key) || '0', 10);
+    if (count >= RATE_LIMIT_PER_HOUR) return true;
+    await env.RATE_KV.put(key, String(count + 1), { expirationTtl: 3600 });
+    return false;
+  }
+  const now = Date.now(); globalThis.__rate = globalThis.__rate || {};
+  const slot = globalThis.__rate[key];
+  if (!slot || now - slot.t > 3600000) { globalThis.__rate[key] = { t: now, n: 1 }; return false; }
+  if (slot.n >= RATE_LIMIT_PER_HOUR) return true;
+  slot.n++; return false;
+}
+
 export default {
   async fetch(request, env) {
-    if (request.method === 'OPTIONS') return new Response(null, { headers: CORS });
-    if (request.method !== 'POST') return new Response('Metodo non consentito', { status: 405, headers: CORS });
-    const token = request.headers.get('X-Stylista-Token') || '';
-    const expected = env.ACCESS_TOKEN || '';
-    if (!expected || token !== expected) return json({ error: 'Token di accesso non valido o mancante.' }, 401);
-    const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
-    const tokenHash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)).then(b => Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2,'0')).join(''));
-    const key = 'rl:' + tokenHash + ':' + ip;
-    let count = 0;
-    if (env.RATE_KV) {
-      const raw = await env.RATE_KV.get(key);
-      count = raw ? parseInt(raw, 10) : 0;
-      if (count >= RATE_LIMIT_PER_HOUR) return json({ error: 'Limite di richieste raggiunto per questa ora. Riprova più tardi.' }, 429);
-      await env.RATE_KV.put(key, String(count + 1), { expirationTtl: 3600 });
-    } else {
-      globalThis.__rate = globalThis.__rate || {};
-      count = globalThis.__rate[key] || 0;
-      if (count >= RATE_LIMIT_PER_HOUR) return json({ error: 'Limite di richieste raggiunto per questa ora. Riprova più tardi.' }, 429);
-      globalThis.__rate[key] = count + 1;
-    }
+    const cors = corsFor(request, env);
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+    if (request.method !== 'POST') return json({ error: 'Metodo non consentito' }, 405, cors);
+    const list = allowedOrigins(env), origin = request.headers.get('Origin') || '';
+    if (list.length && !list.includes(origin)) return json({ error: 'Origine non autorizzata.' }, 403, cors);
+    const token = request.headers.get('X-Stylista-Token') || '', expected = env.ACCESS_TOKEN || '';
+    if (!expected || !(await safeEqual(token, expected))) return json({ error: 'Token di accesso non valido o mancante.' }, 401, cors);
+    const length = Number(request.headers.get('Content-Length') || 0);
+    if (length > MAX_BODY_BYTES) return json({ error: 'Richiesta troppo grande.' }, 413, cors);
+    if (await rateLimited(env, token, request.headers.get('CF-Connecting-IP') || 'unknown')) return json({ error: 'Limite di richieste raggiunto. Riprova più tardi.' }, 429, cors);
     let body;
-    try { body = await request.json(); } catch (e) { return json({ error: 'JSON non valido' }, 400); }
-    if (!String(body.prompt || '')) return json({ error: 'Prompt mancante' }, 400);
+    try { body = await request.json(); } catch (e) { return json({ error: 'JSON non valido' }, 400, cors); }
+    if (!String(body.prompt || '')) return json({ error: 'Prompt mancante' }, 400, cors);
     try {
-      if (body.provider === 'gemini') return json(await callGemini(env, body));
-      if (body.provider === 'groq' || body.provider === 'openrouter') return json(await callOpenAICompatible(env, body, body.provider));
-      return json({ error: 'Provider non supportato' }, 400);
-    } catch (e) { return json({ error: String(e && e.message ? e.message : e) }, 502); }
+      if (body.provider === 'gemini') return json(await callGemini(env, body), 200, cors);
+      if (body.provider === 'groq' || body.provider === 'openrouter') return json(await callOpenAICompatible(env, body, body.provider), 200, cors);
+      return json({ error: 'Provider non supportato' }, 400, cors);
+    } catch (e) { return json({ error: String(e && e.message ? e.message : e) }, 502, cors); }
   },
 };
-function json(obj, status = 200) { return new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json', ...CORS } }); }
+
+function parseDataUrl(url) {
+  const m = /^data:([a-z0-9.+\/-]+);base64,([A-Za-z0-9+\/=]+)$/i.exec(String(url || ''));
+  return m ? { mimeType: m[1], data: m[2] } : null;
+}
+function lowerSchemaTypes(node) { // lo schema dell'app usa OBJECT/STRING…: GenerateContent accetta anche minuscolo, ma uniformiamo
+  if (Array.isArray(node)) return node.map(lowerSchemaTypes);
+  if (node && typeof node === 'object') return Object.fromEntries(Object.entries(node).map(([k, v]) => [k, k === 'type' && typeof v === 'string' ? v.toLowerCase() : lowerSchemaTypes(v)]));
+  return node;
+}
 async function callGemini(env, body) {
   const key = env.GEMINI_API_KEY;
   if (!key) throw new Error('GEMINI_API_KEY non configurata sul proxy');
-  const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent', {
+  const requested = String(body.model || '').replace(/^models\//, '');
+  const model = /^gemini-[a-z0-9.\-]+$/i.test(requested) ? requested : (env.GEMINI_MODEL || 'gemini-2.0-flash');
+  const parts = [{ text: String(body.prompt) }];
+  for (const url of (Array.isArray(body.dataUrls) ? body.dataUrls : []).slice(0, MAX_IMAGES)) {
+    const img = parseDataUrl(url); if (img) parts.push({ inlineData: img });
+  }
+  const generationConfig = { temperature: 0.7, maxOutputTokens: 2048 };
+  if (body.responseSchema && typeof body.responseSchema === 'object') { generationConfig.responseMimeType = 'application/json'; generationConfig.responseSchema = lowerSchemaTypes(body.responseSchema); generationConfig.maxOutputTokens = 4096; }
+  const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
     method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-    body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: body.prompt }] }], generationConfig: { temperature: 0.7, maxOutputTokens: 2048 } }),
+    body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig }),
   });
   const data = await res.json();
   if (!res.ok) throw new Error((data.error && data.error.message) || ('Gemini HTTP ' + res.status));
-  const parts = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts || [];
-  return { answer: parts.map(p => p.text || '').join('') };
+  const out = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts || [];
+  return { answer: out.map(p => p.text || '').join('') };
 }
 async function callOpenAICompatible(env, body, provider) {
   const key = provider === 'groq' ? env.GROQ_API_KEY : env.OPENROUTER_API_KEY;
   if (!key) throw new Error((provider === 'groq' ? 'GROQ_API_KEY' : 'OPENROUTER_API_KEY') + ' non configurata sul proxy');
   const url = provider === 'groq' ? 'https://api.groq.com/openai/v1/chat/completions' : 'https://openrouter.ai/api/v1/chat/completions';
-  const model = provider === 'groq' ? 'llama-3.3-70b-versatile' : 'openrouter/auto';
+  const model = provider === 'groq' ? (env.GROQ_MODEL || 'llama-3.3-70b-versatile') : (env.OPENROUTER_MODEL || 'openrouter/auto');
   const messages = [];
-  if (body.systemPrompt) messages.push({ role: 'system', content: body.systemPrompt });
-  messages.push({ role: 'user', content: body.prompt });
+  if (body.systemPrompt) messages.push({ role: 'system', content: String(body.systemPrompt) });
+  const image = provider === 'openrouter' ? parseDataUrl(body.dataUrl) : null; // Groq (Llama 3.3) non accetta immagini
+  messages.push({ role: 'user', content: image ? [{ type: 'text', text: String(body.prompt) }, { type: 'image_url', image_url: { url: body.dataUrl } }] : String(body.prompt) });
   const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key }, body: JSON.stringify({ model, messages, temperature: 0.7, max_tokens: 2048 }) });
   const data = await res.json();
   if (!res.ok) throw new Error((data.error && data.error.message) || (provider + ' HTTP ' + res.status));

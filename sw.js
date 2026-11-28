@@ -1,5 +1,7 @@
-const CACHE = 'stylista-shell-v77-2.67.0';
-const CORE = ['index.html','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png'];
+const CACHE = 'stylista-shell-v81-2.71.0';
+const CDN_CACHE = 'stylista-cdn-v1';
+const CDN_HOSTS = ['cdn.jsdelivr.net','unpkg.com','esm.sh','storage.googleapis.com','staticimgly.com'];
+const CORE = ['index.html','styles.css','js/install.js','js/router.js','js/app.js','js/makeup-live.js','js/wardrobe-extras.js','js/guide.js','js/choice-enhancer.js','js/onboarding-gate.js','js/ready.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png'];
 const BASE = new URL('./', self.location.href);
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE.map(path => new URL(path, BASE).href))));
@@ -13,6 +15,18 @@ self.addEventListener('activate', event => {
 });
 self.addEventListener('fetch', event => {
   const request = event.request, url = new URL(request.url);
+  if (request.method === 'GET' && CDN_HOSTS.includes(url.hostname)) {
+    // Librerie e modelli locali (trucco, scontorno): scaricati una volta, poi disponibili offline.
+    event.respondWith((async () => {
+      const cache = await caches.open(CDN_CACHE);
+      const hit = await cache.match(request);
+      if (hit) return hit;
+      const res = await fetch(request);
+      if (res && res.ok && res.type !== 'opaque') cache.put(request, res.clone()).catch(() => {});
+      return res;
+    })());
+    return;
+  }
   if (request.method !== 'GET' || url.origin !== BASE.origin) return;
   if (request.mode === 'navigate' && url.pathname.startsWith(BASE.pathname)) {
     event.respondWith((async () => {
@@ -23,6 +37,18 @@ self.addEventListener('fetch', event => {
         if (fresh && fresh.ok) { cache.put(indexUrl, fresh.clone()); return fresh; }
         throw new Error('risposta non valida');
       } catch (e) { const stored = await cache.match(indexUrl); return stored || Response.error(); }
+    })());
+    return;
+  }
+  // CSS e JS dell'app: rete prima (così HTML e script restano sempre della stessa versione), cache se offline.
+  if (url.pathname.startsWith(BASE.pathname) && /\.(?:js|css)$/.test(url.pathname)) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      try {
+        const fresh = await fetch(request);
+        if (fresh && fresh.ok) { cache.put(request, fresh.clone()); return fresh; }
+        throw new Error('risposta non valida');
+      } catch (e) { return (await cache.match(request, { ignoreSearch: true })) || Response.error(); }
     })());
     return;
   }
