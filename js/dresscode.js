@@ -288,6 +288,22 @@
   window.stylistaOccasionFormalityFloor = function (t) { const d = detect(t); return d.known ? (d.id === 'sport' || d.id === 'casual' ? 0 : d.floor) : 0; };
   window.stylistaIsWhiteTie = t => detect(t).id === 'white_tie';
   window.stylistaHardCasual = it => HARD_CASUAL.test(norm(it && it.sub_category));
+  // Il capo è ammissibile per il codice rilevato? (regole "dure" della Guida: formalità, galateo, orario)
+  function itemFits(it, det) {
+    if (['accessories', 'intimo'].includes(it.category)) return true;
+    const t = norm(it.sub_category), fm = Number(it.formality) || 3;
+    if (det.target >= 3 && HARD_CASUAL.test(t)) return false;
+    if (det.id === 'smart_casual' && SPORT_ONLY.test(t)) return false;
+    if (det.id === 'business_casual' && /jeans/.test(t)) return false;
+    if (fm < det.floor) return false;
+    // White Tie e Black Tie (non Optional/Summer): serve frac/smoking o abito da sera, non l'abito completo
+    if ((det.id === 'white_tie' || (det.id === 'black_tie' && !det.flags.optional && !det.flags.summer)) && it.category === 'full_body' && /abito completo|tailleur|spezzato/.test(t)) return false;
+    if (det.flags.wedding && ['full_body', 'outerwear', 'bottom'].includes(it.category) && isBride(it.primary_color)) return false;
+    if (det.flags.funeral && !isDark(it.primary_color) && !(/camicia|camicetta|blusa/.test(t) && /bianco|azzurro/.test(norm(it.primary_color)))) return false;
+    if (det.flags.religious && /canotta|smanicato|crop top|gonna corta/.test(t)) return false;
+    if (!det.flags.evening && det.id !== 'white_tie' && det.id !== 'black_tie' && /smoking|tight|abito da sera|papillon/.test(t)) return false;
+    return true;
+  }
   window.stylistaFormalFilter = function (items, level) {
     let det = detect(occasionText());
     // Occasione scelta con i chip (Sera, Lavoro, Cerimonia…) e non scritta: la traduco nel codice corrispondente
@@ -295,17 +311,7 @@
     if (!level && !(det.known && det.target >= 3)) return items;
     const f = items.filter(it => {
       if (level === 'sport') return Number(it.formality) <= 3 || !(window.stylistaFormalItem && window.stylistaFormalItem(it));
-      if (['accessories', 'intimo'].includes(it.category)) return true;
-      const t = norm(it.sub_category), fm = Number(it.formality) || 3;
-      if (det.target >= 3 && HARD_CASUAL.test(t)) return false;
-      if (det.id === 'smart_casual' && SPORT_ONLY.test(t)) return false;
-      if (det.id === 'business_casual' && /jeans/.test(t)) return false;
-      if (fm < det.floor) return false;
-      if (det.flags.wedding && ['full_body', 'outerwear', 'bottom'].includes(it.category) && isBride(it.primary_color)) return false;
-      if (det.flags.funeral && !isDark(it.primary_color) && !(/camicia|camicetta|blusa/.test(t) && /bianco|azzurro/.test(norm(it.primary_color)))) return false;
-      if (det.flags.religious && /canotta|smanicato|crop top|gonna corta/.test(t)) return false;
-      if (!det.flags.evening && det.id !== 'white_tie' && det.id !== 'black_tie' && /smoking|tight|abito da sera|papillon/.test(t)) return false;
-      return true;
+      return itemFits(it, det);
     });
     const catOf = it => { const i = window.stylistaInferCategory && window.stylistaInferCategory(String(it.sub_category || '')); return (i === 'full_body' || i === 'hat') ? i : it.category; };
     const hasC = c => f.some(it => catOf(it) === c);
@@ -335,7 +341,7 @@
       return { det, avg, check: r, color: colorNotes(items || [], profile, det), season: seasonOf(profile) };
     } catch (e) { return null; }
   };
-  window.StylistaDressCode = { CODES, SEASONS, detect, check, colorWeight, colorFit, colorNotes, seasonOf, promptFor, thermalForTemp, isNearFace };
+  window.StylistaDressCode = { CODES, SEASONS, detect, check, itemFits, colorWeight, colorFit, colorNotes, seasonOf, promptFor, thermalForTemp, isNearFace };
 
   /* Indicatore del codice sotto il campo occasione (Home e Stylist) */
   function badge() {

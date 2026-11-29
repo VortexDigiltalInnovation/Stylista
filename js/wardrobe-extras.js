@@ -118,6 +118,7 @@
     return weightedPick(avail.length ? avail : list, rand, scoreFn || (()=>1));
   }
   function weatherHint() {
+    window.__stylistaWeatherLevel = null;
     if (typeof state === 'undefined' || !state.weatherSnapshot || !Array.isArray(state.weatherSnapshot.slots)) return null;
     const slots = state.weatherSnapshot.slots.slice(0, 8);
     const temps = slots.map(s => (s.feels != null ? s.feels : s.temp)).filter(v => typeof v === 'number');
@@ -132,6 +133,7 @@
                 (!note.rain && !note.cold ? window.stylistaIcon('cloud',14)+' Meteo mite (' + note.avgT + '°C percepiti).' : '');
     if (window.StylistaDressCode && window.StylistaStandards) {
       note.level = window.StylistaDressCode.thermalForTemp(note.avgT);
+      window.__stylistaWeatherLevel = note.level;
       note.text += ' Livello termico consigliato ' + note.level + '/5 (' + window.StylistaStandards.THERMAL[note.level] + ').';
     }
     return note;
@@ -206,6 +208,10 @@
   }
   function safeImageUrlLocal(v) { return (typeof v === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=\s]+$/.test(v)) ? v : ''; }
   function dailyOutfit() {
+    dailyOutfitCore();
+    try { document.dispatchEvent(new Event('stylista:daily-rendered')); } catch (e) {}
+  }
+  function dailyOutfitCore() {
     const chips = document.getElementById('eventChips');
     const body = document.getElementById('dailyOutfitBody');
     const wnote = document.getElementById('dailyWeatherNote');
@@ -397,6 +403,8 @@
     return keys;
   }
   function syncAiOccasion(text){ const el = document.getElementById('occasionInput'); if (el) el.value = text; }
+  // Contesto dell'occasione per il modulo Suggerimento Acquisti (testo libero + chip effettivo)
+  window.stylistaDailyContext = function(){ const inp = document.getElementById('homeOccasionInput'); return { text: inp ? inp.value.trim() : '', chip: effectiveEvent }; };
   function homeOccasionText(){
     const inp = document.getElementById('homeOccasionInput'); const typed = inp ? inp.value.trim() : '';
     if (typed) return typed;

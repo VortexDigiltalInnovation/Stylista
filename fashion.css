@@ -223,3 +223,41 @@ input[type="file"]::file-selector-button{font:inherit;font-size:.62rem;font-weig
 .piece-chip p{margin:.15rem 0 0;font-size:.78rem;color:var(--muted);letter-spacing:.04em}
 .piece-chip .swap-piece{padding:.55rem .75rem;font-size:.56rem;letter-spacing:.16em;white-space:nowrap}
 .checkbox-row input[type="checkbox"]{min-height:0!important;height:24px!important;max-height:24px;width:44px!important;min-width:44px}
+
+/* ==========================================================================
+   Suggerimento Acquisti · Personal shopper & «Da comprare»
+   ========================================================================== */
+.shopping-toggle{margin-top:1.1rem;border-top:1px solid var(--hair);padding-top:1rem}
+.shopping-mode-hint{margin:.35rem 0 .2rem;font-size:.82rem}
+html[data-shopping="on"] .shopping-toggle{border-top-color:var(--gold-line)}
+.gap-box{margin:1.2rem 0 .4rem;padding:1.1rem 1.1rem 1rem;border:1px solid var(--hair);border-left:2px solid var(--gold-line);background:var(--surface-2)}
+.gap-heading{font-size:1.45rem;font-weight:400;margin:.4rem 0 .3rem}
+.gap-none{margin:.5rem 0 0;font-family:var(--font-display);font-style:italic;font-size:1.05rem;color:var(--text)}
+.gap-card,.wish-item{background:var(--surface);border:1px solid var(--hair);border-top:2px solid var(--gold-line);padding:1rem 1rem .9rem;margin:.9rem 0 0}
+.gap-card.is-optional{border-top-color:var(--hair)}
+.gap-card.is-owned{border-top-color:var(--ok)}
+.gap-kicker{display:block;font-size:.58rem;font-weight:500;letter-spacing:.3em;text-transform:uppercase;color:var(--gold);margin-bottom:.3rem}
+.gap-title{font-size:1.35rem;font-weight:500;margin:.1rem 0 .5rem;line-height:1.1}
+.gap-reason{font-size:.9rem;color:var(--muted);margin:.5rem 0}
+.gap-owned{font-size:.92rem;color:var(--ok);margin:.6rem 0 0;border-left:2px solid var(--ok);padding-left:.8rem}
+.gap-query{margin:.6rem 0 .2rem;font-size:.92rem}
+.gap-query-label{font-size:.6rem;font-weight:500;letter-spacing:.22em;text-transform:uppercase;color:var(--muted)}
+.gap-query em{font-size:1.05rem;color:var(--text)}
+.gap-actions{display:flex;flex-wrap:wrap;gap:10px;margin:.7rem 0 .2rem}
+.gap-actions button{flex:1 1 auto}
+.wish-chips{display:flex;flex-wrap:wrap}
+.wish-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:.7rem;padding-top:.7rem;border-top:1px solid var(--hair)}
+.wish-link{font-family:var(--font-body);font-size:.6rem;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--text);text-decoration:none;border:1px solid var(--hair);background:transparent;padding:.6rem .8rem;cursor:pointer}
+@media (hover:hover) and (pointer:fine){.wish-link:hover{border-color:var(--text)}}
+.wish-meta{margin:.2rem 0 0;font-size:.78rem;letter-spacing:.06em}
+.wish-item.is-done{opacity:.62;border-top-color:var(--hair)}
+.gap-optional,.wish-done{margin-top:1rem}
+.gap-optional>summary,.wish-done>summary{font-size:.62rem;font-weight:500;letter-spacing:.2em;text-transform:uppercase;cursor:pointer;color:var(--text)}
+.wish-prompt{position:fixed;left:12px;right:12px;bottom:calc(88px + env(safe-area-inset-bottom,0px));z-index:60;background:var(--surface);border:1px solid var(--gold-line);border-top:2px solid var(--gold-line);padding:1rem;box-shadow:0 30px 60px -20px rgba(0,0,0,.55)}
+.wish-prompt-text{margin:0 0 .4rem;font-family:var(--font-display);font-size:1.02rem;line-height:1.35;color:var(--text)}
+.shopping-toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translate(-50%,12px);opacity:0;pointer-events:none;z-index:70;background:var(--btn-bg);color:var(--btn-fg);font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;padding:.8rem 1.1rem;transition:opacity .3s,transform .3s;max-width:90vw;text-align:center}
+.shopping-toast.show{opacity:1;transform:translate(-50%,0)}
+.wish-link,button.wish-link{display:inline-flex;align-items:center;justify-content:center;min-height:40px;line-height:1.2;box-sizing:border-box;flex:0 0 auto}
+.gap-box .gap-heading{font-size:1.55rem;font-weight:400;margin:.5rem 0 .3rem}
+.wish-links{align-items:stretch}
+.wish-links .wish-link{display:inline-flex!important;align-items:center;justify-content:center;min-height:44px;padding:0 .95rem;line-height:1;margin:0}
