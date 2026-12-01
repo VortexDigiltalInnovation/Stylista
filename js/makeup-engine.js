@@ -1,0 +1,553 @@
+/* Stylista · Motore trucco su foto (Guida Tecnica "Trucco su Foto ad Alto Realismo")
+   Pipeline: acquisizione → rilevamento (478 landmark) → analisi (luce, sottotono, contrasto, morfologia) → rendering a strati.
+   Ogni prodotto usa il blending coerente con la sua fisica: multiply (assorbe), soft-light/overlay/color (fonde),
+   screen (riflette). Le geometrie seguono l'anatomia (ellissi ruotate, curve palpebrali, maschera labbra). */
+(function () {
+  'use strict';
+
+  /* ---------- Indici dei landmark (topologia FaceMesh / FaceLandmarker, 478 punti) ---------- */
+  const IDX = {
+    FACE_OVAL: [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109],
+    LIPS_OUTER: [61, 185, 40, 39, 37, 0, 267, 269, 270, 409, 291, 375, 321, 405, 314, 17, 84, 181, 91, 146],
+    LIPS_INNER: [78, 95, 88, 178, 87, 14, 317, 402, 318, 324, 308, 415, 310, 311, 312, 13, 82, 81, 80, 191],
+    EYE_R: [33, 246, 161, 160, 159, 158, 157, 173, 133, 155, 154, 153, 145, 144, 163, 7],
+    EYE_L: [362, 398, 384, 385, 386, 387, 388, 466, 263, 249, 390, 373, 374, 380, 381, 382],
+    // curve orientate dall'angolo esterno a quello interno
+    UPPER_R: [33, 246, 161, 160, 159, 158, 157, 173, 133], LOWER_R: [33, 7, 163, 144, 145, 153, 154, 155, 133],
+    UPPER_L: [263, 466, 388, 387, 386, 385, 384, 398, 362], LOWER_L: [263, 249, 390, 373, 374, 380, 381, 382, 362],
+    BROW_R: [70, 63, 105, 66, 107, 55, 65, 52, 53, 46], BROW_L: [300, 293, 334, 296, 336, 285, 295, 282, 283, 276],
+    BROW_R_UP: [70, 63, 105, 66, 107], BROW_R_LO: [46, 53, 52, 65, 55], BROW_L_UP: [300, 293, 334, 296, 336], BROW_L_LO: [276, 283, 282, 295, 285],
+    IRIS_R: [469, 470, 471, 472], IRIS_L: [474, 475, 476, 477]
+  };
+  const GROUPS = {
+    lips: IDX.LIPS_OUTER.concat(IDX.LIPS_INNER),
+    eyeR: IDX.EYE_R.concat([468, 469, 470, 471, 472]), eyeL: IDX.EYE_L.concat([473, 474, 475, 476, 477]),
+    browR: IDX.BROW_R, browL: IDX.BROW_L
+  };
+
+  /* ---------- Utilità ---------- */
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const add = (a, v) => ({ x: a.x + v.x, y: a.y + v.y });
+  const sub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y });
+  const mul = (a, k) => ({ x: a.x * k, y: a.y * k });
+  const norm2 = v => { const d = Math.hypot(v.x, v.y) || 1; return { x: v.x / d, y: v.y / d }; };
+  const perp = v => ({ x: -v.y, y: v.x });
+  function centroid(pts, idx) { let x = 0, y = 0; idx.forEach(i => { x += pts[i].x; y += pts[i].y; }); return { x: x / idx.length, y: y / idx.length }; }
+  function hexRgb(h) { h = String(h || '#000').replace('#', ''); if (h.length === 3) h = h.split('').map(c => c + c).join(''); const n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+  const rgbHex = (r, g, b) => '#' + [r, g, b].map(v => clamp(Math.round(v), 0, 255).toString(16).padStart(2, '0')).join('');
+  const rgba = (h, a) => { const [r, g, b] = hexRgb(h); return 'rgba(' + r + ',' + g + ',' + b + ',' + clamp(a, 0, 1) + ')'; };
+  const lum = h => { const [r, g, b] = hexRgb(h); return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; };
+  const mix = (a, b, t) => { const A = hexRgb(a), B = hexRgb(b); return rgbHex(A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t); };
+  const darker = (h, t) => mix(h, '#000000', t), lighter = (h, t) => mix(h, '#ffffff', t);
+  function rng(seed) { let s = seed >>> 0 || 1; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+
+  // Campiona una curva (lista di indici) in n punti equidistanti lungo il percorso
+  function resample(poly, n) {
+    const len = [0]; for (let i = 1; i < poly.length; i++) len.push(len[i - 1] + dist(poly[i - 1], poly[i]));
+    const total = len[len.length - 1] || 1, out = [];
+    for (let k = 0; k < n; k++) {
+      const d = total * k / (n - 1); let i = 1; while (i < len.length - 1 && len[i] < d) i++;
+      const seg = (len[i] - len[i - 1]) || 1; out.push(lerp(poly[i - 1], poly[i], clamp((d - len[i - 1]) / seg, 0, 1)));
+    }
+    return out;
+  }
+  const curve = (pts, idx, n) => resample(idx.map(i => pts[i]), n || 14);
+
+  function polyPath(ctx, pts, idx) { ctx.beginPath(); idx.forEach((i, k) => { const p = pts[i]; if (k) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); }); ctx.closePath(); }
+  function pointsPath(ctx, arr, close) { ctx.beginPath(); arr.forEach((p, k) => { if (k) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); }); if (close) ctx.closePath(); }
+  // Percorso liscio (curve quadratiche tra i punti medi)
+  function smoothPath(ctx, arr, close) {
+    ctx.beginPath(); if (arr.length < 3) { pointsPath(ctx, arr, close); return; }
+    ctx.moveTo(arr[0].x, arr[0].y);
+    for (let i = 1; i < arr.length - 1; i++) { const m = lerp(arr[i], arr[i + 1], 0.5); ctx.quadraticCurveTo(arr[i].x, arr[i].y, m.x, m.y); }
+    const l = arr[arr.length - 1]; ctx.lineTo(l.x, l.y); if (close) ctx.closePath();
+  }
+
+  /* ---------- Compatibilità: blur con ctx.filter, ripiego con shadowBlur (Safari/iOS) ---------- */
+  const HAS_FILTER = (() => { try { return 'filter' in document.createElement('canvas').getContext('2d'); } catch (e) { return false; } })();
+  function soft(ctx, blur, draw, flat) {
+    if (!(blur > 0.3)) { draw(ctx); return; }
+    if (HAS_FILTER) { ctx.save(); ctx.filter = 'blur(' + blur.toFixed(2) + 'px)'; draw(ctx); ctx.restore(); return; }
+    ctx.save(); const OFF = 40000; ctx.translate(-OFF, 0); ctx.shadowColor = flat || '#000'; ctx.shadowBlur = blur * 2; ctx.shadowOffsetX = OFF; draw(ctx); ctx.restore();
+  }
+
+  /* ---------- Rilevamento (FaceLandmarker IMAGE → ripiego locale FaceMesh) ---------- */
+  const TASKS_VER = '0.10.14';
+  const ENG_KEY = 'stylista_mk_engine';
+  const detectors = { tasks: null, mesh: null, last: (() => { try { const v = JSON.parse(localStorage.getItem(ENG_KEY) || 'null'); return v && Date.now() - v.t < 7 * 864e5 ? v.e : ''; } catch (e) { return ''; } })() };
+  const rememberEngine = e => { detectors.last = e; try { localStorage.setItem(ENG_KEY, JSON.stringify({ e, t: Date.now() })); } catch (err) { } };
+  function loadScript(src) {
+    return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.async = true; s.onload = res; s.onerror = () => rej(new Error('Impossibile caricare ' + src)); document.head.appendChild(s); });
+  }
+  async function initTasks(onStatus) {
+    if (detectors.tasks) return detectors.tasks;
+    onStatus && onStatus('Preparo il rilevatore del viso…');
+    let api;
+    try { api = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@' + TASKS_VER + '/+esm'); }
+    catch (e) { api = await import('https://esm.sh/@mediapipe/tasks-vision@' + TASKS_VER); }
+    const files = await api.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@' + TASKS_VER + '/wasm');
+    const android = /android/i.test(navigator.userAgent);
+    const options = { baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task', delegate: android ? 'CPU' : 'GPU' }, runningMode: 'IMAGE', numFaces: 1, minFaceDetectionConfidence: 0.5, minFacePresenceConfidence: 0.5 };
+    let lm;
+    try { lm = await api.FaceLandmarker.createFromOptions(files, options); }
+    catch (e) { options.baseOptions.delegate = options.baseOptions.delegate === 'GPU' ? 'CPU' : 'GPU'; lm = await api.FaceLandmarker.createFromOptions(files, options); }
+    detectors.tasks = lm; return lm;
+  }
+  async function initMesh(onStatus) {
+    if (detectors.mesh) return detectors.mesh;
+    onStatus && onStatus('Preparo il rilevatore locale del viso…');
+    if (!window.FaceMesh) await loadScript('./vendor/face_mesh/face_mesh.js');
+    const fm = new window.FaceMesh({ locateFile: f => './vendor/face_mesh/' + f });
+    fm.setOptions({ maxNumFaces: 1, refineLandmarks: true, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+    detectors.mesh = { fm, result: null };
+    fm.onResults(r => { detectors.mesh.result = r; });
+    return detectors.mesh;
+  }
+  // canvas → { landmarks:[{x,y,z}...478] normalizzati, engine }
+  async function detect(canvas, onStatus) {
+    const order = detectors.last === 'mesh' ? ['mesh', 'tasks'] : ['tasks', 'mesh'];
+    let lastErr = null, noFace = false; const errs = [];
+    for (const eng of order) {
+      try {
+        if (eng === 'tasks') {
+          const lm = await Promise.race([initTasks(onStatus), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout rilevatore online')), 12000))]);
+          const r = lm.detect(canvas);
+          if (r && r.faceLandmarks && r.faceLandmarks[0] && r.faceLandmarks[0].length >= 468) { rememberEngine('tasks'); return { landmarks: r.faceLandmarks[0], engine: 'FaceLandmarker (IMAGE)' }; }
+          lastErr = new Error('Nessun viso trovato'); noFace = true;
+        } else {
+          const m = await initMesh(onStatus);
+          let l = null;
+          // Dopo un cambio di dimensione il risultato può arrivare in ritardo: attendo e, se serve, riprovo una volta
+          for (let attempt = 0; attempt < 2 && !l; attempt++) {
+            m.result = null; await m.fm.send({ image: canvas });
+            for (let w = 0; w < 50 && !m.result; w++) await new Promise(r => setTimeout(r, 40));
+            l = m.result && m.result.multiFaceLandmarks && m.result.multiFaceLandmarks[0];
+          }
+          if (l && l.length >= 468) { rememberEngine('mesh'); return { landmarks: l, engine: 'FaceMesh locale' }; }
+          lastErr = new Error('Nessun viso trovato'); noFace = true;
+        }
+      } catch (e) { lastErr = e; errs.push((eng === 'tasks' ? 'FaceLandmarker' : 'FaceMesh') + ': ' + String(e && e.message || e).slice(0, 90)); }
+    }
+    const out = new Error(noFace ? 'Nessun viso trovato nella foto' : 'Rilevamento non riuscito'); out.details = errs.join(' | '); throw out;
+  }
+  const toPixels = (lms, W, H) => lms.map(p => ({ x: p.x * W, y: p.y * H }));
+
+  // Regolazione manuale dei gruppi di punti (traslazione + scala, in frazioni della larghezza del viso)
+  function applyAdjust(pts, adjust) {
+    if (!adjust) return pts;
+    const out = pts.map(p => ({ x: p.x, y: p.y })), fw = dist(pts[234], pts[454]);
+    for (const [g, idx] of Object.entries(GROUPS)) {
+      const a = adjust[g]; if (!a || (!a.dx && !a.dy && (!a.s || a.s === 1))) continue;
+      const c = centroid(pts, idx), s = a.s || 1;
+      idx.forEach(i => { out[i] = { x: c.x + (pts[i].x - c.x) * s + (a.dx || 0) * fw, y: c.y + (pts[i].y - c.y) * s + (a.dy || 0) * fw }; });
+    }
+    return out;
+  }
+
+  /* ---------- Analisi del viso: luce, sottotono, contrasto, morfologia ---------- */
+  function sampleWindow(ctx, p, size) {
+    const s = Math.max(4, Math.round(size)), x = clamp(Math.round(p.x - s / 2), 0, ctx.canvas.width - s), y = clamp(Math.round(p.y - s / 2), 0, ctx.canvas.height - s);
+    const d = ctx.getImageData(x, y, s, s).data; let r = 0, g = 0, b = 0, n = 0;
+    for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
+    return [r / n, g / n, b / n];
+  }
+  const L255 = c => (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255;
+  function analyze(srcCanvas, pts) {
+    const ctx = srcCanvas.getContext('2d', { willReadFrequently: true });
+    const fw = dist(pts[234], pts[454]), fh = dist(pts[10], pts[152]), win = Math.max(8, fw * 0.045);
+    // quattro finestre di pelle neutra: guancia sx, guancia dx, centro fronte, mento
+    const spots = [pts[205], pts[425], pts[151], lerp(pts[17], pts[152], 0.62)];
+    const samples = spots.map(p => sampleWindow(ctx, p, win));
+    const avg = [0, 1, 2].map(k => samples.reduce((a, c) => a + c[k], 0) / samples.length);
+    const L = L255(avg), rb = avg[0] / Math.max(1, avg[2]), warmth = (avg[0] - avg[2]) / Math.max(1, avg[0] + avg[2]);
+    // sottotono dal rapporto R/B (soglie empiriche su pelle neutra)
+    const undertone = rb > 1.62 ? 'caldo' : rb < 1.38 ? 'freddo' : 'neutro';
+    // contrasto: luminanza pelle vs sopracciglia e iride
+    const browC = centroid(pts, IDX.BROW_R.concat(IDX.BROW_L)), irisC = lerp(pts[468] || pts[159], pts[473] || pts[386], 0.5);
+    const feat = [sampleWindow(ctx, browC, fw * 0.03), sampleWindow(ctx, pts[468] || irisC, fw * 0.025), sampleWindow(ctx, pts[473] || irisC, fw * 0.025)].map(L255);
+    const contrast = clamp(L - feat.reduce((a, b) => a + b, 0) / feat.length, 0, 1);
+    const contrastLevel = contrast > 0.42 ? 'alto' : contrast < 0.26 ? 'basso' : 'medio';
+    // proporzioni: altezza/larghezza, terzi e quinti
+    const ratio = fh / Math.max(1, fw);
+    const shape = ratio > 1.28 ? 'allungato' : ratio < 1.07 ? 'tondo' : 'ovale';
+    const t1 = dist(pts[10], pts[168]), t2 = dist(pts[168], pts[2]), t3 = dist(pts[2], pts[152]), tt = t1 + t2 + t3;
+    const eyeSpace = dist(pts[133], pts[362]) / Math.max(1, dist(pts[33], pts[133]));
+    // stagione indicativa (calda/fredda × valore × contrasto)
+    let season;
+    if (undertone === 'caldo') season = (L > 0.55 && contrast >= 0.3) ? 'primavera' : 'autunno';
+    else if (undertone === 'freddo') season = (L < 0.5 || contrast > 0.38) ? 'inverno' : 'estate';
+    else season = contrast > 0.36 ? 'inverno' : (L > 0.6 ? 'estate' : 'autunno');
+    // adattamento automatico (Guida: sottoesposta/molto luminosa, basso/alto contrasto, forma)
+    const adapt = { k: contrastLevel === 'basso' ? 0.82 : contrastLevel === 'alto' ? 1.12 : 1, hl: L < 0.35 ? 0.6 : 1, cb: L > 0.75 ? 0.8 : 1, shape, blushAngle: shape === 'allungato' ? 0.25 : shape === 'tondo' ? 1.35 : 1, blushWide: shape === 'allungato' ? 1.2 : shape === 'tondo' ? 0.92 : 1, note: [] };
+    if (L < 0.35) adapt.note.push('Foto sottoesposta: ridotti illuminante e gloss.');
+    if (L > 0.75) adapt.note.push('Foto molto luminosa: attenuati contour e blush.');
+    if (contrastLevel === 'basso') adapt.note.push('Contrasto basso: intensità più delicata.');
+    if (contrastLevel === 'alto') adapt.note.push('Contrasto alto: intensità più decisa.');
+    if (shape === 'allungato') adapt.note.push('Viso allungato: blush orientato più in orizzontale.');
+    if (shape === 'tondo') adapt.note.push('Viso tondo: blush e contour inclinati verso le tempie.');
+    return { skinHex: rgbHex(avg[0], avg[1], avg[2]), skinRGB: avg, L, rb, warmth, undertone, contrast, contrastLevel, ratio, shape, thirds: [t1 / tt, t2 / tt, t3 / tt], eyeSpace, season, adapt, faceW: fw, faceH: fh };
+  }
+
+  /* ---------- Colori e look ---------- */
+  const SW = {
+    lips: [['Nude rosato', '#c9857a'], ['Nude caramello', '#b97a62'], ['Rosa antico', '#c26b7a'], ['Rosa', '#e0788f'], ['Corallo', '#e8695a'], ['Pesca', '#e99a80'], ['Arancio', '#e2663a'], ['Rosso classico', '#c8202f'], ['Rosso ciliegia', '#b5122e'], ['Bordeaux', '#7a1730'], ['Prugna', '#6b2a50'], ['Malva', '#a65d7e'], ['Fucsia', '#d1307f'], ['Marrone', '#7a4034']],
+    blush: [['Pesca', '#f0a48a'], ['Corallo', '#ec7c6a'], ['Rosa', '#e98aa0'], ['Rosa antico', '#cf8497'], ['Albicocca', '#e9a06a'], ['Malva', '#b9708b'], ['Terracotta', '#c4684a'], ['Berry', '#a8476a']],
+    shadow: [['Champagne', '#e2c9a0'], ['Oro rosa', '#d8a38e'], ['Bronzo', '#a97c50'], ['Taupe', '#8a7566'], ['Cioccolato', '#5b3a2e'], ['Prugna', '#6a3f5c'], ['Blu notte', '#2d3a66'], ['Smeraldo', '#21675a'], ['Oliva', '#6b6b3a'], ['Grigio fumo', '#55545c'], ['Viola', '#7a4fa0'], ['Rame', '#b5693c']],
+    liner: [['Nero', '#15110f'], ['Marrone scuro', '#3a2418'], ['Marrone', '#5a3a28'], ['Grigio', '#4a4a50'], ['Blu notte', '#1b2447'], ['Verde', '#1f3a2e']],
+    brows: [['Biondo', '#9a7a54'], ['Castano chiaro', '#6e4a30'], ['Castano', '#4a2f20'], ['Nero', '#1d1512'], ['Rosso', '#7a3b22'], ['Grigio', '#6a6a6e']],
+    contour: [['Sabbia', '#a8806a'], ['Nocciola', '#9a6b50'], ['Cacao', '#7a4d3a'], ['Taupe freddo', '#6e5a52']],
+    highlight: [['Champagne', '#f3dcc0'], ['Oro', '#f0d19a'], ['Perla', '#f4efe8'], ['Rosa', '#f6d2d2'], ['Bronzo', '#e8bf95']],
+    eyeColor: [['Marrone', '#6b4226'], ['Nocciola', '#8a6a2f'], ['Verde', '#4f7d4a'], ['Blu', '#4a78b0'], ['Azzurro', '#7fb2d6'], ['Grigio', '#7b8794'], ['Viola', '#7a5aa6'], ['Ambra', '#b9772f']],
+    paint: [['Bianco', '#ffffff'], ['Nero', '#111111'], ['Rosso', '#e02727'], ['Rosa neon', '#ff3fa4'], ['Blu', '#2b6ff2'], ['Verde', '#23b26b'], ['Oro', '#d4af37'], ['Argento', '#c0c0c0'], ['Viola', '#8a3ffc'], ['Giallo', '#ffd21f']],
+    base: [['naturale', 'Naturale'], ['chiaro', 'Più chiaro'], ['caldo', 'Più caldo'], ['rosato', 'Rosato'], ['dorato', 'Dorato'], ['profondo', 'Più profondo']]
+  };
+  const FINISH = {
+    sheer: { name: 'Velato', a: 0.55, gloss: 0.12, blur: 1.7, shimmer: 0 }, matte: { name: 'Matto', a: 1, gloss: 0, blur: 0.9, shimmer: 0 },
+    gloss: { name: 'Lucida', a: 0.85, gloss: 0.62, blur: 1.2, shimmer: 0 }, satin: { name: 'Satinata', a: 0.95, gloss: 0.3, blur: 1.1, shimmer: 0 },
+    shimmer: { name: 'Brillante', a: 0.9, gloss: 0.3, blur: 1.2, shimmer: 1 }
+  };
+  const baseTone = (skin, key) => {
+    const [r, g, b] = skin;
+    return { naturale: rgbHex(r, g, b), chiaro: rgbHex(r + 14, g + 14, b + 14), caldo: rgbHex(r + 8, g + 2, b - 12), rosato: rgbHex(r + 6, g - 6, b + 2), dorato: rgbHex(r + 12, g + 6, b - 14), profondo: rgbHex(r - 22, g - 24, b - 22) }[key] || rgbHex(r, g, b);
+  };
+  const defaultLook = () => ({
+    base: { amt: 0, tone: 'naturale' }, concealer: { amt: 0 }, contour: { amt: 0, color: '#9a6b50' }, highlight: { amt: 0, color: '#f3dcc0' }, blush: { amt: 0, color: '#e98aa0' },
+    lips: { amt: 0, color: '#c26b7a', color2: '#e8695a', mode: 'solid', finish: 'satin' },
+    shadow: { amt: 0, color: '#a97c50', color2: '#5b3a2e', mode: 'solid', finish: 'matte' },
+    liner: { amt: 0, color: '#15110f' }, lashes: { amt: 0 }, brows: { amt: 0, color: '#4a2f20' }, eyeColor: { amt: 0, color: '#4f7d4a' }, paint: { strokes: [] }
+  });
+  const L = (o) => { const l = defaultLook(); for (const k of Object.keys(o)) l[k] = Object.assign({}, l[k], o[k]); return l; };
+  const LOOKS = [
+    { id: 'naturale', name: 'Naturale', mood: 'Giorno, luce soft', look: L({ base: { amt: 35 }, concealer: { amt: 30 }, contour: { amt: 15 }, highlight: { amt: 25 }, blush: { amt: 35, color: '#f0a48a' }, lips: { amt: 45, color: '#c9857a', finish: 'sheer' }, shadow: { amt: 30, color: '#e2c9a0', finish: 'sheer' }, lashes: { amt: 35 }, brows: { amt: 40 } }) },
+    { id: 'ufficio', name: 'Ufficio', mood: 'Curato e sobrio', look: L({ base: { amt: 45 }, concealer: { amt: 40 }, contour: { amt: 20 }, highlight: { amt: 20, color: '#f4efe8' }, blush: { amt: 35, color: '#cf8497' }, lips: { amt: 50, color: '#c26b7a', finish: 'satin' }, shadow: { amt: 40, color: '#8a7566', finish: 'matte' }, liner: { amt: 25 }, lashes: { amt: 45 }, brows: { amt: 50 } }) },
+    { id: 'cocktail', name: 'Cocktail', mood: 'Serata elegante', look: L({ base: { amt: 50 }, concealer: { amt: 40 }, contour: { amt: 25 }, highlight: { amt: 35, color: '#f0d19a' }, blush: { amt: 40, color: '#ec7c6a' }, lips: { amt: 65, color: '#b5122e', finish: 'satin' }, shadow: { amt: 50, color: '#d8a38e', finish: 'shimmer' }, liner: { amt: 45 }, lashes: { amt: 60 }, brows: { amt: 50 } }) },
+    { id: 'sera', name: 'Sera', mood: 'Gala e cerimonie', look: L({ base: { amt: 55 }, concealer: { amt: 45 }, contour: { amt: 35 }, highlight: { amt: 40 }, blush: { amt: 35, color: '#a8476a' }, lips: { amt: 70, color: '#7a1730', finish: 'matte' }, shadow: { amt: 60, color: '#a97c50', color2: '#5b3a2e', mode: 'two', finish: 'shimmer' }, liner: { amt: 60 }, lashes: { amt: 70 }, brows: { amt: 55 } }) },
+    { id: 'glam', name: 'Glam', mood: 'Alto impatto', look: L({ base: { amt: 60 }, concealer: { amt: 45 }, contour: { amt: 45 }, highlight: { amt: 55, color: '#f0d19a' }, blush: { amt: 45, color: '#e98aa0' }, lips: { amt: 75, color: '#c8202f', finish: 'gloss' }, shadow: { amt: 65, color: '#e2c9a0', color2: '#a97c50', mode: 'gradient', finish: 'shimmer' }, liner: { amt: 65 }, lashes: { amt: 80 }, brows: { amt: 60 } }) },
+    { id: 'romantico', name: 'Romantico', mood: 'Dolce e luminoso', look: L({ base: { amt: 40 }, concealer: { amt: 30 }, contour: { amt: 15 }, highlight: { amt: 35, color: '#f6d2d2' }, blush: { amt: 55, color: '#e98aa0' }, lips: { amt: 55, color: '#e0788f', finish: 'gloss' }, shadow: { amt: 40, color: '#d8a38e', finish: 'shimmer' }, liner: { amt: 20 }, lashes: { amt: 50 }, brows: { amt: 40 } }) },
+    { id: 'smokey', name: 'Smokey', mood: 'Sguardo intenso', look: L({ base: { amt: 50 }, concealer: { amt: 40 }, contour: { amt: 35 }, highlight: { amt: 25 }, blush: { amt: 25, color: '#b9708b' }, lips: { amt: 40, color: '#c9857a', finish: 'matte' }, shadow: { amt: 80, color: '#55545c', color2: '#15110f', mode: 'two', finish: 'matte' }, liner: { amt: 75 }, lashes: { amt: 85 }, brows: { amt: 60 } }) },
+    { id: 'rosso', name: 'Rosso classico', mood: 'Labbra protagoniste', look: L({ base: { amt: 45 }, concealer: { amt: 40 }, contour: { amt: 20 }, highlight: { amt: 25 }, blush: { amt: 25, color: '#f0a48a' }, lips: { amt: 80, color: '#c8202f', finish: 'satin' }, shadow: { amt: 25, color: '#8a7566', finish: 'matte' }, liner: { amt: 40 }, lashes: { amt: 55 }, brows: { amt: 50 } }) },
+    { id: 'editoriale', name: 'Editoriale', mood: 'Creativo da sfilata', look: L({ base: { amt: 55 }, concealer: { amt: 40 }, contour: { amt: 40 }, highlight: { amt: 45 }, blush: { amt: 30, color: '#a8476a' }, lips: { amt: 75, color: '#d1307f', finish: 'matte' }, shadow: { amt: 60, color: '#2d3a66', color2: '#7a4fa0', mode: 'gradient', finish: 'shimmer' }, liner: { amt: 65 }, lashes: { amt: 75 }, brows: { amt: 55 } }) }
+  ];
+  // Colori coerenti con la stagione cromatica (Guida ai Codici: armocromia)
+  const SEASON_COLORS = {
+    inverno: { lips: '#c8202f', lipsSoft: '#c26b7a', blush: '#a8476a', shadow: '#2d3a66', shadow2: '#55545c', hl: '#f4efe8', metals: 'argento, oro bianco' },
+    estate: { lips: '#a65d7e', lipsSoft: '#c26b7a', blush: '#cf8497', shadow: '#8a7566', shadow2: '#6a3f5c', hl: '#f4efe8', metals: 'argento satinato, oro bianco' },
+    autunno: { lips: '#b97a62', lipsSoft: '#c4684a', blush: '#c4684a', shadow: '#a97c50', shadow2: '#6b6b3a', hl: '#f0d19a', metals: 'oro giallo, bronzo, rame' },
+    primavera: { lips: '#e8695a', lipsSoft: '#e99a80', blush: '#f0a48a', shadow: '#d8a38e', shadow2: '#e2c9a0', hl: '#f3dcc0', metals: 'oro giallo lucido, oro rosa' }
+  };
+  const clone = o => JSON.parse(JSON.stringify(o));
+  // Look consigliato da codice di abbigliamento + stagione + sottotono (nessuna AI: regole locali)
+  function recommend(analysis, ctx) {
+    ctx = ctx || {};
+    const code = ctx.codeId || 'smart_casual', season = ctx.season || (analysis && analysis.season) || 'autunno';
+    const pickId = { white_tie: 'sera', black_tie: 'sera', formal: 'ufficio', cocktail: 'cocktail', business_casual: 'ufficio', smart_casual: ctx.evening ? 'cocktail' : 'naturale', casual: 'naturale', sport: 'naturale' }[code] || 'naturale';
+    const base = clone(LOOKS.find(l => l.id === pickId).look), sc = SEASON_COLORS[season];
+    const strong = ['sera', 'cocktail'].includes(pickId);
+    base.lips.color = pickId === 'naturale' ? sc.lipsSoft : sc.lips;
+    base.blush.color = sc.blush; base.highlight.color = sc.hl;
+    if (pickId !== 'sera') base.shadow.color = sc.shadow;
+    else { base.shadow.color = sc.shadow; base.shadow.color2 = sc.shadow2; }
+    if (code === 'sport') for (const k of ['lips', 'shadow', 'blush', 'liner', 'lashes']) base[k].amt = Math.round(base[k].amt * 0.5);
+    return { look: base, label: LOOKS.find(l => l.id === pickId).name, season, strong, reason: 'Codice ' + code.replace('_', ' ') + ', stagione ' + season + (analysis ? ', sottotono ' + analysis.undertone : '') + '. Metalli e luci: ' + sc.metals + '.' };
+  }
+
+  /* ---------- Rendering a strati ---------- */
+  const canvasPool = {};
+  function scratch(key, w, h) { let c = canvasPool[key]; if (!c) c = canvasPool[key] = document.createElement('canvas'); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } return c; }
+
+  function render(target, src, ptsIn, look, analysis, opts) {
+    opts = opts || {};
+    const W = target.width, H = target.height, main = target.getContext('2d');
+    main.setTransform(1, 0, 0, 1, 0, 0); main.globalCompositeOperation = 'source-over'; main.globalAlpha = 1; main.filter = 'none';
+    main.drawImage(src, 0, 0, W, H);
+    if (!ptsIn || !look) return;
+    const pts = applyAdjust(ptsIn, opts.adjust);
+    const fw = dist(pts[234], pts[454]), roll = Math.atan2(pts[454].y - pts[234].y, pts[454].x - pts[234].x);
+    const A = opts.adapt || (analysis ? analysis.adapt : { k: 1, hl: 1, cb: 1, blushAngle: 1, blushWide: 1, shape: 'ovale' });
+    const skin = analysis ? analysis.skinRGB : [200, 160, 140], skinHex = rgbHex(skin[0], skin[1], skin[2]);
+    const lc = scratch('layer', W, H), lctx = lc.getContext('2d');
+    const T = { fw, roll, A, W, H, main, lc, lctx, pts };
+
+    // maschera pelle: ovale del viso meno occhi, sopracciglia, labbra
+    const skinMask = scratch('skin', W, H), sctx = skinMask.getContext('2d');
+    sctx.setTransform(1, 0, 0, 1, 0, 0); sctx.globalCompositeOperation = 'source-over'; sctx.clearRect(0, 0, W, H);
+    soft(sctx, fw * 0.012, c => { c.fillStyle = '#fff'; polyPath(c, pts, IDX.FACE_OVAL); c.fill(); }, '#fff');
+    sctx.globalCompositeOperation = 'destination-out';
+    const grow = (idx, k) => { const c = centroid(pts, idx); return idx.map(i => ({ x: c.x + (pts[i].x - c.x) * k, y: c.y + (pts[i].y - c.y) * k })); };
+    soft(sctx, fw * 0.006, c => { c.fillStyle = '#000';
+      [grow(IDX.EYE_R, 1.14), grow(IDX.EYE_L, 1.14), grow(IDX.BROW_R, 1.08), grow(IDX.BROW_L, 1.08), grow(IDX.LIPS_OUTER, 1.06)].forEach(a => { pointsPath(c, a, true); c.fill(); }); }, '#000');
+    sctx.globalCompositeOperation = 'source-over';
+
+    const ellipseAt = (c, p, rx, ry, rot, stops) => {
+      c.save(); c.translate(p.x, p.y); c.rotate(rot); c.scale(1, ry / rx);
+      const g = c.createRadialGradient(0, 0, 0, 0, 0, rx); stops.forEach(s => g.addColorStop(s[0], s[1])); c.fillStyle = g; c.beginPath(); c.arc(0, 0, rx, 0, Math.PI * 2); c.fill(); c.restore();
+    };
+    const product = (mode, alpha, blur, mask, draw, flat) => {
+      if (!(alpha > 0.004)) return;
+      lctx.setTransform(1, 0, 0, 1, 0, 0); lctx.globalCompositeOperation = 'source-over'; lctx.globalAlpha = 1; lctx.filter = 'none'; lctx.clearRect(0, 0, W, H);
+      soft(lctx, blur, c => draw(c), flat);
+      if (mask) { lctx.globalCompositeOperation = 'destination-in'; lctx.drawImage(mask, 0, 0); lctx.globalCompositeOperation = 'source-over'; }
+      main.save(); main.globalCompositeOperation = mode; main.globalAlpha = clamp(alpha, 0, 0.85); main.drawImage(lc, 0, 0); main.restore();
+    };
+    const amt = o => clamp((o && o.amt || 0) / 100, 0, 1);
+    const K = A.k;
+    const eyes = [
+      { U: curve(pts, IDX.UPPER_R, 14), Lw: curve(pts, IDX.LOWER_R, 14), B: curve(pts, IDX.BROW_R_LO, 14), Bu: curve(pts, IDX.BROW_R_UP, 14), iris: [468, IDX.IRIS_R], contour: IDX.EYE_R, outer: pts[33], inner: pts[133], side: 'R' },
+      { U: curve(pts, IDX.UPPER_L, 14), Lw: curve(pts, IDX.LOWER_L, 14), B: curve(pts, IDX.BROW_L_LO, 14), Bu: curve(pts, IDX.BROW_L_UP, 14), iris: [473, IDX.IRIS_L], contour: IDX.EYE_L, outer: pts[263], inner: pts[362], side: 'L' }
+    ];
+
+    /* 1. Base: uniformità (leggera sfocatura della pelle) + tinta in soft-light */
+    const base = look.base;
+    if (amt(base) > 0) {
+      const a = amt(base) * K;
+      if (HAS_FILTER) {
+        const bl = scratch('blur', W, H), bctx = bl.getContext('2d'); bctx.setTransform(1, 0, 0, 1, 0, 0); bctx.clearRect(0, 0, W, H);
+        bctx.filter = 'blur(' + (fw * 0.012).toFixed(2) + 'px)'; bctx.drawImage(src, 0, 0, W, H); bctx.filter = 'none';
+        bctx.globalCompositeOperation = 'destination-in'; bctx.drawImage(skinMask, 0, 0); bctx.globalCompositeOperation = 'source-over';
+        main.save(); main.globalAlpha = clamp(0.55 * a, 0, 0.6); main.drawImage(bl, 0, 0); main.restore();
+      }
+      const tone = baseTone(skin, base.tone);
+      product('soft-light', 0.5 * a, fw * 0.02, skinMask, c => { c.fillStyle = tone; polyPath(c, pts, IDX.FACE_OVAL); c.fill(); }, tone);
+    }
+    /* 2. Correttore: occhiaie (cerchi sotto l'occhio) e rossori (ali del naso) con il tono della pelle */
+    if (amt(look.concealer) > 0) {
+      const a = amt(look.concealer), tone = lighter(skinHex, 0.06);
+      product('source-over', 0.32 * a, fw * 0.022, skinMask, c => {
+        c.fillStyle = tone;
+        eyes.forEach(e => { const lw = e.Lw, off = fw * 0.05; const low = lw.map((p, k) => add(p, mul(norm2(sub(p, lerp(e.U[k], lw[k], 0.5))), off * (0.5 + 0.5 * Math.sin(Math.PI * k / (lw.length - 1)))))); pointsPath(c, lw.concat(low.slice().reverse()), true); c.fill(); });
+        [pts[129], pts[358]].forEach(p => { c.beginPath(); c.ellipse(p.x, p.y, fw * 0.05, fw * 0.045, roll, 0, Math.PI * 2); c.fill(); });
+      }, tone);
+      product('screen', 0.1 * a * A.hl, fw * 0.025, skinMask, c => { c.fillStyle = '#fff3e6'; eyes.forEach(e => { const m = e.Lw[7]; c.beginPath(); c.ellipse(m.x, m.y + fw * 0.03, fw * 0.06, fw * 0.022, roll, 0, Math.PI * 2); c.fill(); }); }, '#fff3e6');
+    }
+    /* 3. Contour: ellissi/tratti direzionali in multiply (assorbono la luce) */
+    if (amt(look.contour) > 0) {
+      const a = amt(look.contour) * A.cb * K, col = look.contour.color;
+      product('multiply', 0.5 * a, fw * 0.03, skinMask, c => {
+        c.strokeStyle = col; c.lineCap = 'round'; c.lineJoin = 'round';
+        [[234, 93, 205, 61], [454, 323, 425, 291]].forEach(([ear, jaw, apple, mouth]) => {
+          const p0 = lerp(pts[ear], pts[jaw], 0.15), p1 = lerp(lerp(pts[jaw], pts[apple], 0.62), pts[ear], 0.1), p2 = lerp(pts[apple], pts[mouth], 0.58);
+          c.lineWidth = fw * 0.07 * (A.shape === 'tondo' ? 1.15 : 1); smoothPath(c, [p0, p1, p2], false); c.stroke();
+        });
+        c.lineWidth = fw * 0.05; [[58, 172, 136, 150], [288, 397, 365, 379]].forEach(j => { smoothPath(c, j.map(i => pts[i]), false); c.stroke(); });
+        // tempie: sfumatura dentro l'attaccatura
+        c.lineWidth = fw * 0.07; [[54, 103, 67], [284, 332, 297]].forEach(j => { smoothPath(c, j.map(i => pts[i]), false); c.stroke(); });
+        // lati del naso: due tratti sottili ai lati del ponte
+        const top = pts[168], bot = pts[2], axis = norm2(sub(bot, top)), nrm = perp(axis);
+        c.lineWidth = fw * 0.028;[-1, 1].forEach(s => { c.beginPath(); const a1 = add(lerp(top, bot, 0.15), mul(nrm, s * fw * 0.07)), a2 = add(lerp(top, bot, 0.8), mul(nrm, s * fw * 0.1)); c.moveTo(a1.x, a1.y); c.lineTo(a2.x, a2.y); c.stroke(); });
+      }, col);
+    }
+    /* 4. Blush: ellisse ruotata verso la tempia, gradiente a tre stop; overlay + soft-light */
+    if (amt(look.blush) > 0) {
+      const a = amt(look.blush) * A.cb * K, col = look.blush.color;
+      const draw = (c) => {
+        [[205, 127, 1], [425, 356, -1]].forEach(([apple, temple, side]) => {
+          const ap = pts[apple], tp = pts[temple], v = sub(tp, ap), ang = Math.atan2(v.y, v.x) * A.blushAngle * 0.6 + roll * 0.4 + (side < 0 ? Math.PI : 0) * 0;
+          const center = add(lerp(ap, tp, 0.18), { x: 0, y: -fw * 0.012 });
+          const rot = side > 0 ? Math.atan2(v.y, v.x) * 0.55 * A.blushAngle + roll * 0.45 : Math.atan2(v.y, v.x) * 0.55 * A.blushAngle + Math.PI * 0.55 * 0 + roll * 0.45;
+          ellipseAt(c, center, fw * 0.19 * A.blushWide, fw * 0.1, side > 0 ? rot : rot + Math.PI * 0, [[0, rgba(col, 0.62)], [0.5, rgba(col, 0.26)], [1, rgba(col, 0)]]);
+        });
+      };
+      product('overlay', 0.7 * a, fw * 0.012, skinMask, draw, col);
+      product('soft-light', 0.55 * a, fw * 0.02, skinMask, draw, col);
+      product('multiply', 0.16 * a, fw * 0.025, skinMask, draw, col);
+    }
+    /* 5. In evidenza: punti luce in screen (zigomi, dorso del naso, arco di Cupido, mento, arcata) */
+    if (amt(look.highlight) > 0) {
+      const a = amt(look.highlight) * A.hl, col = look.highlight.color, top = pts[168], bot = pts[6], axis = norm2(sub(pts[2], top));
+      product('screen', 0.4 * a, fw * 0.014, skinMask, c => {
+        [[33, 205, 234], [263, 425, 454]].forEach(([eo, apple, ear]) => {
+          const p = add(lerp(pts[eo], pts[apple], 0.72), mul(sub(pts[ear], lerp(pts[eo], pts[apple], 0.72)), 0.12));
+          ellipseAt(c, p, fw * 0.13, fw * 0.045, Math.atan2(pts[ear].y - pts[apple].y, pts[ear].x - pts[apple].x) * 0.6 + roll * 0.4 + (ear === 454 ? Math.PI : 0), [[0, rgba(col, 0.95)], [0.5, rgba(col, 0.4)], [1, rgba(col, 0)]]);
+        });
+        ellipseAt(c, lerp(top, bot, 0.7), fw * 0.15, fw * 0.025, Math.atan2(axis.y, axis.x), [[0, rgba(col, 0.8)], [1, rgba(col, 0)]]);
+        ellipseAt(c, add(pts[0], mul(axis, -fw * 0.02)), fw * 0.04, fw * 0.015, roll, [[0, rgba(col, 0.9)], [1, rgba(col, 0)]]);
+        ellipseAt(c, lerp(pts[17], pts[152], 0.68), fw * 0.07, fw * 0.034, roll, [[0, rgba(col, 0.8)], [1, rgba(col, 0)]]);
+        [[105, 107], [334, 336]].forEach(([a1, a2]) => ellipseAt(c, add(lerp(pts[a1], pts[a2], 0.45), mul(axis, -fw * 0.045)), fw * 0.07, fw * 0.022, roll, [[0, rgba(col, 0.6)], [1, rgba(col, 0)]]));
+      }, col);
+    }
+    /* 6. Ombretto: lid + piega, gradiente direzionale dall'angolo esterno verso l'interno */
+    const sh = look.shadow;
+    if (amt(sh) > 0) {
+      const fin = FINISH[sh.finish] || FINISH.matte, a = amt(sh) * K * fin.a;
+      eyes.forEach(e => {
+        const n = e.U.length, outer = e.U[0], inner = e.U[n - 1];
+        const crease = e.U.map((p, k) => { const t = k / (n - 1); return lerp(p, e.B[k], 0.5 * (0.5 + 0.5 * (1 - t))); });
+        const high = e.U.map((p, k) => { const t = k / (n - 1); return lerp(p, e.B[k], 0.86 * (0.55 + 0.45 * (1 - t))); });
+        const lidPoly = e.U.concat(crease.slice().reverse()), fullPoly = e.U.concat(high.slice().reverse());
+        const eyeShape = c => { c.save(); c.globalCompositeOperation = 'destination-out'; polyPath(c, pts, e.contour); c.fillStyle = '#000'; c.fill(); c.restore(); };
+        const dark = lum(sh.color) < 0.5, mode = dark ? 'multiply' : 'overlay';
+        const grad = (c, c1, c2) => { const g = c.createLinearGradient(outer.x, outer.y, inner.x, inner.y); g.addColorStop(0, rgba(c1, 1)); g.addColorStop(1, rgba(c2, 0.55)); return g; };
+        let drawLid, drawCrease = null;
+        if (sh.mode === 'two') { drawLid = c => { c.fillStyle = grad(c, sh.color, sh.color); smoothPath(c, lidPoly, true); c.fill(); }; drawCrease = c => { c.fillStyle = grad(c, sh.color2, sh.color2); smoothPath(c, crease.concat(high.slice().reverse()), true); c.fill(); }; }
+        else if (sh.mode === 'gradient') { drawLid = c => { const m = lerp(e.U[Math.floor(n / 2)], e.B[Math.floor(n / 2)], 1), s = e.U[Math.floor(n / 2)]; const g = c.createLinearGradient(s.x, s.y, m.x, m.y); g.addColorStop(0, rgba(sh.color, 1)); g.addColorStop(1, rgba(sh.color2, 0.8)); c.fillStyle = g; smoothPath(c, fullPoly, true); c.fill(); }; }
+        else drawLid = c => { c.fillStyle = grad(c, sh.color, darker(sh.color, 0.0)); smoothPath(c, fullPoly, true); c.fill(); };
+        const blur = fw * 0.011 * fin.blur;
+        product(mode, 0.82 * a, blur, null, c => { drawLid(c); eyeShape(c); });
+        if (!dark) product('soft-light', 0.5 * a, blur, null, c => { drawLid(c); eyeShape(c); });
+        if (drawCrease) product(lum(sh.color2) < 0.5 ? 'multiply' : 'overlay', 0.7 * a, blur * 1.1, null, c => { drawCrease(c); eyeShape(c); });
+        // angolo esterno più profondo (a "V")
+        product('multiply', 0.4 * a, fw * 0.012, null, c => { ellipseAt(c, lerp(outer, e.B[1], 0.28), fw * 0.05, fw * 0.035, Math.atan2(e.B[1].y - outer.y, e.B[1].x - outer.x), [[0, rgba(darker(sh.mode === 'two' ? sh.color2 : sh.color, 0.25), 0.9)], [1, rgba(sh.color, 0)]]); eyeShape(c); });
+        // riflesso sul centro della palpebra (satinato / lucido / brillante)
+        if (fin.gloss > 0 || fin.shimmer) {
+          const mid = lerp(e.U[Math.floor(n * 0.45)], crease[Math.floor(n * 0.45)], 0.55);
+          product('screen', clamp(0.3 * fin.gloss * A.hl * amt(sh) + (fin.shimmer ? 0.14 : 0), 0, 0.45), fw * 0.01, null, c => { ellipseAt(c, mid, fw * 0.06, fw * 0.03, roll, [[0, 'rgba(255,248,235,0.95)'], [1, 'rgba(255,248,235,0)']]); eyeShape(c); });
+        }
+        if (fin.shimmer) {
+          const r = rng(7 + (e.side === 'R' ? 1 : 2));
+          product('screen', 0.5 * amt(sh), 0.4, null, c => { c.fillStyle = '#fff4dc'; for (let k = 0; k < 90; k++) { const t = r(), u = r(), p = lerp(e.U[Math.floor(t * (n - 1))], crease[Math.floor(t * (n - 1))], u); c.globalAlpha = 0.35 + r() * 0.65; c.beginPath(); c.arc(p.x, p.y, fw * (0.0016 + r() * 0.0022), 0, Math.PI * 2); c.fill(); } c.globalAlpha = 1; eyeShape(c); });
+        }
+      });
+    }
+    /* 7. Colore occhi: maschera sull'iride, pupilla e riflessi preservati ('color' mantiene la luminosità) */
+    if (amt(look.eyeColor) > 0 && pts.length >= 478) {
+      const a = amt(look.eyeColor), col = look.eyeColor.color;
+      eyes.forEach(e => {
+        const c0 = pts[e.iris[0]], ring = e.iris[1].map(i => pts[i]), r = ring.reduce((s, p) => s + dist(p, c0), 0) / ring.length;
+        const draw = c => { c.fillStyle = col; c.beginPath(); c.arc(c0.x, c0.y, r * 1.02, 0, Math.PI * 2); c.fill(); c.globalCompositeOperation = 'destination-out'; c.beginPath(); c.arc(c0.x, c0.y, r * 0.36, 0, Math.PI * 2); c.fillStyle = '#000'; c.fill(); c.globalCompositeOperation = 'destination-in'; polyPath(c, pts, e.contour); c.fillStyle = '#000'; c.fill(); c.globalCompositeOperation = 'source-over'; };
+        product('color', 0.7 * a, r * 0.06, null, draw, col); product('soft-light', 0.4 * a, r * 0.05, null, draw, col);
+      });
+    }
+    /* 8. Matita per occhi: tratto sulla rima ciliare superiore + codina, linea inferiore leggera */
+    if (amt(look.liner) > 0) {
+      const a = amt(look.liner), col = look.liner.color;
+      product('multiply', 0.8 * a, fw * 0.0035, null, c => {
+        c.strokeStyle = col; c.lineCap = 'round'; c.lineJoin = 'round';
+        eyes.forEach(e => {
+          const n = e.U.length, o = e.U[0], d = norm2(sub(o, e.U[2])), up = norm2(sub(e.B[0], e.U[0])), wing = fw * 0.075 * a;
+          const tip = add(add(o, mul(d, wing)), mul(up, wing * 0.38));
+          c.lineWidth = fw * (0.008 + 0.012 * a); smoothPath(c, [tip, o].concat(e.U.slice(1)), false); c.stroke();
+          c.lineWidth = fw * 0.005; c.globalAlpha = 0.5 * a; smoothPath(c, e.Lw.slice(0, 7), false); c.stroke(); c.globalAlpha = 1;
+        });
+      }, col);
+    }
+    /* 9. Ciglia: rima più piena + ciuffetti irregolari, ricurvi verso l'esterno */
+    if (amt(look.lashes) > 0) {
+      const a = amt(look.lashes), col = '#120d0c', r = rng(11), rot = (v, an) => ({ x: v.x * Math.cos(an) - v.y * Math.sin(an), y: v.x * Math.sin(an) + v.y * Math.cos(an) });
+      product('multiply', 0.7 * a, fw * 0.0016, null, c => {
+        c.strokeStyle = col; c.lineCap = 'round';
+        eyes.forEach(e => {
+          const n = e.U.length, up = norm2(sub(e.B[0], e.U[0])), out = norm2(sub(e.U[0], e.U[n - 1]));
+          c.lineWidth = fw * 0.011; smoothPath(c, e.U, false); c.stroke();
+          for (let k = 1; k < n - 1; k++) for (let h = 0; h < 2; h++) {
+            const t = k / (n - 1), p = lerp(e.U[k], e.U[k + 1], h * 0.5);
+            const len = fw * (0.014 + 0.024 * (1 - t) * (0.6 + r() * 0.8)) * (0.45 + a * 0.75);
+            const v = rot(norm2(add(mul(up, 1), mul(out, 0.55 * (1 - t) + 0.08))), (r() - 0.5) * 0.5);
+            c.lineWidth = Math.max(0.7, fw * (0.0016 + r() * 0.0011)); c.globalAlpha = 0.55 + r() * 0.4;
+            c.beginPath(); c.moveTo(p.x, p.y); c.quadraticCurveTo(p.x + v.x * len * 0.55 + out.x * len * 0.12, p.y + v.y * len * 0.55 + out.y * len * 0.12, p.x + v.x * len + out.x * len * 0.28, p.y + v.y * len + out.y * len * 0.28); c.stroke();
+          }
+          c.globalAlpha = 1;
+        });
+      }, col);
+    }
+    /* 10. Sopracciglia: riempimento in multiply con peli diagonali */
+    if (amt(look.brows) > 0) {
+      const a = amt(look.brows), col = look.brows.color, r = rng(5);
+      product('multiply', 0.5 * a, fw * 0.003, null, c => {
+        [IDX.BROW_R, IDX.BROW_L].forEach((idx, bi) => {
+          const up = curve(pts, bi ? IDX.BROW_L_UP : IDX.BROW_R_UP, 16), lo = curve(pts, bi ? IDX.BROW_L_LO : IDX.BROW_R_LO, 16);
+          const g = c.createLinearGradient(up[0].x, up[0].y, up[up.length - 1].x, up[up.length - 1].y); g.addColorStop(0, rgba(col, 1)); g.addColorStop(1, rgba(col, 0.55)); c.fillStyle = g;
+          smoothPath(c, up.concat(lo.slice().reverse()), true); c.fill();
+          c.strokeStyle = rgba(darker(col, 0.15), 0.8); c.lineWidth = Math.max(0.8, fw * 0.0032);
+          for (let k = 0; k < 16; k++) { const t = k / 15, p = lerp(lo[k], up[k], 0.15), q = lerp(lo[k], up[k], 0.95 + r() * 0.05), s = add(p, mul(norm2(sub(up[Math.min(15, k + 1)], up[k])), -fw * 0.006)); c.beginPath(); c.moveTo(s.x, s.y); c.lineTo(q.x, q.y); c.stroke(); }
+        });
+      }, col);
+    }
+    /* 11. Labbra: pigmento (color + multiply + soft-light) e riflesso separato in screen */
+    const lp = look.lips;
+    if (amt(lp) > 0) {
+      const fin = FINISH[lp.finish] || FINISH.satin, a = amt(lp) * K * fin.a, edge = fw * 0.0042 * fin.blur;
+      const lipsC = centroid(pts, IDX.LIPS_OUTER), lipW = dist(pts[61], pts[291]), lipH = dist(pts[0], pts[17]);
+      const lipPath = c => { polyPath(c, pts, IDX.LIPS_OUTER); c.moveTo(0, 0); c.closePath(); };
+      const fillLips = c => {
+        let fs = lp.color;
+        if (lp.mode === 'two') { const g = c.createRadialGradient(lipsC.x, lipsC.y, 0, lipsC.x, lipsC.y, lipW * 0.55); g.addColorStop(0, lp.color2); g.addColorStop(0.7, lp.color); g.addColorStop(1, lp.color); fs = g; }
+        else if (lp.mode === 'gradient') { const g = c.createLinearGradient(lipsC.x, pts[0].y - lipH * 0.2, lipsC.x, pts[17].y + lipH * 0.2); g.addColorStop(0, lp.color); g.addColorStop(1, lp.color2); fs = g; }
+        c.fillStyle = fs; c.beginPath();
+        IDX.LIPS_OUTER.forEach((i, k) => { const p = pts[i]; k ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y); }); c.closePath();
+        IDX.LIPS_INNER.forEach((i, k) => { const p = pts[i]; k ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y); }); c.closePath();
+        c.fill('evenodd');
+      };
+      const dk = clamp((0.5 - lum(lp.color)) / 0.4, 0, 1); // colori scuri: più copertura e più assorbimento di luce
+      product('color', (0.62 + 0.14 * dk) * a, edge, null, fillLips, lp.color);
+      product('multiply', (0.2 + 0.5 * dk) * a, edge, null, fillLips, lp.color);
+      product('soft-light', 0.3 * a, edge, null, fillLips, lp.color);
+      // contorno labbra appena più scuro
+      product('multiply', 0.2 * a, edge * 1.4, null, c => { c.strokeStyle = darker(lp.color, 0.3); c.lineWidth = fw * 0.004; polyPath(c, pts, IDX.LIPS_OUTER); c.stroke(); }, lp.color);
+      // riflesso: centro del labbro inferiore + dossi del superiore
+      if (fin.gloss > 0) {
+        const mid = lerp(pts[14], pts[17], 0.45);
+        product('screen', clamp(0.55 * fin.gloss * A.hl * (0.4 + amt(lp) * 0.6), 0, 0.6), fw * 0.0065, null, c => {
+          c.save(); c.beginPath(); IDX.LIPS_OUTER.forEach((i, k) => { const p = pts[i]; k ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y); }); c.closePath(); c.clip();
+          ellipseAt(c, mid, lipW * 0.3, lipH * 0.16, roll, [[0, 'rgba(255,255,255,0.95)'], [0.6, 'rgba(255,255,255,0.35)'], [1, 'rgba(255,255,255,0)']]);
+          [-1, 1].forEach(s => ellipseAt(c, add(lerp(pts[0], pts[13], 0.2), { x: s * lipW * 0.17, y: -lipH * 0.05 }), lipW * 0.09, lipH * 0.07, roll, [[0, 'rgba(255,255,255,0.7)'], [1, 'rgba(255,255,255,0)']]));
+          c.restore();
+        });
+      }
+      if (fin.shimmer) {
+        const r = rng(23);
+        product('screen', 0.55 * amt(lp), 0.4, null, c => { c.save(); c.beginPath(); IDX.LIPS_OUTER.forEach((i, k) => { const p = pts[i]; k ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y); }); c.closePath(); c.clip(); c.fillStyle = '#fff3e0'; for (let k = 0; k < 160; k++) { const x = lipsC.x + (r() - 0.5) * lipW, y = lipsC.y + (r() - 0.5) * lipH * 2.2; c.globalAlpha = 0.3 + r() * 0.7; c.beginPath(); c.arc(x, y, fw * (0.0014 + r() * 0.0018), 0, Math.PI * 2); c.fill(); } c.restore(); });
+      }
+    }
+    /* 12. Pittura su viso: tratti normalizzati (annullabili), ritagliati sull'ovale del viso */
+    const strokes = look.paint && look.paint.strokes || [];
+    if (strokes.length) {
+      const faceMask = scratch('face', W, H), fctx = faceMask.getContext('2d');
+      fctx.setTransform(1, 0, 0, 1, 0, 0); fctx.clearRect(0, 0, W, H); soft(fctx, fw * 0.004, c => { c.fillStyle = '#fff'; polyPath(c, pts, IDX.FACE_OVAL); c.fill(); }, '#fff');
+      product('source-over', 1, 0, faceMask, c => {
+        strokes.forEach(s => {
+          if (!s.p || !s.p.length) return;
+          c.save(); c.lineCap = 'round'; c.lineJoin = 'round'; c.lineWidth = Math.max(1, s.size * W); c.globalAlpha = s.alpha == null ? 0.9 : s.alpha;
+          c.globalCompositeOperation = s.erase ? 'destination-out' : 'source-over'; c.strokeStyle = c.fillStyle = s.erase ? '#000' : s.color;
+          if (s.soft > 0) c.filter = 'blur(' + (s.soft * s.size * W * 0.5).toFixed(2) + 'px)';
+          c.beginPath(); if (s.p.length === 1) { c.arc(s.p[0][0] * W, s.p[0][1] * H, c.lineWidth / 2, 0, Math.PI * 2); c.fill(); }
+          else { s.p.forEach((q, k) => { k ? c.lineTo(q[0] * W, q[1] * H) : c.moveTo(q[0] * W, q[1] * H); }); c.stroke(); }
+          c.restore();
+        });
+      });
+    }
+  }
+
+  /* ---------- Trasferimento da una foto di riferimento (calcolo locale) ---------- */
+  function medianColor(ctx, pts, idxPoly, W, H) {
+    const xs = idxPoly.map(i => pts[i].x), ys = idxPoly.map(i => pts[i].y);
+    const x0 = Math.max(0, Math.floor(Math.min(...xs))), y0 = Math.max(0, Math.floor(Math.min(...ys))), x1 = Math.min(W - 1, Math.ceil(Math.max(...xs))), y1 = Math.min(H - 1, Math.ceil(Math.max(...ys)));
+    const w = Math.max(1, x1 - x0), h = Math.max(1, y1 - y0), d = ctx.getImageData(x0, y0, w, h).data;
+    const m = document.createElement('canvas'); m.width = w; m.height = h; const mc = m.getContext('2d'); mc.fillStyle = '#fff'; mc.beginPath();
+    idxPoly.forEach((i, k) => { const p = { x: pts[i].x - x0, y: pts[i].y - y0 }; k ? mc.lineTo(p.x, p.y) : mc.moveTo(p.x, p.y); }); mc.closePath(); mc.fill();
+    const md = mc.getImageData(0, 0, w, h).data, R = [], G = [], B = [];
+    for (let i = 0; i < md.length; i += 4) if (md[i + 3] > 200) { R.push(d[i]); G.push(d[i + 1]); B.push(d[i + 2]); }
+    if (!R.length) return null; const med = a => { a.sort((p, q) => p - q); return a[a.length >> 1]; };
+    return [med(R), med(G), med(B)];
+  }
+  const colorDist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  // Stima i colori del look di riferimento: labbra, guance, palpebra, sopracciglia (+ intensità dalla distanza dalla pelle)
+  function extractLook(refCanvas, refPts) {
+    const ctx = refCanvas.getContext('2d', { willReadFrequently: true }), W = refCanvas.width, H = refCanvas.height;
+    const an = analyze(refCanvas, refPts), skin = an.skinRGB, fw = an.faceW;
+    const lips = medianColor(ctx, refPts, IDX.LIPS_OUTER, W, H);
+    const cheekR = sampleWindow(ctx, lerp(refPts[205], refPts[127], 0.2), fw * 0.06), cheekL = sampleWindow(ctx, lerp(refPts[425], refPts[356], 0.2), fw * 0.06);
+    const cheek = [0, 1, 2].map(k => (cheekR[k] + cheekL[k]) / 2);
+    const lid = [curve(refPts, IDX.UPPER_R, 8), curve(refPts, IDX.UPPER_L, 8)].map(u => sampleWindow(ctx, lerp(u[4], lerp(u[4], refPts[IDX.BROW_R_LO[2]], 0.4), 0.5), fw * 0.04));
+    const lidC = [0, 1, 2].map(k => (lid[0][k] + lid[1][k]) / 2);
+    const brow = medianColor(ctx, refPts, IDX.BROW_R, W, H);
+    const out = { analysis: an, colors: {} };
+    const sat = c => { const mx = Math.max(...c), mn = Math.min(...c); return mx ? (mx - mn) / mx : 0; };
+    if (lips) out.colors.lips = { hex: rgbHex(...lips), amt: clamp(Math.round(30 + colorDist(lips, skin) / 1.8), 25, 90) };
+    out.colors.blush = { hex: rgbHex(...cheek), amt: clamp(Math.round(colorDist(cheek, skin) * 1.4 + (sat(cheek) - sat(skin)) * 120), 0, 65) };
+    out.colors.shadow = { hex: rgbHex(...lidC), amt: clamp(Math.round(colorDist(lidC, skin) / 1.7), 0, 65) };
+    if (brow) out.colors.brows = { hex: rgbHex(...brow), amt: clamp(Math.round(30 + (L255(skin) - L255(brow)) * 60), 30, 75) };
+    return out;
+  }
+  // Riporta un colore sul più vicino dei campioni (per riapplicare le regole armocromiche)
+  function snapToPalette(hex, key, season) {
+    const list = SW[key]; if (!list) return hex; const sc = SEASON_COLORS[season]; const target = hexRgb(hex);
+    const pool = list.map(x => x[1]).concat(sc ? [sc.lips, sc.blush, sc.shadow, sc.shadow2] : []);
+    const warm = season === 'primavera' || season === 'autunno';
+    let best = pool[0], bd = 1e9; pool.forEach(h => { const [r, g, b] = hexRgb(h); const wc = (r - b) > 40; const d = colorDist(target, [r, g, b]) + (wc === warm ? 0 : 38); if (d < bd) { bd = d; best = h; } });
+    return best;
+  }
+
+  window.StylistaMakeupEngine = { IDX, GROUPS, SW, FINISH, LOOKS, SEASON_COLORS, HAS_FILTER, defaultLook, recommend, detect, toPixels, applyAdjust, analyze, render, extractLook, snapToPalette, baseTone, util: { hexRgb, rgbHex, lum, mix, clone, dist, lerp, centroid, clamp } };
+})();

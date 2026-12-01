@@ -1,7 +1,7 @@
-const CACHE = 'stylista-shell-v83-3.1.0';
+const CACHE = 'stylista-shell-v84-3.2.0';
 const CDN_CACHE = 'stylista-cdn-v1';
 const CDN_HOSTS = ['cdn.jsdelivr.net','unpkg.com','esm.sh','storage.googleapis.com','staticimgly.com'];
-const CORE = ['index.html','styles.css','fashion.css','js/standards.js','js/dresscode.js','js/shopping.js','fonts/bodoni-moda-latin-400-normal.woff2','fonts/bodoni-moda-latin-500-normal.woff2','fonts/bodoni-moda-latin-600-normal.woff2','fonts/bodoni-moda-latin-400-italic.woff2','fonts/bodoni-moda-latin-500-italic.woff2','fonts/jost-latin-300-normal.woff2','fonts/jost-latin-400-normal.woff2','fonts/jost-latin-500-normal.woff2','fonts/jost-latin-600-normal.woff2','js/install.js','js/router.js','js/app.js','js/makeup-live.js','js/wardrobe-extras.js','js/guide.js','js/choice-enhancer.js','js/onboarding-gate.js','js/ready.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png'];
+const CORE = ['index.html','styles.css','fashion.css','js/standards.js','js/dresscode.js','js/shopping.js','js/makeup-engine.js','js/makeup-studio.js','fonts/bodoni-moda-latin-400-normal.woff2','fonts/bodoni-moda-latin-500-normal.woff2','fonts/bodoni-moda-latin-600-normal.woff2','fonts/bodoni-moda-latin-400-italic.woff2','fonts/bodoni-moda-latin-500-italic.woff2','fonts/jost-latin-300-normal.woff2','fonts/jost-latin-400-normal.woff2','fonts/jost-latin-500-normal.woff2','fonts/jost-latin-600-normal.woff2','js/install.js','js/router.js','js/app.js','js/makeup-live.js','js/wardrobe-extras.js','js/guide.js','js/choice-enhancer.js','js/onboarding-gate.js','js/ready.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png'];
 const BASE = new URL('./', self.location.href);
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE.map(path => new URL(path, BASE).href))));
@@ -15,6 +15,18 @@ self.addEventListener('activate', event => {
 });
 self.addEventListener('fetch', event => {
   const request = event.request, url = new URL(request.url);
+  // Rilevatore del viso incluso nell'app (~10 MB): scaricato solo quando serve e poi sempre disponibile offline
+  if (request.method === 'GET' && url.origin === BASE.origin && url.pathname.startsWith(BASE.pathname + 'vendor/')) {
+    event.respondWith((async () => {
+      const cache = await caches.open('stylista-vendor-v1');
+      const hit = await cache.match(request);
+      if (hit) return hit;
+      const res = await fetch(request);
+      if (res && res.ok && res.status === 200) cache.put(request, res.clone()).catch(() => {});
+      return res;
+    })());
+    return;
+  }
   if (request.method === 'GET' && CDN_HOSTS.includes(url.hostname)) {
     // Librerie e modelli locali (trucco, scontorno): scaricati una volta, poi disponibili offline.
     event.respondWith((async () => {
