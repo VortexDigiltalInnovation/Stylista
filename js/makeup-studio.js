@@ -493,7 +493,6 @@
     ok.type = 'button';
     ok.addEventListener('click', () => {
       pushUndo(snap());
-      // Persist hair into look metadata so undo/redo tracks it
       try {
         S.look._hair = JSON.parse(JSON.stringify(H));
       } catch (e) {}
@@ -503,11 +502,36 @@
     });
     bar.appendChild(cancel); bar.appendChild(ok);
     actions.appendChild(bar);
+
+    // Collegamento Capelli → Studio Genera AI
+    const aiBtn = el('button', 'secondary mk-small', 'Prova taglio in Studio AI');
+    aiBtn.type = 'button';
+    aiBtn.addEventListener('click', () => {
+      const preset = presets.find(p => p.id === H.selectedId);
+      const colorName = (HAIR_COLORS.find(x => x[1].toLowerCase() === (H.color || '').toLowerCase()) || [''])[0];
+      const parts = [];
+      if (preset) parts.push(preset.name + (preset.desc ? ' (' + preset.desc + ')' : ''));
+      if (H.mode === 'tinta' && colorName) parts.push('colore ' + colorName);
+      if (H.tab) parts.push('stile ' + H.tab);
+      const prompt = parts.length
+        ? ('Cambia solo l\'acconciatura della persona in: ' + parts.join(', ') + '. Mantieni viso, identità, pelle, corpo, posa, sfondo e illuminazione. Non aggiungere testo.')
+        : 'Cambia solo l\'acconciatura mantenendo viso e identità.';
+      try {
+        sessionStorage.setItem('stylista_hair_ai_prompt', prompt);
+        if (S.src) {
+          // stash a data URL hint if possible for studio
+          sessionStorage.setItem('stylista_hair_ai_flag', '1');
+        }
+      } catch (e) {}
+      if (window.WardrobeNavigation) window.WardrobeNavigation.go('fitting');
+      status('Apro Studio con il prompt capelli. Premi Genera AI per applicarlo.');
+      toast('Prompt capelli pronto in Studio');
+    });
+    actions.appendChild(aiBtn);
     box.appendChild(actions);
 
-    // Note on AI
     const note = el('p', 'sub');
-    note.textContent = 'La tinta viene simulata localmente sulla zona superiore del viso. Per un cambio di taglio fotorealistico usa Studio → Genera AI con una descrizione del taglio, oppure conferma qui per salvare la preferenza nel look.';
+    note.textContent = 'La tinta è simulata in locale. «Prova taglio in Studio AI» apre lo Studio con un prompt pronto per Genera AI (fotorealistico).';
     box.appendChild(note);
   }
 

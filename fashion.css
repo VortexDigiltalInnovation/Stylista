@@ -712,3 +712,62 @@ button.mk-pill[aria-pressed="true"]{
 .mk-cat.on[data-cat="hair"]{
   color:var(--text);
 }
+
+/* ========== Compact spacing: riduce spazi inutili tra sezioni ========== */
+.container{padding-left:14px;padding-right:14px}
+header{padding:10px 0 10px;margin-bottom:2px}
+.card,.settings-group,details.card{
+  margin-bottom:8px!important;
+  padding:12px 14px!important;
+}
+.card>h2:first-child,.card>h3:first-child{
+  padding-bottom:.35rem;
+  margin-bottom:.55rem;
+}
+.screen-intro,.st-intro{
+  margin-bottom:6px!important;
+  padding-bottom:4px;
+}
+.screen-intro h2,.st-intro h2,.home-section-title h2{
+  margin:.15rem 0 .25rem!important;
+  font-size:clamp(1.45rem,6.5vw,2.1rem)!important;
+  line-height:1.15;
+}
+.screen-intro p,.st-intro p,.card>.sub:first-of-type{margin:.15rem 0 .4rem}
+.ui-welcome{gap:.7rem;padding:.9rem 0 .7rem;margin-bottom:.4rem}
+.ui-stats{margin:0 0 .6rem}
+label{margin:.55rem 0 .15rem}
+.panel.active>.card+ .card,
+.panel .card+.card{margin-top:6px}
+.home-section-title{margin:8px 0 4px}
+.makeup-adviser,.mk-studio,#mkStudio{
+  margin-top:4px;
+}
+.mk-ctl-head{margin:.2rem 0 .35rem}
+.mk-looks{padding:.15rem 0 .4rem;gap:8px}
+.mk-catwrap{margin-top:.35rem}
+.mk-cat{padding:.5rem .25rem .45rem!important;min-width:64px}
+.mk-controls{margin-top:.35rem}
+.st-stage{padding-bottom:2px}
+.st-zones{margin-bottom:4px}
+.st-tabs{margin:.35rem 0 .25rem}
+.st-bar{margin-top:6px}
+.st-hint{margin:4px 0 0}
+.gap-box{margin:.6rem 0 .3rem;padding:.75rem .9rem}
+.gap-card,.wish-item{margin:.5rem 0 0;padding:.75rem .85rem}
+.shopping-toggle{margin-top:.6rem;padding-top:.55rem}
+.event-chip{padding:5px 10px}
+.filter-bar{gap:8px 12px;margin-bottom:6px}
+.mk-recipe,.st-recipe{margin:8px 0;padding:10px 12px}
+.mk-hair-actions{margin-top:8px;gap:8px}
+.mk-hair-bar{padding-top:6px}
+.mk-empty{padding:1rem .5rem}
+.mk-empty h3{margin:.3rem 0 .4rem}
+.mk-empty .sub{margin:.2rem 0 .5rem}
+#panel-home .card{margin-bottom:8px}
+button.primary,.primary{padding:.75rem 1.15rem}
+button.secondary,.secondary{padding:.65rem 1rem}
+.tabs{padding-top:2px}
+.sub{margin:.25rem 0}
+p.sub+button,p.sub+.card-actions{margin-top:.35rem}
+.makeup-suggestion,.weather-note,.profile-note,.human-note{margin:6px 0;padding:8px 10px}

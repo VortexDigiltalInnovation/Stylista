@@ -4283,6 +4283,14 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
         throw new Error(firstMsg);
       }
       function buildPrompt(names,mat,keep){
+        // Capelli → Genera AI: prompt preparato dallo Studio Trucco
+        try{
+          const hp=sessionStorage.getItem('stylista_hair_ai_prompt');
+          if(hp&&!names.length&&!mat){
+            try{sessionStorage.removeItem('stylista_hair_ai_prompt');sessionStorage.removeItem('stylista_hair_ai_flag');}catch(e){}
+            return hp;
+          }
+        }catch(e){}
         const z=ZONES[S.zone];
         const matClause=mat?(' Render the '+z.en+' in '+mat.en+'. '+(keep?'Keep that garment\u2019s original color and pattern: change only the fabric texture, sheen, weight and drape.':'Use the natural tone of the material ('+mat.tone+').')+' Keep its cut, length and fit.'):'';
         if(names.length){
@@ -4304,7 +4312,7 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
         if(S.controller)return;
         const base=cur();
         if(!base){status('Carica prima la tua foto.','err');pick('gallery');return;}
-        if(!S.sel.length&&!S.mat){status('Scegli almeno un capo dal guardaroba o un materiale da provare.','err');return;}
+        let hairPrompt='';try{hairPrompt=sessionStorage.getItem('stylista_hair_ai_prompt')||'';}catch(e){} if(!S.sel.length&&!S.mat&&!hairPrompt){status('Scegli almeno un capo dal guardaroba, un materiale, oppure un preset Capelli dal Trucco.','err');return;}
         if(!S.consent){
           openSheet(c=>{
             c.append(el('h3','','Invio a Gemini'),el('p','','Per creare la prova, Stylista invia a Google Gemini la foto che stai guardando e le foto dei capi scelti. Può avere costi sul tuo account e non garantisce taglia, vestibilità o colori esatti.'));
@@ -4349,6 +4357,15 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
       $('stGen').addEventListener('click',generate);
       $('stBusyCancel').addEventListener('click',()=>{if(S.controller)S.controller.abort();});
       try{const m=localStorage.getItem(LS_MODEL);if(m)$('stModel').value=m;}catch(e){}
+      // Capelli → Studio: mostra prompt in arrivo
+      document.addEventListener('wardrobe:navigate',function(ev){
+        if(!ev.detail||ev.detail.screen!=='fitting')return;
+        try{
+          const hp=sessionStorage.getItem('stylista_hair_ai_prompt');
+          if(hp) status('Prompt capelli pronto. Carica/usa la foto e premi Genera AI (senza capi).');
+        }catch(e){}
+      });
+
 
       // ---------- Salva, conferma, annulla, cronologia ----------
       function loadHistory(){try{const h=JSON.parse(localStorage.getItem(LS_HIST)||'[]');S.history=Array.isArray(h)?h.filter(x=>x&&x.id&&x.imageId):[];}catch(e){S.history=[];}$('stHistoryCount').textContent=String(S.history.length);}
