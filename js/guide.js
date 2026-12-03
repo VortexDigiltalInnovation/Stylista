@@ -173,7 +173,7 @@
       const results=[];
       results.push(['localStorage', (function(){ try{ localStorage.setItem('__diag','1'); localStorage.removeItem('__diag'); return 'OK: disponibile'; }catch(e){ return 'Errore: non disponibile'; } })()]);
       results.push(['IndexedDB', (function(){ try{ return window.indexedDB?'OK: disponibile':'Errore: non disponibile'; }catch(e){ return 'Errore'; } })()]);
-      results.push(['Rete', navigator.onLine?'OK: online':'Attenzione: offline (l\'armadio resta utilizzabile; Studio e AI richiedono rete)']);
+      results.push(['Rete', navigator.onLine?'OK: online':'Attenzione: offline (l\'app resta utilizzabile per armadio e camerino 2D)']);
       results.push(['Chiavi AI', (s&&(s.apiKey||s.groqKey||s.openRouterKey))?'OK: almeno una chiave configurata':'Attenzione: nessuna chiave: le AI non risponderanno']);
       results.push(['Immagini salvate', (s&&s.wardrobe)?s.wardrobe.filter(it=>it.imageId).length+' su '+s.wardrobe.length+' capi':'0']);
       results.push(['Cronologia chat Stylista', (function(){ try{ return JSON.parse(localStorage.getItem('stylista_chat_history')||'[]').length+' messaggi'; }catch(e){ return '0 messaggi'; } })()]);

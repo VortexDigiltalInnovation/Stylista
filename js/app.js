@@ -58,7 +58,7 @@
         if(/[^\x20-\x7E]/.test(String(value)))throw new Error('Intestazione '+name+' con caratteri non validi. Se contiene una chiave, ricopiala dal fornitore senza modificarla. Nessuna richiesta inviata.');
       }
       if(!document.getElementById('allowAiTransfer').checked)throw new Error('Autorizza prima l’invio ai servizi AI nelle impostazioni.');
-      if(!navigator.onLine)throw new Error('Sei offline. L\'armadio resta utilizzabile; Studio e AI richiedono rete.');
+      if(!navigator.onLine)throw new Error('Sei offline. Armadio e camerino 2D restano utilizzabili; le AI richiedono rete.');
       const generation=aiCancelGeneration;
       if(aiActiveRequests>=2)await new Promise(resolve=>aiWaiting.push(resolve));
       if(generation!==aiCancelGeneration){const next=aiWaiting.shift();if(next)next();throw new Error('Richiesta annullata prima dell’invio.');}
@@ -684,7 +684,6 @@
       if (!confirm('Cancellare profilo, capi salvati, immagini su IndexedDB e chiavi API?')) return;
       Object.values(LS_KEYS).forEach(k => localStorage.removeItem(k));
       localStorage.removeItem('wardrobe_mvp_wardrobe');
-      localStorage.removeItem('stylista_studio_history');
       try { await clearAllImagesFromIDB(); } catch {}
       state = {
         apiKey: '',
@@ -3982,446 +3981,51 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
     document.querySelectorAll('.tab-btn').forEach(button=>button.addEventListener('click',()=>{if(button.dataset.tab!=='wardrobe')stopLiveCamera();}));
 
 
-    // ===== Studio: prova dei capi e cambio materiale con AI (v3.3) =====
-    // Unica via per la prova reale: foto utente + capi dell'armadio + materiale -> immagine generata da Gemini.
-    function fittingRefresh(){ try{ window.stylistaStudio&&window.stylistaStudio.refresh(); }catch(e){} }
-    (function studio(){
-      const $=id=>document.getElementById(id);
-      const root=$('studio'); if(!root)return;
-      const LS_HIST='stylista_studio_history', LS_MODEL='stylista_tryon_model';
-      const MACROS=(window.StylistaStandards&&window.StylistaStandards.MACROS)||[];
-      const ZONES={
-        top:{label:'Superiore',y:[.16,.50],w:.68,en:'upper-body garment (top, shirt, knitwear or jacket)'},
-        bottom:{label:'Inferiore',y:[.48,.92],w:.58,en:'lower-body garment (trousers, jeans or skirt)'},
-        full:{label:'Corpo intero',y:[.16,.92],w:.66,en:'all visible garments of the outfit'}
-      };
-      const MAT_GROUPS=[['all','Tutti'],['naturali','Naturali'],['sofisticati','Sofisticati'],['casual','Casual'],['pelle','Pelle e finiture']];
-      // id, etichetta, famiglia, colore base, colore secondario, trama, descrizione per l'AI, tono naturale
-      const MATS=[
-        ['cotone','Cotone','naturali','#efe9dd','#cdc3b0','weave','crisp cotton poplin with a clean matte finish','natural off-white'],
-        ['lino','Lino','naturali','#d9cdb4','#b4a584','linen','textured linen with visible slubs and soft natural creasing','natural flax beige'],
-        ['lana','Lana','naturali','#6f6c68','#4a4846','wool','soft woolen cloth with a brushed matte surface and body','heathered grey'],
-        ['cashmere','Cashmere','naturali','#b79f86','#8d7762','pile','ultra-soft cashmere knit with a fine halo of fuzz','camel'],
-        ['seta','Seta','naturali','#e9d9c3','#fff8ea','sheen','fluid silk with a soft luminous sheen and liquid drape','champagne'],
-        ['satin','Satin','sofisticati','#7a2f45','#d27a93','sheen','glossy satin with long liquid highlights and a fluid drape','deep burgundy'],
-        ['velluto','Velluto','sofisticati','#1f3b3a','#53908a','pile','plush velvet with a dense pile that shifts with the light','deep teal'],
-        ['tweed','Tweed','sofisticati','#7b6a55','#cdbd9f','fleck','heavy tweed with a flecked woolen weave and visible texture','heather brown'],
-        ['jacquard','Jacquard','sofisticati','#3b2f4a','#a58bc2','jacquard','brocade jacquard with an embossed woven motif','aubergine'],
-        ['chiffon','Chiffon','sofisticati','#e7c9c9','#fff1f1','sheer','lightweight sheer chiffon that floats, gathers softly and is slightly translucent','blush'],
-        ['denim','Denim','casual','#3f5f8a','#2b4467','twill','indigo denim with a diagonal twill and light natural fading','indigo'],
-        ['jersey','Jersey','casual','#9aa3ad','#78828c','knit','stretch cotton jersey with a smooth fine knit that follows the body','heather grey'],
-        ['felpa','Felpa','casual','#b9b4ad','#968f86','pile','soft brushed fleece sweatshirt fabric with a cozy matte surface','soft grey'],
-        ['coste','Maglia a coste','casual','#8a6f5a','#66503f','rib','ribbed knit with clearly visible vertical ribs','mocha'],
-        ['flanella','Flanella','casual','#596574','#3e4853','weave','soft brushed flannel with a slightly fuzzy matte surface','charcoal blue'],
-        ['pelle','Pelle','pelle','#4a2f22','#80594a','grain','smooth leather with a subtle natural grain and a soft sheen','cognac brown'],
-        ['camoscio','Camoscio','pelle','#a77a4f','#cd9d6e','pile','suede with a soft napped matte surface','tan'],
-        ['vernice','Vernice','pelle','#16120f','#8b857e','sheen','high-gloss patent leather with mirror-like highlights','black'],
-        ['metallico','Metallizzato','pelle','#b9b3a6','#fff7da','sheen','metallic lamé with a liquid silver-gold shine','champagne silver'],
-        ['paillettes','Paillettes','pelle','#3a3f6b','#dfe3ff','sequin','all-over sequins that catch the light and sparkle','midnight blue']
-      ].map(a=>({id:a[0],label:a[1],group:a[2],base:a[3],alt:a[4],kind:a[5],en:a[6],tone:a[7]}));
-      const S={zone:'top',tab:'wardrobe',macro:'all',matGroup:'all',mat:null,sel:[],versions:[],idx:0,consent:false,controller:null,uploading:false,history:[],counter:0};
-      const thumbCache=new Map(), macroCache=new WeakMap(), swatchCache=new Map();
-      const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
-      const svgI=d=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');s.innerHTML=d;return s;};
-      const status=(msg,cls)=>{const s=$('stStatus');s.textContent=msg;s.className=cls||'';};
-      const loadImg=url=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('Immagine non leggibile.'));i.src=url;});
-
-      // ---------- Capi: macro-categoria e ruolo ----------
-      function macroKey(it){
-        if(macroCache.has(it))return macroCache.get(it);
-        let m=it.macro_category;
-        if(typeof m==='number'||/^\d$/.test(String(m))){const f=MACROS.find(x=>String(x.n)===String(m));m=f&&f.key;}
-        if(!MACROS.some(x=>x.key===m)){try{const c=Object.assign({},it);window.StylistaStandards.enrich(c,c);m=c.macro_category;}catch(e){m=null;}}
-        if(!MACROS.some(x=>x.key===m))m=null;
-        macroCache.set(it,m);return m;
+    let fitOutfitActive=false,fitOutfitLayers=[],fitPendingIds=[],fitOutfitToken=0;const fitLayerCache=new Map();const fitPoseCache=new WeakMap();let fitLandmarkerPromise=null;
+    let fittingPersonImage=null,fittingGarmentImage=null,fittingGarmentUrl=null,fittingVersion=0;
+    const fittingCanvas=document.getElementById('fittingCanvas');
+    function fittingStatus(message){document.getElementById('fittingStatus').textContent=message;}
+    function fittingRefresh(){
+      try{fittingOutfitRefresh();}catch(e){}
+      const select=document.getElementById('fittingGarment'),current=select.value;
+      select.replaceChildren();const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='Scegli un capo con foto';select.append(placeholder);
+      state.wardrobe.filter(item=>safeImageUrl(item.imageDataUrl)).forEach(item=>{const option=document.createElement('option');option.value=item.id;option.textContent=(item.sub_category||item.category)+' · '+(item.primary_color||'');select.append(option);});
+      if([...select.options].some(o=>o.value===current))select.value=current;
+    }
+    function fittingLoadImage(url){return new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>resolve(image);image.onerror=()=>reject(new Error('Immagine non leggibile.'));image.src=url;});}
+    async function fittingReadFile(file){
+      if(!file)return null;
+      if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>15*1024*1024)throw new Error('Usa JPEG, PNG o WebP di massimo 15 MB.');
+      return fileToResizedDataUrl(file,1400,0.9);
+    }
+    function drawFitting(){
+      const ctx=fittingCanvas.getContext('2d');
+      if(fittingPersonImage){fittingCanvas.width=fittingPersonImage.naturalWidth;fittingCanvas.height=fittingPersonImage.naturalHeight;ctx.drawImage(fittingPersonImage,0,0);}else{ctx.clearRect(0,0,fittingCanvas.width,fittingCanvas.height);}
+      if(fitOutfitActive&&fittingPersonImage){drawOutfitLayers(ctx);}
+      else if(fittingGarmentImage&&fittingPersonImage){
+        const val=id=>Number(document.getElementById(id).value);
+        const width=fittingCanvas.width*val('fittingWidth')/100,height=width*fittingGarmentImage.naturalHeight/fittingGarmentImage.naturalWidth*val('fittingHeight')/100;
+        ctx.save();ctx.translate(fittingCanvas.width*val('fittingX')/100,fittingCanvas.height*val('fittingY')/100);ctx.rotate(val('fittingAngle')*Math.PI/180);ctx.globalAlpha=val('fittingOpacity')/100;ctx.drawImage(fittingGarmentImage,-width/2,-height/2,width,height);ctx.restore();
       }
-      function slotOf(it){
-        const m=macroKey(it),inf=window.stylistaInferCategory&&window.stylistaInferCategory(String(it.sub_category||'')+' '+String(it.category||''));
-        if(m==='sets'||inf==='full_body')return 'full';
-        if(m==='top'||m==='knit')return 'top';
-        if(m==='outer')return 'outer';
-        if(m==='bottom')return 'bottom';
-        if(m==='shoes')return 'shoes';
-        if(m==='acc'||inf==='hat')return 'acc';
-        return 'base';
-      }
-      const zoneOfSlot=s=>s==='top'||s==='outer'?'top':s==='bottom'||s==='shoes'?'bottom':s==='full'?'full':null;
-      const itemName=it=>String(it.sub_category||it.category||'Capo');
-      const byId=id=>(state.wardrobe||[]).find(i=>String(i.id)===String(id));
-      async function itemUrl(it){
-        const key=String(it.id)+'|'+String(it.imageId||'');
-        if(!thumbCache.has(key))thumbCache.set(key,(async()=>{let u=null;try{u=it.imageId?await getImageFromIDB(it.imageId):null;}catch(e){}return safeImageUrl(u)||safeImageUrl(it.imageDataUrl)||'';})());
-        return thumbCache.get(key);
-      }
-
-      // ---------- Materiali: trame generate al volo (nessuna immagine da scaricare) ----------
-      function rng(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296;};}
-      function paintMaterial(ctx,s,m){
-        const r=rng([...m.id].reduce((a,c)=>(a*31+c.charCodeAt(0))|0,7));
-        const line=(x1,y1,x2,y2,col,w,al)=>{ctx.globalAlpha=al;ctx.strokeStyle=col;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.globalAlpha=1;};
-        const dots=(n,col,min,max,al)=>{ctx.fillStyle=col;ctx.globalAlpha=al;for(let i=0;i<n;i++){const d=min+r()*(max-min);ctx.fillRect(r()*s,r()*s,d,d);}ctx.globalAlpha=1;};
-        ctx.fillStyle=m.base;ctx.fillRect(0,0,s,s);
-        const u=s/32;
-        switch(m.kind){
-          case 'weave':for(let i=0;i<s;i+=u*1.2){line(i,0,i,s,m.alt,u*.35,.42);line(0,i,s,i,m.alt,u*.35,.42);}dots(s*8,m.alt,1,2,.25);break;
-          case 'linen':for(let i=0;i<s*1.4;i++){const y=r()*s,x=r()*s,l=u*(2+r()*6);line(x,y,x+l,y,m.alt,u*.3,.35+r()*.3);const x2=r()*s,y2=r()*s;line(x2,y2,x2,y2+l,m.alt,u*.3,.3);}break;
-          case 'wool':dots(s*s/9,m.alt,1,2.4,.45);dots(s*s/22,'#ffffff',1,2,.14);break;
-          case 'pile':dots(s*s/6,m.alt,1,2.2,.5);dots(s*s/14,'#000000',1,2,.12);break;
-          case 'twill':for(let i=-s;i<s*2;i+=u*.9)line(i,0,i-s*.9,s,m.alt,u*.45,.5);dots(s*5,'#ffffff',1,1.6,.18);break;
-          case 'fleck':for(let i=-s;i<s*2;i+=u*1.2)line(i,0,i-s,s,m.alt,u*.35,.3);for(let i=0;i<s*2.2;i++){ctx.fillStyle=r()>.5?m.alt:'#2c241b';ctx.globalAlpha=.55;ctx.fillRect(r()*s,r()*s,u*.5+r()*u*.9,u*.35);}ctx.globalAlpha=1;break;
-          case 'knit':for(let y=0;y<s;y+=u*1.4)for(let x=0;x<s;x+=u*1.1){line(x,y,x+u*.55,y+u*1.1,m.alt,u*.28,.6);line(x+u*.55,y+u*1.1,x+u*1.1,y,m.alt,u*.28,.6);}break;
-          case 'rib':for(let x=0;x<s;x+=u*1.1){line(x,0,x,s,m.alt,u*.5,.55);line(x+u*.55,0,x+u*.55,s,'#ffffff',u*.25,.12);}break;
-          case 'grain':for(let i=0;i<s*s/16;i++){ctx.strokeStyle=m.alt;ctx.globalAlpha=.3+r()*.3;ctx.lineWidth=u*.22;ctx.beginPath();ctx.arc(r()*s,r()*s,u*.4+r()*u*.5,0,6.3);ctx.stroke();}ctx.globalAlpha=1;{const g=ctx.createLinearGradient(0,0,s,s);g.addColorStop(0,'rgba(255,255,255,.14)');g.addColorStop(.5,'rgba(255,255,255,0)');g.addColorStop(1,'rgba(0,0,0,.18)');ctx.fillStyle=g;ctx.fillRect(0,0,s,s);}break;
-          case 'jacquard':for(let y=0;y<s;y+=u*3)for(let x=0;x<s;x+=u*3){ctx.fillStyle=m.alt;ctx.globalAlpha=.55;ctx.beginPath();ctx.moveTo(x+u*1.5,y);ctx.lineTo(x+u*3,y+u*1.5);ctx.lineTo(x+u*1.5,y+u*3);ctx.lineTo(x,y+u*1.5);ctx.closePath();ctx.fill();ctx.globalAlpha=.35;ctx.fillStyle=m.base;ctx.fillRect(x+u*1.2,y+u*1.2,u*.6,u*.6);}ctx.globalAlpha=1;break;
-          case 'sheer':{const g=ctx.createLinearGradient(0,0,s,s*.6);g.addColorStop(0,m.base);g.addColorStop(.5,m.alt);g.addColorStop(1,m.base);ctx.fillStyle=g;ctx.fillRect(0,0,s,s);for(let i=0;i<s;i+=u*.8)line(i,0,i,s,'#ffffff',u*.18,.35);for(let i=0;i<s;i+=u*.8)line(0,i,s,i,'#ffffff',u*.18,.25);break;}
-          case 'sequin':for(let y=0;y<s+u;y+=u*1.1)for(let x=((y/(u*1.1))%2)*u*.55;x<s+u;x+=u*1.1){const g=ctx.createRadialGradient(x-u*.2,y-u*.2,0,x,y,u*.6);g.addColorStop(0,m.alt);g.addColorStop(1,m.base);ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,u*.52,0,6.3);ctx.fill();}break;
-          default:{ // sheen: seta, satin, vernice, metallico
-            const g=ctx.createLinearGradient(0,0,s,s);for(let i=0;i<=6;i++)g.addColorStop(i/6,i%2?m.alt:m.base);ctx.fillStyle=g;ctx.fillRect(0,0,s,s);
-            for(let i=0;i<4;i++){const gx=r()*s;const g2=ctx.createLinearGradient(gx,0,gx+u*5,s);g2.addColorStop(0,'rgba(255,255,255,0)');g2.addColorStop(.5,'rgba(255,255,255,.22)');g2.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=g2;ctx.fillRect(0,0,s,s);}
-          }
-        }
-      }
-      function swatchUrl(m,size){
-        const k=m.id+'|'+size;if(swatchCache.has(k))return swatchCache.get(k);
-        const c=document.createElement('canvas');c.width=c.height=size;paintMaterial(c.getContext('2d'),size,m);
-        const u=c.toDataURL('image/png');swatchCache.set(k,u);return u;
-      }
-
-      // ---------- Foto e versioni ----------
-      const cur=()=>S.versions[S.idx]||null;
-      const hasUnsaved=()=>S.versions.some(v=>v.kind==='ai'&&!v.saved);
-      async function readPhoto(file){
-        if(!file)return null;
-        if(!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size>15*1024*1024)throw new Error('Usa un\u2019immagine JPEG, PNG o WebP di massimo 15 MB.');
-        const url=URL.createObjectURL(file);
-        try{
-          const img=await loadImg(url),k=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight));
-          const c=document.createElement('canvas');c.width=Math.max(2,Math.round(img.naturalWidth*k));c.height=Math.max(2,Math.round(img.naturalHeight*k));
-          c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.9);
-        }finally{URL.revokeObjectURL(url);}
-      }
-      async function b64(src,maxSide,q){
-        const img=await loadImg(src),k=Math.min(1,maxSide/Math.max(img.naturalWidth,img.naturalHeight));
-        const c=document.createElement('canvas');c.width=Math.max(2,Math.round(img.naturalWidth*k));c.height=Math.max(2,Math.round(img.naturalHeight*k));
-        const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
-        return c.toDataURL('image/jpeg',q).split(',')[1];
-      }
-      async function setPhoto(file){
-        try{
-          if(hasUnsaved()&&!confirm('Sostituire la foto? Le prove non confermate andranno perse.'))return;
-          const url=await readPhoto(file);if(!url)return;
-          S.versions=[{src:url,label:'Originale',kind:'base',saved:false}];S.idx=0;S.consent=false;
-          render();status('Foto pronta. Scegli capi dal guardaroba o un materiale, poi premi Genera AI.');
-        }catch(e){status(e.message||'Foto non leggibile.','err');}
-      }
-      function pick(kind){const i=$(kind==='camera'?'stFileCamera':'stFileGallery');i.value='';i.click();}
-      ['stFileGallery','stFileCamera'].forEach(id=>$(id).addEventListener('change',e=>setPhoto(e.target.files[0])));
-      root.querySelectorAll('[data-pick]').forEach(b=>b.addEventListener('click',()=>pick(b.dataset.pick)));
-
-      // ---------- Render ----------
-      function placeFx(){
-        const img=$('stPhoto'),fx=$('stFx');
-        if(img.hidden||!img.naturalWidth||!(S.tab==='material'||S.mat)){fx.hidden=true;return;}
-        const vr=$('stView').getBoundingClientRect(),ir=img.getBoundingClientRect(),z=ZONES[S.zone];
-        const w=ir.width*z.w,h=ir.height*(z.y[1]-z.y[0]);
-        fx.style.left=(ir.left-vr.left+(ir.width-w)/2)+'px';fx.style.top=(ir.top-vr.top+ir.height*z.y[0])+'px';fx.style.width=w+'px';fx.style.height=h+'px';
-        const tex=fx.firstElementChild;
-        if(S.mat){tex.style.backgroundImage='url('+swatchUrl(S.mat,128)+')';tex.hidden=false;}else{tex.hidden=true;}
-        fx.hidden=false;
-      }
-      function render(){
-        const v=cur(),img=$('stPhoto'),has=!!v;
-        img.hidden=!has;if(has&&img.getAttribute('src')!==v.src)img.src=v.src;
-        $('stEmpty').hidden=has;$('stToolsL').hidden=!has;$('stToolsR').hidden=!has;
-        const n=S.versions.length;
-        $('stPrev').hidden=!(has&&n>1&&S.idx>0);$('stNext').hidden=!(has&&n>1&&S.idx<n-1);
-        const ver=$('stVer');ver.hidden=!(has&&n>1);if(has&&n>1)ver.textContent=v.label+(v.saved&&v.kind==='ai'?' · salvata':'')+'  '+(S.idx+1)+'/'+n;
-        root.querySelectorAll('.st-zones button').forEach(b=>{const on=b.dataset.zone===S.zone;b.classList.toggle('on',on);b.setAttribute('aria-selected',String(on));});
-        $('stGen').disabled=!!S.controller;
-        placeFx();
-      }
-      $('stPhoto').addEventListener('load',placeFx);
-      window.addEventListener('resize',()=>{if(document.body.dataset.screen==='fitting')placeFx();});
-      $('stPrev').addEventListener('click',()=>{if(S.idx>0){S.idx--;render();}});
-      $('stNext').addEventListener('click',()=>{if(S.idx<S.versions.length-1){S.idx++;render();}});
-      root.querySelectorAll('.st-zones button').forEach(b=>b.addEventListener('click',()=>{S.zone=b.dataset.zone;render();}));
-      function setTab(t){
-        S.tab=t;
-        root.querySelectorAll('.st-tabs button').forEach(b=>{const on=b.dataset.tab===t;b.classList.toggle('on',on);b.setAttribute('aria-selected',String(on));});
-        $('stPaneWardrobe').hidden=t!=='wardrobe';$('stPaneMaterial').hidden=t!=='material';
-        if(t==='material')renderMaterials();
-        placeFx();
-      }
-      root.querySelectorAll('.st-tabs button').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.tab)));
-
-      // ---------- Selezione capi ----------
-      const PRIORITY={full:0,top:1,bottom:2,outer:3,shoes:4,acc:5,base:6};
-      function toggleItem(it){
-        const id=String(it.id),i=S.sel.findIndex(x=>String(x.id)===id);
-        if(i>=0){S.sel.splice(i,1);}
-        else{
-          const s=slotOf(it);
-          S.sel=S.sel.filter(x=>{const t=slotOf(x);if(s==='acc')return true;if(t===s)return false;if(s==='full'&&(t==='top'||t==='bottom'))return false;if((s==='top'||s==='bottom')&&t==='full')return false;return true;});
-          if(s==='acc'&&S.sel.filter(x=>slotOf(x)==='acc').length>=3){const k=S.sel.findIndex(x=>slotOf(x)==='acc');S.sel.splice(k,1);}
-          S.sel.push(it);
-          const z=zoneOfSlot(s);if(z)S.zone=z;
-        }
-        renderGrid(true);renderTray();render();
-        status(S.sel.length?S.sel.length+(S.sel.length===1?' capo':' capi')+' in prova'+(S.mat?' con '+S.mat.label:'')+'. Premi Genera AI per vederli su di te.':'Nessun capo selezionato.');
-      }
-      function renderTray(){
-        const tray=$('stTray');tray.replaceChildren();
-        const parts=[];
-        S.sel.slice().sort((a,b)=>PRIORITY[slotOf(a)]-PRIORITY[slotOf(b)]).forEach(it=>parts.push({label:itemName(it),rm:()=>toggleItem(it),thumb:it}));
-        if(S.mat)parts.push({label:S.mat.label,rm:()=>{S.mat=null;renderMaterials();renderTray();render();},swatch:S.mat});
-        tray.hidden=!parts.length;
-        parts.forEach(p=>{
-          const c=el('span','st-chip');
-          if(p.swatch){const i=el('i','st-chip-sw');i.style.backgroundImage='url('+swatchUrl(p.swatch,48)+')';c.append(i);}
-          else{const im=el('img');im.alt='';itemUrl(p.thumb).then(u=>{if(u)im.src=u;});c.append(im);}
-          c.append(el('span','',p.label));
-          const x=el('button','');x.type='button';x.setAttribute('aria-label','Rimuovi '+p.label);x.append(svgI('<path d="M18 6 6 18M6 6l12 12"/>'));x.addEventListener('click',p.rm);c.append(x);
-          tray.append(c);
-        });
-      }
-
-      // ---------- Guardaroba (macro-categorie ufficiali) ----------
-      function renderChips(){
-        const box=$('stMacroChips');box.replaceChildren();
-        const items=state.wardrobe||[];
-        const mk=(key,label,count)=>{const b=el('button','st-chip-f'+(S.macro===key?' on':''));b.type='button';b.setAttribute('aria-pressed',String(S.macro===key));b.append(el('span','',label),el('b','',String(count)));b.addEventListener('click',()=>{S.macro=key;renderChips();renderGrid();});box.append(b);};
-        mk('all','Tutte',items.length);
-        MACROS.forEach(m=>mk(m.key,m.label,items.filter(i=>macroKey(i)===m.key).length));
-      }
-      let io=null;
-      function renderGrid(keepScroll){
-        const grid=$('stGrid'),top=grid.scrollTop;grid.replaceChildren();
-        if(io)io.disconnect();
-        io=('IntersectionObserver' in window)?new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;io.unobserve(e.target);const t=e.target;itemUrl(t._item).then(u=>{if(u){const im=t.querySelector('img');im.src=u;t.classList.add('ready');}});}),{rootMargin:'120px'}):null;
-        const add=el('button','st-tile st-add');add.type='button';add.setAttribute('aria-label','Carica un nuovo capo');
-        add.append(svgI('<path d="M12 5v14M5 12h14"/>'),el('span','','Carica'));
-        add.addEventListener('click',()=>{$('stFileGarment').value='';$('stFileGarment').click();});grid.append(add);
-        const list=(state.wardrobe||[]).filter(i=>S.macro==='all'||macroKey(i)===S.macro);
-        list.forEach(it=>{
-          const on=S.sel.some(x=>String(x.id)===String(it.id));
-          const t=el('button','st-tile'+(on?' on':''));t.type='button';t._item=it;t.setAttribute('aria-pressed',String(on));t.setAttribute('aria-label',itemName(it)+(on?', selezionato':''));
-          const im=el('img');im.alt='';im.decoding='async';t.append(im,el('span','st-name',itemName(it)));
-          if(it.availability==='wash'||it.availability==='unavailable')t.append(el('em','st-flag',it.availability==='wash'?'In lavaggio':'Non disponibile'));
-          if(on){const ck=el('i','st-check');ck.append(svgI('<path d="M20 6 9 17l-5-5"/>'));t.append(ck);}
-          t.addEventListener('click',()=>toggleItem(it));
-          grid.append(t);
-          if(io)io.observe(t);else itemUrl(it).then(u=>{if(u){im.src=u;t.classList.add('ready');}});
-        });
-        if(!list.length){const e=el('p','st-none',(state.wardrobe||[]).length?'Nessun capo in questa macro-categoria.':'Il tuo armadio è vuoto: tocca Carica per aggiungere il primo capo.');grid.append(e);}
-        if(keepScroll)grid.scrollTop=top;
-      }
-      function suggestions(){
-        const out=[],seen=new Set();
-        const add=(key,title,ids)=>{const items=(ids||[]).map(byId).filter(Boolean);if(items.length<1)return;const sig=items.map(i=>i.id).sort().join('|');if(seen.has(sig))return;seen.add(sig);out.push({key,title,items});};
-        add('daily','Outfit del giorno',window.stylistaDailyPieceIds);
-        (state.lastGeneratedOutfits||[]).forEach((o,i)=>add('gen'+i,String(o.title||'Proposta '+(i+1)).slice(0,34),o&&o.item_ids));
-        (state.savedOutfits||[]).forEach(o=>add('sv'+o.id,String(o.title||'Outfit salvato').slice(0,34),o.item_ids));
-        return out.slice(0,8);
-      }
-      function renderAi(){
-        const box=$('stAi');box.replaceChildren();
-        const list=suggestions();
-        box.append(el('p','st-ai-h','Consigliato dall\u2019AI'));
-        if(!list.length){
-          const c=el('div','st-ai-empty');c.append(el('span','','Nessun outfit pronto da provare.'));
-          const b=el('button','st-line','Chiedi allo stylist');b.type='button';b.addEventListener('click',()=>navigateToScreen('stylist'));c.append(b);box.append(c);return;
-        }
-        const row=el('div','st-ai-row');
-        list.forEach(o=>{
-          const c=el('button','st-ai-card');c.type='button';c.setAttribute('aria-label','Prova '+o.title);
-          const th=el('span','st-ai-th');o.items.slice(0,3).forEach(it=>{const im=el('img');im.alt='';itemUrl(it).then(u=>{if(u)im.src=u;});th.append(im);});
-          c.append(th,el('span','st-ai-t',o.title),el('span','st-ai-go',o.items.length+(o.items.length===1?' capo':' capi')+' · Prova'));
-          c.addEventListener('click',()=>{S.sel=[];o.items.forEach(it=>{const s=slotOf(it);S.sel=S.sel.filter(x=>slotOf(x)!==s||s==='acc');S.sel.push(it);});const z=zoneOfSlot(slotOf(o.items[0]));if(z&&o.items.length===1)S.zone=z;else S.zone='full';renderGrid();renderTray();render();status('Outfit scelto: '+o.items.map(itemName).join(', ')+'. Premi Genera AI per vederlo su di te.');});
-          row.append(c);
-        });
-        box.append(row);
-      }
-
-      // ---------- Materiali ----------
-      function renderMaterials(){
-        const chips=$('stMatChips');chips.replaceChildren();
-        MAT_GROUPS.forEach(([k,l])=>{const b=el('button','st-chip-f'+(S.matGroup===k?' on':''),null);b.type='button';b.setAttribute('aria-pressed',String(S.matGroup===k));b.append(el('span','',l));b.addEventListener('click',()=>{S.matGroup=k;renderMaterials();});chips.append(b);});
-        const box=$('stSwatches');box.replaceChildren();
-        const none=el('button','st-sw st-sw-none'+(!S.mat?' on':''));none.type='button';none.setAttribute('aria-pressed',String(!S.mat));none.append(el('span','st-sw-img'),el('span','st-sw-l','Nessuno'));
-        none.addEventListener('click',()=>{S.mat=null;renderMaterials();renderTray();render();$('stMatHint').textContent='Scegli un materiale: l\u2019anteprima indica la zona. Genera AI lo applica al capo vero.';});box.append(none);
-        MATS.filter(m=>S.matGroup==='all'||m.group===S.matGroup).forEach(m=>{
-          const on=S.mat&&S.mat.id===m.id;
-          const b=el('button','st-sw'+(on?' on':''));b.type='button';b.setAttribute('aria-pressed',String(!!on));b.setAttribute('aria-label',m.label);
-          const im=el('span','st-sw-img');im.style.backgroundImage='url('+swatchUrl(m,96)+')';
-          b.append(im,el('span','st-sw-l',m.label));
-          if(on){const ck=el('i','st-check');ck.append(svgI('<path d="M20 6 9 17l-5-5"/>'));b.append(ck);}
-          b.addEventListener('click',()=>{S.mat=m;renderMaterials();renderTray();render();$('stMatHint').textContent=m.label+' su «'+ZONES[S.zone].label+'»: anteprima indicativa. Genera AI applica il materiale al capo vero, mantenendone il taglio.';status('Materiale scelto: '+m.label+'. Cambia zona sopra se serve, poi Genera AI.');});
-          box.append(b);
-        });
-      }
-
-      // ---------- Generazione AI ----------
-      async function callGeminiImage(model,key,promptText,images,signal){
-        const parts=[{text:promptText}].concat(images.map(d=>({inlineData:{mimeType:'image/jpeg',data:d}})));
-        const first=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{method:'POST',signal,headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{role:'user',parts}],generationConfig:{responseModalities:['TEXT','IMAGE']}})});
-        const data=await first.json().catch(()=>({}));
-        const pickImg=d=>{const ps=d&&d.candidates&&d.candidates[0]&&d.candidates[0].content&&d.candidates[0].content.parts||[];const im=ps.find(p=>p.inlineData||p.inline_data);if(im){const v=im.inlineData||im.inline_data;return {mime:v.mimeType||v.mime_type||'image/png',data:v.data};}return null;};
-        if(first.ok){
-          const r=pickImg(data);if(r)return r;
-          const txt=((data.candidates&&data.candidates[0]&&data.candidates[0].content&&data.candidates[0].content.parts)||[]).map(p=>p.text||'').join(' ').trim();
-          const block=data.promptFeedback&&data.promptFeedback.blockReason;
-          throw new Error('Il modello non ha restituito un\u2019immagine'+(block?' (richiesta bloccata: '+block+')':'')+(txt?': '+txt.slice(0,180):'.'));
-        }
-        const firstMsg=(data.error&&data.error.message)||('HTTP '+first.status);
-        if(first.status===400||first.status===404){
-          try{
-            const second=await fetch('https://generativelanguage.googleapis.com/v1beta/interactions',{method:'POST',signal,headers:{'Content-Type':'application/json','x-goog-api-key':key,'Api-Revision':'2026-05-20'},body:JSON.stringify({model,input:[{type:'text',text:promptText}].concat(images.map(d=>({type:'image',mime_type:'image/jpeg',data:d})))})});
-            const d2=await second.json().catch(()=>({}));
-            if(second.ok&&d2.output_image&&d2.output_image.data)return {mime:d2.output_image.mime_type||'image/png',data:d2.output_image.data};
-          }catch(e){if(e&&e.name==='AbortError')throw e;}
-        }
-        throw new Error(firstMsg);
-      }
-      function buildPrompt(names,mat,keep){
-        const z=ZONES[S.zone];
-        const matClause=mat?(' Render the '+z.en+' in '+mat.en+'. '+(keep?'Keep that garment\u2019s original color and pattern: change only the fabric texture, sheen, weight and drape.':'Use the natural tone of the material ('+mat.tone+').')+' Keep its cut, length and fit.'):'';
-        if(names.length){
-          const list=names.map((n,i)=>(i+2)+') '+n).join('; ');
-          return 'The first image is a photo of a person. The following images each show one clothing item: '+list+'. Edit the first image so that the same person is wearing all of these items together as one coordinated outfit. Keep the person\u2019s face, identity, hairstyle, body shape, pose, skin tone, background and lighting unchanged; replace the clothes in the corresponding areas and keep each item\u2019s real colors, patterns and shapes. A hat goes on the head, shoes on the feet; a one-piece item (suit, tuxedo, tracksuit, dress) replaces both top and bottom.'+matClause+' Do not add text, logos, extra people or accessories that are not shown. Return a single photorealistic full image.';
-        }
-        return 'The image shows a person. Change only the fabric of the '+z.en+' they are wearing so that it looks like '+mat.en+'. '+(keep?'Keep that garment\u2019s original color and pattern: change only the fabric texture, sheen, weight and drape.':'Use the natural tone of the material ('+mat.tone+').')+' Keep its cut, length and fit. Keep the face, identity, hairstyle, body shape, pose, skin tone, background, lighting and every other garment unchanged. Do not add text, logos or extra people. Return a single photorealistic full image.';
-      }
-      function openSheet(build){const sh=$('stSheet'),card=$('stSheetCard');card.replaceChildren();build(card);sh.hidden=false;const f=card.querySelector('button');if(f)f.focus();}
-      function closeSheet(){$('stSheet').hidden=true;$('stSheetCard').replaceChildren();}
-      $('stSheet').addEventListener('click',e=>{if(e.target===$('stSheet'))closeSheet();});
-      document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('stSheet').hidden)closeSheet();});
-      function note(title,text,actionLabel,action){
-        openSheet(c=>{c.append(el('h3','',title),el('p','',text));const row=el('div','st-sheet-row');
-          if(actionLabel){const a=el('button','st-solid',actionLabel);a.type='button';a.addEventListener('click',()=>{closeSheet();action&&action();});row.append(a);}
-          const k=el('button','st-line','Chiudi');k.type='button';k.addEventListener('click',closeSheet);row.append(k);c.append(row);});
-      }
-      async function generate(){
-        if(S.controller)return;
-        const base=cur();
-        if(!base){status('Carica prima la tua foto.','err');pick('gallery');return;}
-        if(!S.sel.length&&!S.mat){status('Scegli almeno un capo dal guardaroba o un materiale da provare.','err');return;}
-        if(!S.consent){
-          openSheet(c=>{
-            c.append(el('h3','','Invio a Gemini'),el('p','','Per creare la prova, Stylista invia a Google Gemini la foto che stai guardando e le foto dei capi scelti. Può avere costi sul tuo account e non garantisce taglia, vestibilità o colori esatti.'));
-            const row=el('div','st-sheet-row');
-            const ok=el('button','st-solid','Autorizzo e genera');ok.type='button';ok.addEventListener('click',()=>{S.consent=true;closeSheet();generate();});
-            const no=el('button','st-line','Annulla');no.type='button';no.addEventListener('click',closeSheet);row.append(ok,no);c.append(row);
-          });return;
-        }
-        if(!document.getElementById('allowAiTransfer').checked){note('Invio alle AI non autorizzato','Nelle Impostazioni, sezione Controllo dati, autorizza l\u2019invio ai servizi AI per usare lo Studio.','Apri impostazioni',()=>navigateToScreen('settings'));return;}
-        if(typeof isFreeOnlyMode==='function'&&isFreeOnlyMode()){note('Modalità gratuita attiva','La modalità gratuita blocca i modelli immagine. In Impostazioni togli la spunta a «Limita i fornitori a Gemini 3.8 Flash e OpenRouter gratuito»: la prova può avere costi sul tuo account.','Apri impostazioni',()=>navigateToScreen('settings'));return;}
-        syncAiSettingsFromInputs();
-        const key=safeHeaderValue(apiKeyInput.value)||safeHeaderValue(state.apiKey);
-        if(!key){note('Serve una chiave Gemini','Inserisci la tua chiave Gemini nelle Impostazioni: la generazione immagini non passa dal proxy.','Apri impostazioni',()=>navigateToScreen('settings'));return;}
-        const model=($('stModel').value||'gemini-nano-banana-2.1').trim();
-        try{localStorage.setItem(LS_MODEL,model);}catch(e){}
-        const items=S.sel.slice().sort((a,b)=>PRIORITY[slotOf(a)]-PRIORITY[slotOf(b)]).slice(0,6);
-        const busy=$('stBusy'),say=m=>{$('stBusyText').textContent=m;};
-        S.controller=new AbortController();busy.hidden=false;say('Preparo le immagini…');render();
-        const timer=setTimeout(()=>S.controller&&S.controller.abort(),150000);
-        try{
-          const images=[await b64(base.src,1024,.88)],names=[];
-          for(const it of items){
-            const u=await itemUrl(it);if(!u)continue;
-            images.push(await b64(u,768,.85));
-            names.push(itemName(it)+(it.primary_color?' ('+it.primary_color+')':'')+' ['+(it.category||'')+']');
-          }
-          if(items.length&&!names.length)throw new Error('I capi scelti non hanno una foto utilizzabile.');
-          const prompt=buildPrompt(names,S.mat,$('stKeepColor').checked);
-          say('Genero con '+model+'… può richiedere fino a un minuto.');
-          const out=await callGeminiImage(model,key,prompt,images,S.controller.signal);
-          S.counter++;
-          S.versions.push({src:'data:'+out.mime+';base64,'+out.data,label:'Prova '+S.counter,kind:'ai',saved:false,meta:{ids:items.map(i=>String(i.id)),material:S.mat?S.mat.label:'',zone:S.zone}});
-          if(S.versions.length>9){let k=S.versions.findIndex((v,i)=>i>0&&v.saved);if(k<1)k=1;S.versions.splice(k,1);}
-          S.idx=S.versions.length-1;
-          status('Prova pronta: immagine generata dall\u2019AI, taglia e colori possono variare. Conferma con ✓ per salvarla.','ok');
-          try{$('stView').scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});}catch(e){}
-        }catch(e){
-          if(e&&e.name==='AbortError')status('Generazione annullata o scaduta. Un invio già avvenuto non viene cancellato dal fornitore.');
-          else status('Prova non riuscita: '+(e&&e.message?e.message:'errore sconosciuto')+' Controlla modello, chiave, quota e connessione.','err');
-        }finally{clearTimeout(timer);S.controller=null;busy.hidden=true;render();}
-      }
-      $('stGen').addEventListener('click',generate);
-      $('stBusyCancel').addEventListener('click',()=>{if(S.controller)S.controller.abort();});
-      try{const m=localStorage.getItem(LS_MODEL);if(m)$('stModel').value=m;}catch(e){}
-
-      // ---------- Salva, conferma, annulla, cronologia ----------
-      function loadHistory(){try{const h=JSON.parse(localStorage.getItem(LS_HIST)||'[]');S.history=Array.isArray(h)?h.filter(x=>x&&x.id&&x.imageId):[];}catch(e){S.history=[];}$('stHistoryCount').textContent=String(S.history.length);}
-      function saveHistory(){try{localStorage.setItem(LS_HIST,JSON.stringify(S.history));}catch(e){}$('stHistoryCount').textContent=String(S.history.length);}
-      $('stSave').addEventListener('click',()=>{const v=cur();if(!v)return;const a=document.createElement('a');a.href=v.src;a.download='stylista-studio-'+Date.now()+'.'+(v.src.startsWith('data:image/png')?'png':'jpg');document.body.appendChild(a);a.click();a.remove();});
-      $('stConfirm').addEventListener('click',async()=>{
-        const v=cur();
-        if(!v||v.kind!=='ai'){status('Niente da confermare: genera prima una prova con Genera AI.');return;}
-        if(v.saved){status('Questa prova è già nella cronologia.');return;}
-        try{
-          const id='st'+Date.now().toString(36);const imageId='studio_'+id;
-          await saveImageToIDB(imageId,v.src);
-          S.history.unshift({id,imageId,created:Date.now(),label:v.label,ids:(v.meta&&v.meta.ids)||[],material:(v.meta&&v.meta.material)||'',zone:(v.meta&&v.meta.zone)||'top'});
-          while(S.history.length>30){const old=S.history.pop();try{await deleteImageFromIDB(old.imageId);}catch(e){}}
-          saveHistory();v.saved=true;v.historyId=id;render();status('Prova confermata e salvata nella cronologia.','ok');
-        }catch(e){status('Salvataggio non riuscito: '+(e&&e.message||'spazio insufficiente')+'.','err');}
-      });
-      $('stDiscard').addEventListener('click',()=>{
-        if(S.controller){S.controller.abort();return;}
-        const hadSel=S.sel.length||S.mat;
-        if(hasUnsaved()){if(!confirm('Scartare le prove non confermate?'))return;S.versions=S.versions.filter(v=>v.kind!=='ai'||v.saved);}
-        else if(!hadSel&&S.idx===0){status('Niente da annullare.');return;}
-        S.sel=[];S.mat=null;S.idx=Math.min(S.idx,S.versions.length-1);if(S.idx<0)S.idx=0;
-        renderGrid(true);renderTray();renderMaterials();render();status('Modifiche annullate. Scegli altri capi o materiali.');
-      });
-      $('stHistoryBtn').addEventListener('click',()=>{
-        loadHistory();
-        openSheet(c=>{
-          c.append(el('h3','','Cronologia'));
-          if(!S.history.length){c.append(el('p','','Le prove confermate con ✓ compaiono qui, salvate solo su questo dispositivo.'));}
-          const list=el('div','st-hist');
-          S.history.forEach(h=>{
-            const row=el('div','st-hist-row');const im=el('img');im.alt='Prova salvata';getImageFromIDB(h.imageId).then(u=>{if(u=safeImageUrl(u))im.src=u;});
-            const meta=el('div','st-hist-meta');const names=(h.ids||[]).map(byId).filter(Boolean).map(itemName).join(', ');
-            meta.append(el('b','',new Date(h.created).toLocaleDateString('it-IT',{day:'numeric',month:'short'})+' · '+h.label),el('span','',[names,h.material].filter(Boolean).join(' · ')||'Solo foto'));
-            const open=el('button','st-line','Apri');open.type='button';open.addEventListener('click',async()=>{const u=safeImageUrl(await getImageFromIDB(h.imageId));if(!u){status('Immagine non più disponibile.','err');return;}if(!S.versions.length)S.versions=[];S.versions.push({src:u,label:h.label,kind:'ai',saved:true,historyId:h.id});S.idx=S.versions.length-1;closeSheet();render();status('Prova aperta dalla cronologia.');});
-            const del=el('button','st-line','Elimina');del.type='button';del.addEventListener('click',async()=>{if(!confirm('Eliminare questa prova dalla cronologia?'))return;try{await deleteImageFromIDB(h.imageId);}catch(e){}S.history=S.history.filter(x=>x.id!==h.id);saveHistory();row.remove();});
-            row.append(im,meta,open,del);list.append(row);
-          });
-          c.append(list);const k=el('button','st-line','Chiudi');k.type='button';k.addEventListener('click',closeSheet);c.append(k);
-        });
-      });
-
-      // ---------- Carica un capo dentro lo Studio (usa il flusso di catalogazione esistente) ----------
-      $('stFileGarment').addEventListener('change',e=>{
-        const files=Array.from(e.target.files||[]);if(!files.length)return;
-        const input=document.getElementById('wardrobePhotosInput'),btn=document.getElementById('uploadWardrobeBtn');
-        if(!input||!btn){navigateToScreen('wardrobe');return;}
-        try{const dt=new DataTransfer();files.forEach(f=>dt.items.add(f));input.files=dt.files;}catch(err){navigateToScreen('wardrobe');return;}
-        S.uploading=true;status('Catalogo '+(files.length===1?'il capo':files.length+' capi')+'…');btn.click();
-      });
-      (function mirrorUpload(){
-        const ws=document.getElementById('wardrobeStatus'),btn=document.getElementById('uploadWardrobeBtn');
-        if(ws)new MutationObserver(()=>{if(S.uploading&&ws.textContent)status(ws.textContent.split('\n')[0],/errore/i.test(ws.textContent)?'err':'');}).observe(ws,{childList:true,characterData:true,subtree:true});
-        if(btn)new MutationObserver(()=>{if(S.uploading&&!btn.disabled){S.uploading=false;refresh();}}).observe(btn,{attributes:true,attributeFilter:['disabled']});
-        const wc=document.getElementById('wardrobeCount');let t=null;
-        if(wc)new MutationObserver(()=>{clearTimeout(t);t=setTimeout(refresh,250);}).observe(wc,{childList:true,characterData:true,subtree:true});
-      })();
-
-      function refresh(){renderChips();renderGrid(true);renderAi();renderTray();if(S.tab==='material')renderMaterials();loadHistory();render();}
-      function measureTabs(){const tb=document.querySelector('.tabs');if(tb)root.style.setProperty('--st-tabs-h',tb.offsetHeight+'px');}
-      window.addEventListener('resize',measureTabs);document.addEventListener('wardrobe:navigate',()=>{measureTabs();setTimeout(placeFx,60);});measureTabs();
-      window.stylistaStudio={refresh};
-      window.stylistaTryOutfit=function(ids){
-        navigateToScreen('fitting');
-        const items=(Array.isArray(ids)?ids:[]).map(byId).filter(Boolean);
-        S.sel=[];items.forEach(it=>{const s=slotOf(it);S.sel=S.sel.filter(x=>slotOf(x)!==s||s==='acc');S.sel.push(it);});
-        if(items.length)S.zone='full';
-        setTab('wardrobe');refresh();
-        status(!cur()?'Outfit scelto'+(items.length?' ('+items.map(itemName).join(', ')+')':'')+'. Carica la tua foto per vederlo su di te.':'Outfit scelto. Premi Genera AI per vederlo su di te.');
-      };
-      loadHistory();renderChips();renderGrid();renderAi();renderMaterials();render();
-    })();
+      ctx.fillStyle='rgba(0,0,0,.65)';ctx.fillRect(0,fittingCanvas.height-34,fittingCanvas.width,34);ctx.fillStyle='white';ctx.font=Math.max(12,Math.min(18,fittingCanvas.width/35))+'px sans-serif';ctx.fillText('ANTEPRIMA 2D · non verifica taglia o vestibilità',10,fittingCanvas.height-12);
+      document.getElementById('fittingExport').disabled=!(fittingPersonImage&&(fittingGarmentImage||fitOutfitActive));
+      document.getElementById('fittingRemoveBg').disabled=!fittingGarmentImage;
+    }
+    async function setFittingGarment(url){const version=++fittingVersion;const image=await fittingLoadImage(url);if(version!==fittingVersion)return;fittingGarmentImage=image;fittingGarmentUrl=url;drawFitting();fittingStatus('Capo caricato: regola i cursori. Per una sovrapposizione pulita usa lo scontorno.');}
+    document.getElementById('fittingPerson').addEventListener('change',async event=>{try{const url=await fittingReadFile(event.target.files[0]);if(!url)return;const version=fittingVersion;const image=await fittingLoadImage(url);if(version!==fittingVersion)return;fittingPersonImage=image;drawFitting();fittingStatus('Foto personale caricata solo in memoria.');}catch(e){fittingStatus(e.message);}});
+    document.getElementById('fittingUpload').addEventListener('change',async event=>{try{const url=await fittingReadFile(event.target.files[0]);if(url)await setFittingGarment(url);}catch(e){fittingStatus(e.message);}});
+    document.getElementById('fittingGarment').addEventListener('change',async event=>{try{const item=state.wardrobe.find(i=>i.id===event.target.value);if(item?.imageDataUrl)await setFittingGarment(item.imageDataUrl);}catch(e){fittingStatus(e.message);}});
+    document.getElementById('fittingRemoveBg').addEventListener('click',async()=>{
+      if(!fittingGarmentUrl)return;
+      const version=fittingVersion,button=document.getElementById('fittingRemoveBg');button.disabled=true;
+      try{fittingStatus('Scontorno locale: al primo uso il modello deve essere scaricato.');const remove=await getBackgroundRemover();if(typeof remove!=='function')throw new Error('Modello di scontorno non disponibile.');const blob=await(await fetch(fittingGarmentUrl)).blob();const result=await remove(blob,{output:{format:'image/png',quality:1}});if(version!==fittingVersion)return;const reader=new FileReader();const url=await new Promise((resolve,reject)=>{reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(result);});if(version!==fittingVersion)return;await setFittingGarment(url);fittingStatus('Scontorno applicato. Controlla visivamente bordi e dettagli.');}catch(e){fittingStatus('Scontorno non riuscito: '+e.message);}finally{button.disabled=!fittingGarmentImage;}
+    });
+    ['fittingX','fittingY','fittingWidth','fittingHeight','fittingAngle','fittingOpacity'].forEach(id=>document.getElementById(id).addEventListener('input',drawFitting));
+    document.getElementById('fittingReset').addEventListener('click',()=>{Object.entries({fittingX:50,fittingY:42,fittingWidth:45,fittingHeight:100,fittingAngle:0,fittingOpacity:90}).forEach(([id,value])=>document.getElementById(id).value=value);drawFitting();});
+    document.getElementById('fittingExport').addEventListener('click',()=>{if(!fittingPersonImage||!(fittingGarmentImage||fitOutfitActive))return;fittingCanvas.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob),anchor=document.createElement('a');anchor.href=url;anchor.download='anteprima-camerino-2D.png';anchor.click();setTimeout(()=>URL.revokeObjectURL(url),10000);},'image/png');});
+    document.getElementById('fittingClear').addEventListener('click',()=>{fitOutfitActive=false;fitOutfitLayers=[];fitOutfitToken++;fittingVersion++;fittingPersonImage=null;fittingGarmentImage=null;fittingGarmentUrl=null;document.getElementById('fittingPerson').value='';document.getElementById('fittingUpload').value='';document.getElementById('fittingGarment').value='';drawFitting();fittingStatus('Foto e anteprima cancellate dalla memoria del camerino.');});
+    document.getElementById('fittingRefresh').addEventListener('click',fittingRefresh);
+    document.querySelector('[data-tab="fitting"]').addEventListener('click',fittingRefresh);
 
 
     // ===== Camerino: outfit completo, cappelli e capi interi (v2.42) =====
@@ -4565,6 +4169,265 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
         if(backup){const d=mkDetails('Backup e ripristino');d.append(backup);panel.append(d);}
       }catch(e){console.warn('Riorganizzazione interfaccia non completata:',e);}
     })();
+    async function fitKnockOut(url){
+      const img=await fittingLoadImage(url);
+      const k=Math.min(1,520/Math.max(img.naturalWidth,img.naturalHeight));
+      const w=Math.max(2,Math.round(img.naturalWidth*k)),h=Math.max(2,Math.round(img.naturalHeight*k));
+      const c=document.createElement('canvas');c.width=w;c.height=h;
+      const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,w,h);
+      const id=x.getImageData(0,0,w,h),d=id.data,px=(xx,yy)=>(yy*w+xx)*4;
+      const corners=[[1,1],[w-2,1],[1,h-2],[w-2,h-2]].map(([cx,cy])=>{let r=0,g=0,b=0,n=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const p=px(Math.min(w-1,Math.max(0,cx+dx)),Math.min(h-1,Math.max(0,cy+dy)));r+=d[p];g+=d[p+1];b+=d[p+2];n++;}return [r/n,g/n,b/n];});
+      const bg=[0,1,2].map(i=>corners.reduce((s,c2)=>s+c2[i],0)/4);
+      const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+      let knocked=false;
+      if(corners.every(c2=>dist(c2,bg)<40)){
+        const seen=new Uint8Array(w*h),stack=[];
+        const push=(xx,yy)=>{const i=yy*w+xx;if(seen[i])return;const p=i*4;if(dist([d[p],d[p+1],d[p+2]],bg)>46)return;seen[i]=1;stack.push(i);};
+        for(let xx=0;xx<w;xx++){push(xx,0);push(xx,h-1);}
+        for(let yy=0;yy<h;yy++){push(0,yy);push(w-1,yy);}
+        while(stack.length){const i=stack.pop(),xx=i%w,yy=(i-xx)/w;if(xx>0)push(xx-1,yy);if(xx<w-1)push(xx+1,yy);if(yy>0)push(xx,yy-1);if(yy<h-1)push(xx,yy+1);}
+        let removed=0;for(let i=0;i<w*h;i++)if(seen[i])removed++;
+        if(removed/(w*h)<0.88&&removed/(w*h)>0.05){
+          for(let i=0;i<w*h;i++)if(seen[i])d[i*4+3]=0;
+          for(let yy=1;yy<h-1;yy++)for(let xx=1;xx<w-1;xx++){const i=yy*w+xx;if(!seen[i]&&(seen[i-1]||seen[i+1]||seen[i-w]||seen[i+w]))d[i*4+3]=150;}
+          knocked=true;
+        }
+      }
+      x.putImageData(id,0,0);
+      let minX=w,minY=h,maxX=0,maxY=0;
+      for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++){if(d[(yy*w+xx)*4+3]>40){if(xx<minX)minX=xx;if(xx>maxX)maxX=xx;if(yy<minY)minY=yy;if(yy>maxY)maxY=yy;}}
+      if(maxX<=minX||maxY<=minY)return {canvas:c,knocked};
+      const o=document.createElement('canvas');o.width=maxX-minX+1;o.height=maxY-minY+1;o.getContext('2d').drawImage(c,minX,minY,o.width,o.height,0,0,o.width,o.height);
+      return {canvas:o,knocked};
+    }
+    async function fitLayerFor(item){
+      const key=String(item.id)+'|'+String(item.imageId||'');
+      if(fitLayerCache.has(key))return fitLayerCache.get(key);
+      let url=null;try{url=item.imageId?await getImageFromIDB(item.imageId):null;}catch(e){}
+      url=safeImageUrl(url)||safeImageUrl(item.imageDataUrl);
+      if(!url)return null;
+      const r=await fitKnockOut(url),layer={cat:item.category,canvas:r.canvas,knocked:r.knocked,name:item.sub_category||item.category};
+      fitLayerCache.set(key,layer);return layer;
+    }
+    const FIT_SPEC={hat:{y:.085,h:.10,z:6,maxW:.34},top:{y:.31,h:.27,z:3,maxW:.62},outerwear:{y:.33,h:.33,z:4,maxW:.72},bottom:{y:.64,h:.44,z:1,maxW:.5},shoes:{y:.93,h:.09,z:2,maxW:.46},full_body:{y:.52,h:.72,z:1,maxW:.7}};
+    function poseBoxes(lm,W,H){
+      if(!Array.isArray(lm))return null;
+      const ok=i=>{const p=lm[i];return !!p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>-0.1&&p.x<1.1&&p.y>-0.1&&p.y<1.1&&(p.visibility===undefined||p.visibility>0.35);};
+      const P=i=>({x:lm[i].x*W,y:lm[i].y*H});
+      if(!(ok(11)&&ok(12)&&ok(23)&&ok(24)))return null;
+      const sl=P(11),sr=P(12),hl=P(23),hr=P(24);
+      const sc={x:(sl.x+sr.x)/2,y:(sl.y+sr.y)/2},hc={x:(hl.x+hr.x)/2,y:(hl.y+hr.y)/2};
+      const sw=Math.abs(sl.x-sr.x)||W*0.25,hw=Math.abs(hl.x-hr.x)||sw*0.8,torso=Math.max(10,hc.y-sc.y),cx=(sc.x+hc.x)/2;
+      let ankleY=null,ankleX=hc.x,ankleSpan=0;
+      if(ok(27)&&ok(28)){const a1=P(27),a2=P(28);ankleY=Math.max(a1.y,a2.y);ankleX=(a1.x+a2.x)/2;ankleSpan=Math.abs(a1.x-a2.x);}
+      else if(ok(25)&&ok(26)){const k1=P(25),k2=P(26);ankleY=Math.max(k1.y,k2.y)+(Math.max(k1.y,k2.y)-hc.y)*0.95;ankleX=(k1.x+k2.x)/2;}
+      const legBottom=ankleY!==null?Math.min(ankleY,H*0.99):Math.min(hc.y+torso*1.9,H*0.99);
+      const boxes={};
+      boxes.top={cx,top:sc.y-0.12*torso,bottom:hc.y+0.08*torso,width:Math.max(sw*1.7,hw*2.1)};
+      boxes.outerwear={cx,top:sc.y-0.14*torso,bottom:hc.y+0.38*torso,width:Math.max(sw*1.95,hw*2.3)};
+      boxes.bottom={cx:hc.x,top:hc.y-0.1*torso,bottom:legBottom-(legBottom-hc.y)*0.03,width:Math.max(hw*2.3,sw*1.3)};
+      boxes.full_body={cx,top:sc.y-0.12*torso,bottom:legBottom,width:Math.max(sw*1.9,hw*2.4)};
+      if(ankleY!==null){const sh=Math.max(torso*0.28,(legBottom-hc.y)*0.14);boxes.shoes={cx:ankleX,top:legBottom-sh*0.55,bottom:Math.min(H,legBottom+sh*0.45),width:Math.max(ankleSpan*1.8,sw*1.05)};}
+      if(ok(0)){const nose=P(0),headH=Math.max(10,sc.y-nose.y),ear=(ok(7)&&ok(8))?Math.abs(lm[7].x-lm[8].x)*W:sw*0.55,hatW=Math.max(ear*2.2,sw*0.8),bottom=nose.y-headH*0.2;boxes.hat={cx:nose.x,top:bottom-hatW*0.72,bottom,width:hatW};}
+      return boxes;
+    }
+    function drawOutfitLayers(ctx){
+      const W=fittingCanvas.width,H=fittingCanvas.height;
+      const sc=Number(document.getElementById('fittingOutfitScale').value)/100,shift=Number(document.getElementById('fittingOutfitShift').value)/100*H;
+      const hasFull=fitOutfitLayers.some(l=>l.cat==='full_body');
+      const modeSel=document.getElementById('fitPlaceMode');
+      const boxes=(!modeSel||modeSel.value==='auto')&&fittingPersonImage?poseBoxes(fitPoseCache.get(fittingPersonImage),W,H):null;
+      fitOutfitLayers.filter(l=>!(hasFull&&(l.cat==='top'||l.cat==='bottom'))).sort((a,b)=>(FIT_SPEC[a.cat]||FIT_SPEC.top).z-(FIT_SPEC[b.cat]||FIT_SPEC.top).z).forEach(l=>{
+        const ar=l.canvas.width/l.canvas.height,bx=boxes&&boxes[l.cat];
+        let w,h,cxp,cyp;
+        if(bx){
+          const bw=bx.width,bh=Math.max(8,bx.bottom-bx.top);
+          const s=Math.min(bw/l.canvas.width,bh/l.canvas.height)*sc;
+          w=l.canvas.width*s;h=l.canvas.height*s;cxp=bx.cx;cyp=(bx.top+bx.bottom)/2+shift;
+        } else {
+          const sp=FIT_SPEC[l.cat]||FIT_SPEC.top;
+          h=H*sp.h*sc;w=h*ar;const mw=W*sp.maxW*sc;if(w>mw){w=mw;h=w/ar;}
+          cxp=W/2;cyp=H*sp.y+shift;
+        }
+        ctx.save();ctx.globalAlpha=.96;ctx.drawImage(l.canvas,cxp-w/2,cyp-h/2,w,h);ctx.restore();
+      });
+    }
+    async function ensurePose(){
+      if(!fittingPersonImage)return null;
+      const img=fittingPersonImage;
+      if(fitPoseCache.has(img))return fitPoseCache.get(img);
+      let lm=null;
+      try{
+        if(!fitLandmarkerPromise){
+          fitLandmarkerPromise=(async()=>{
+            const api=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm');
+            const files=await api.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+            const make=delegate=>api.PoseLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',delegate},runningMode:'IMAGE',numPoses:1});
+            try{return await make('GPU');}catch(e){return await make('CPU');}
+          })();
+          fitLandmarkerPromise.catch(()=>{fitLandmarkerPromise=null;});
+        }
+        const lmk=await Promise.race([fitLandmarkerPromise,new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),25000))]);
+        const res=lmk.detect(img);lm=(res&&res.landmarks&&res.landmarks[0])||null;
+      }catch(e){lm=null;}
+      if(lm)fitPoseCache.set(img,lm);
+      return lm;
+    }
+    function fittingOutfitRefresh(){
+      const sel=document.getElementById('fittingOutfitSource');if(!sel)return;const cur=sel.value;sel.replaceChildren();
+      const add=(v,t)=>{const o=document.createElement('option');o.value=v;o.textContent=t;sel.append(o);};
+      add('','Scegli un outfit');
+      if(fitPendingIds.length)add('pending','Outfit appena scelto');
+      if((window.stylistaDailyPieceIds||[]).length)add('daily','Outfit del giorno (Home)');
+      (state.lastGeneratedOutfits||[]).forEach((o,i)=>{if(o&&Array.isArray(o.item_ids)&&o.item_ids.length)add('gen:'+i,'Proposta '+(i+1)+': '+String(o.title||'').slice(0,40));});
+      (state.savedOutfits||[]).forEach(o=>add('saved:'+o.id,'Salvato: '+String(o.title||'Outfit').slice(0,40)));
+      if([...sel.options].some(o=>o.value===cur))sel.value=cur;
+    }
+    function fitIdsFromSource(v){
+      if(v==='pending')return fitPendingIds;
+      if(v==='daily')return window.stylistaDailyPieceIds||[];
+      if(v.startsWith('gen:')){const o=(state.lastGeneratedOutfits||[])[Number(v.slice(4))];return o&&o.item_ids||[];}
+      if(v.startsWith('saved:')){const o=(state.savedOutfits||[]).find(x=>x.id===v.slice(6));return o&&o.item_ids||[];}
+      return [];
+    }
+    async function showFitOutfit(){
+      if(!fittingPersonImage){fittingStatus('Carica prima la tua foto a figura intera: poi vedrai l’outfit su di te.');return;}
+      const ids=fitIdsFromSource(document.getElementById('fittingOutfitSource').value);
+      const items=ids.map(id=>state.wardrobe.find(i=>String(i.id)===String(id))).filter(Boolean);
+      if(!items.length){fittingStatus('Scegli un outfit con capi presenti nell’armadio.');return;}
+      const token=++fitOutfitToken;fittingStatus('Preparazione dei capi…');
+      try{
+        const layers=[];for(const it of items){const l=await fitLayerFor(it);if(token!==fitOutfitToken)return;if(l)layers.push(l);}
+        if(!layers.length){fittingStatus('I capi di questo outfit non hanno una foto utilizzabile.');return;}
+        fitOutfitLayers=layers;fitOutfitActive=true;
+        let poseNote='';
+        const modeSel=document.getElementById('fitPlaceMode');
+        if(!modeSel||modeSel.value==='auto'){
+          drawFitting();fittingStatus('Rilevo la posizione del corpo…');
+          const lm=await ensurePose();
+          if(token!==fitOutfitToken)return;
+          if(lm&&poseBoxes(lm,fittingCanvas.width,fittingCanvas.height))poseNote=' Posizionamento adattato al tuo corpo.';
+          else poseNote=' Corpo non rilevato (serve connessione la prima volta e una foto a figura intera): uso le posizioni standard.';
+        }
+        drawFitting();
+        const raw=layers.filter(l=>!l.knocked).length;
+        fittingStatus('Outfit mostrato: '+layers.map(l=>l.name).join(' · ')+'.'+poseNote+(raw?' Per '+raw+' capi lo sfondo non è stato isolato: rifai la foto con «Rimuovi sfondo» per un risultato più pulito.':'')+' Regola scala e posizione con i cursori.');
+      }catch(e){fittingStatus('Anteprima outfit non riuscita: '+e.message);}
+    }
+    window.stylistaTryOutfit=function(ids){
+      fitPendingIds=Array.isArray(ids)?ids.map(String):[];
+      navigateToScreen('fitting');fittingOutfitRefresh();
+      const sel=document.getElementById('fittingOutfitSource');if(sel&&fitPendingIds.length)sel.value='pending';
+      if(fittingPersonImage)showFitOutfit();else fittingStatus('Carica la tua foto a figura intera nel Camerino: vedrai subito l’outfit scelto.');
+    };
+    document.getElementById('fittingOutfitShow').addEventListener('click',showFitOutfit);
+    document.getElementById('fittingOutfitOff').addEventListener('click',()=>{fitOutfitActive=false;fitOutfitToken++;drawFitting();fittingStatus('Tornato alla prova del singolo capo.');});
+    document.getElementById('fittingOutfitSource').addEventListener('change',()=>{if(fitOutfitActive)showFitOutfit();});
+    document.getElementById('fitPlaceMode').addEventListener('change',()=>{if(fitOutfitActive)showFitOutfit();});
+    ['fittingOutfitScale','fittingOutfitShift'].forEach(id=>document.getElementById(id).addEventListener('input',drawFitting));
+    document.getElementById('fittingPerson').addEventListener('change',()=>setTimeout(()=>{if(fitPendingIds.length&&fittingPersonImage&&!fitOutfitActive)showFitOutfit();},400));
+
+    // ===== Prova realistica con Gemini (immagine generata) =====
+    let fitRealController=null;
+    function fitB64FromCanvasLike(src,maxSide,quality){
+      const w=src.naturalWidth||src.width,h=src.naturalHeight||src.height,k=Math.min(1,maxSide/Math.max(w,h));
+      const c=document.createElement('canvas');c.width=Math.max(2,Math.round(w*k));c.height=Math.max(2,Math.round(h*k));
+      const x=c.getContext('2d');x.fillStyle='#ffffff';x.fillRect(0,0,c.width,c.height);x.drawImage(src,0,0,c.width,c.height);
+      return c.toDataURL('image/jpeg',quality).split(',')[1];
+    }
+    async function callGeminiImage(model,key,promptText,images,signal){
+      const parts=[{text:promptText}].concat(images.map(d=>({inlineData:{mimeType:'image/jpeg',data:d}})));
+      const first=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{method:'POST',signal,headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{role:'user',parts}],generationConfig:{responseModalities:['TEXT','IMAGE']}})});
+      let data=await first.json().catch(()=>({}));
+      const pick=d=>{
+        const ps=d&&d.candidates&&d.candidates[0]&&d.candidates[0].content&&d.candidates[0].content.parts||[];
+        const im=ps.find(p=>p.inlineData||p.inline_data);
+        if(im){const v=im.inlineData||im.inline_data;return {mime:v.mimeType||v.mime_type||'image/png',data:v.data};}
+        return null;
+      };
+      if(first.ok){
+        const r=pick(data);if(r)return r;
+        const txt=((data.candidates&&data.candidates[0]&&data.candidates[0].content&&data.candidates[0].content.parts)||[]).map(p=>p.text||'').join(' ').trim();
+        const block=data.promptFeedback&&data.promptFeedback.blockReason;
+        throw new Error('Il modello non ha restituito un\u2019immagine'+(block?' (richiesta bloccata: '+block+')':'')+(txt?': '+txt.slice(0,180):'.'));
+      }
+      const firstMsg=(data.error&&data.error.message)||('HTTP '+first.status);
+      if(first.status===400||first.status===404){
+        try{
+          const second=await fetch('https://generativelanguage.googleapis.com/v1beta/interactions',{method:'POST',signal,headers:{'Content-Type':'application/json','x-goog-api-key':key,'Api-Revision':'2026-05-20'},body:JSON.stringify({model,input:[{type:'text',text:promptText}].concat(images.map(d=>({type:'image',mime_type:'image/jpeg',data:d})))})});
+          const d2=await second.json().catch(()=>({}));
+          if(second.ok&&d2.output_image&&d2.output_image.data)return {mime:d2.output_image.mime_type||'image/png',data:d2.output_image.data};
+        }catch(e){ if(e&&e.name==='AbortError')throw e; }
+      }
+      throw new Error(firstMsg);
+    }
+    async function runRealTryOn(){
+      const status=document.getElementById('fitRealStatus'),btn=document.getElementById('fitRealRun'),cancel=document.getElementById('fitRealCancel');
+      const say=(m,cls)=>{status.textContent=m;status.className='sub'+(cls?' '+cls:'');};
+      if(fitRealController){say('Una generazione è già in corso.');return;}
+      if(!fittingPersonImage){say('Carica prima la tua foto a figura intera nel riquadro qui sopra.');return;}
+      let items=[];
+      const srcVal=document.getElementById('fittingOutfitSource').value;
+      if(srcVal)items=fitIdsFromSource(srcVal).map(id=>state.wardrobe.find(i=>String(i.id)===String(id))).filter(Boolean);
+      if(!items.length){const g=document.getElementById('fittingGarment').value;const it=state.wardrobe.find(i=>String(i.id)===String(g));if(it)items=[it];}
+      if(!items.length){say('Scegli un outfit (o un capo dall\u2019armadio) da provare.');return;}
+      if(!document.getElementById('fitRealConsent').checked){say('Spunta prima l\u2019autorizzazione all\u2019invio di foto a Gemini.');return;}
+      if(!document.getElementById('allowAiTransfer').checked){say('Autorizza anche l\u2019invio ai servizi AI nelle Impostazioni (Controllo dati).');return;}
+      if(typeof isFreeOnlyMode==='function'&&isFreeOnlyMode()){say('La modalità gratuita (attiva di default) blocca i modelli immagine. In Impostazioni, togli la spunta a «Limita i fornitori a Gemini 3.8 Flash e OpenRouter gratuito»: la prova realistica può avere costi sul tuo account.');return;}
+      syncAiSettingsFromInputs();
+      const key=safeHeaderValue(apiKeyInput.value)||safeHeaderValue(state.apiKey);
+      if(!key){say('Serve una chiave Gemini nelle Impostazioni: la prova realistica non passa dal proxy.');return;}
+      const model=(document.getElementById('fitRealModel').value||'gemini-nano-banana-2.1').trim();
+      try{localStorage.setItem('stylista_tryon_model',model);}catch(e){}
+      fitRealController=new AbortController();btn.disabled=true;cancel.hidden=false;
+      document.getElementById('fitRealActions').hidden=true;document.getElementById('fitRealResult').hidden=true;
+      const timer=setTimeout(()=>fitRealController&&fitRealController.abort(),150000);
+      try{
+        say('Preparo le immagini…');
+        const images=[fitB64FromCanvasLike(fittingPersonImage,1024,0.88)];
+        const names=[];
+        for(const it of items.slice(0,6)){
+          let url=null;try{url=it.imageId?await getImageFromIDB(it.imageId):null;}catch(e){}
+          url=safeImageUrl(url)||safeImageUrl(it.imageDataUrl);
+          if(!url)continue;
+          const img=await fittingLoadImage(url);
+          images.push(fitB64FromCanvasLike(img,768,0.85));
+          names.push((it.sub_category||it.category||'garment')+(it.primary_color?' ('+it.primary_color+')':'')+' ['+(it.category||'')+']');
+        }
+        if(images.length<2)throw new Error('I capi scelti non hanno una foto utilizzabile.');
+        const list=names.map((n,i)=>(i+2)+') '+n).join('; ');
+        const prompt='The first image is a photo of a person. The following images each show one clothing item: '+list+'. Edit the first image so that the same person is wearing all of these items together as one coordinated outfit. Keep the person\u2019s face, identity, hairstyle, body shape, pose, skin tone, background and lighting unchanged; replace the clothes in the corresponding areas and keep each item\u2019s real colors, patterns and shapes. A hat goes on the head, shoes on the feet; a one-piece item (suit, tuxedo, tracksuit, dress) replaces both top and bottom. Do not add text, logos, extra people or accessories that are not shown. Return a single photorealistic full image.';
+        say('Genero la prova con '+model+' (può richiedere fino a un minuto)…');
+        const out=await callGeminiImage(model,key,prompt,images,fitRealController.signal);
+        const img=document.getElementById('fitRealResult');
+        img.src='data:'+out.mime+';base64,'+out.data;img.hidden=false;document.getElementById('fitRealActions').hidden=false;
+        say('Fatto. È un\u2019immagine generata dall\u2019AI: taglia, vestibilità e colori possono non corrispondere al capo reale.','ok');
+      }catch(e){
+        if(e&&e.name==='AbortError')say('Generazione annullata o scaduta. Un invio già avvenuto non viene cancellato dal fornitore.');
+        else say('Prova non riuscita: '+(e&&e.message?e.message:'errore sconosciuto')+' Controlla modello, chiave, quota e connessione.','err');
+      }finally{
+        clearTimeout(timer);fitRealController=null;btn.disabled=false;cancel.hidden=true;
+      }
+    }
+    try{const m=localStorage.getItem('stylista_tryon_model');if(m)document.getElementById('fitRealModel').value=m;}catch(e){}
+    document.getElementById('fitRealRun').addEventListener('click',runRealTryOn);
+    document.getElementById('fitRealCancel').addEventListener('click',()=>{if(fitRealController)fitRealController.abort();});
+    document.getElementById('fitRealClear').addEventListener('click',()=>{const i=document.getElementById('fitRealResult');i.removeAttribute('src');i.hidden=true;document.getElementById('fitRealActions').hidden=true;document.getElementById('fitRealStatus').textContent='Risultato rimosso dalla memoria.';});
+    document.getElementById('fitRealSave').addEventListener('click',()=>{const i=document.getElementById('fitRealResult');if(!i.src)return;const a=document.createElement('a');a.href=i.src;a.download='prova-realistica-stylista.png';document.body.appendChild(a);a.click();a.remove();});
+    document.getElementById('fittingClear').addEventListener('click',()=>{const i=document.getElementById('fitRealResult');i.removeAttribute('src');i.hidden=true;document.getElementById('fitRealActions').hidden=true;document.getElementById('fitRealConsent').checked=false;});
+
+
+
+    let importedFittingUrl=null;
+    function clearImportedFitting(){const img=document.getElementById('fittingGeneratedPreview');img.hidden=true;img.removeAttribute('src');if(importedFittingUrl)URL.revokeObjectURL(importedFittingUrl);importedFittingUrl=null;document.getElementById('fittingImportGenerated').value='';}
+    document.getElementById('fittingImportGenerated').addEventListener('change',event=>{
+      const file=event.target.files[0];if(!file)return;
+      if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>15*1024*1024){fittingStatus('Usa JPEG, PNG o WebP di massimo 15 MB.');return;}
+      if(importedFittingUrl)URL.revokeObjectURL(importedFittingUrl);importedFittingUrl=URL.createObjectURL(file);
+      const img=document.getElementById('fittingGeneratedPreview');img.onload=()=>{img.hidden=false;};img.onerror=()=>{clearImportedFitting();fittingStatus('Immagine non leggibile.');};img.src=importedFittingUrl;
+    });
+    document.getElementById('fittingGeneratedClear').addEventListener('click',clearImportedFitting);
+    document.getElementById('fittingClear').addEventListener('click',clearImportedFitting);
 
 
     function updateUiStats(){
