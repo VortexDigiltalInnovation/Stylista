@@ -149,13 +149,13 @@
       const v=(proxyInput.value||'').trim();
       if(v&&!/^https:\/\//.test(v)){ stylistaToast('Inserisci un URL https valido.'); return; }
       if(S()){ S().aiProxyUrl=v; S().aiProxyToken=(document.getElementById('proxyTokenInput').value||'').trim(); }
-      try{ localStorage.setItem('stylista_proxy_url', v); localStorage.setItem('stylista_proxy_token', (document.getElementById('proxyTokenInput').value||'').trim()); }catch(e){}
+      try{ localStorage.removeItem('stylista_proxy_disabled'); localStorage.setItem('stylista_proxy_url', v); localStorage.setItem('stylista_proxy_token', (document.getElementById('proxyTokenInput').value||'').trim()); }catch(e){}
       refreshProxyUI();
       stylistaToast(v?'Proxy salvato: modalità chiavi condivise attiva.':'Proxy rimosso.');
     });
     document.getElementById('proxyClearBtn').addEventListener('click',function(){
       if(S()){ S().aiProxyUrl=''; S().aiProxyToken=''; }
-      try{ localStorage.removeItem('stylista_proxy_url'); localStorage.removeItem('stylista_proxy_token'); }catch(e){}
+      try{ localStorage.setItem('stylista_proxy_disabled','1'); localStorage.removeItem('stylista_proxy_url'); localStorage.removeItem('stylista_proxy_token'); }catch(e){}
       proxyInput.value=''; document.getElementById('proxyTokenInput').value=''; refreshProxyUI(); stylistaToast('Proxy rimosso.');
     });
     // Diagnostica

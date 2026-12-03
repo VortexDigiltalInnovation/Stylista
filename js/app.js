@@ -240,7 +240,7 @@
     };
 
     let state = {
-      aiProxyUrl: localStorage.getItem('stylista_proxy_url') || '',
+      aiProxyUrl: localStorage.getItem('stylista_proxy_url') || (localStorage.getItem('stylista_proxy_disabled') === '1' ? '' : ((window.STYLISTA_CONFIG && window.STYLISTA_CONFIG.proxyUrl) || '')),
       aiProxyToken: localStorage.getItem('stylista_proxy_token') || '',
       apiKey: localStorage.getItem(LS_KEYS.API_KEY) || '',
       openRouterKey: localStorage.getItem(LS_KEYS.OPENROUTER_KEY) || '',
@@ -1439,11 +1439,13 @@ async function perceptualHash(dataUrl) {
       if(schema&&typeof schema==='object')return Object.fromEntries(Object.entries(schema).map(([key,value])=>[key,key==='type'&&typeof value==='string'?value.toLowerCase():geminiJsonSchema(value)]));
       return schema;
     }
+    function hasProxy(){return Boolean((state.aiProxyUrl||'').trim());}
     async function callViaProxy(provider,payload){
       const proxy=(state.aiProxyUrl||'').trim();
       if(!proxy)throw new Error('Proxy AI non configurato.');
       const headers={'Content-Type':'application/json'};
-      const token=(state.aiProxyToken||'').trim();
+      let token=(state.aiProxyToken||'').trim();
+      if(!token&&window.StylistaSecure&&window.STYLISTA_CONFIG&&proxy===window.STYLISTA_CONFIG.proxyUrl)token=await window.StylistaSecure.ensureToken();
       if(token)headers['X-Stylista-Token']=token;
       const res=await fetch(proxy,{method:'POST',headers,body:JSON.stringify({provider,...payload})});
       const data=await res.json().catch(()=>({}));
@@ -1605,9 +1607,9 @@ async function perceptualHash(dataUrl) {
       onProgress = null
     }) {
       syncAiSettingsFromInputs();
-      const hasOpenRouter = Boolean(state.openRouterKey);
-      const hasGroq = !isFreeOnlyMode() && Boolean(state.groqKey) && (includeTextOnlyProviders || !dataUrl);
-      const hasGemini = Boolean(state.apiKey);
+      const hasOpenRouter = (hasProxy()||Boolean(state.openRouterKey));
+      const hasGroq = !isFreeOnlyMode() && (hasProxy()||Boolean(state.groqKey)) && (includeTextOnlyProviders || !dataUrl);
+      const hasGemini = (hasProxy()||Boolean(state.apiKey));
 
       const tasks = [];
       if (hasOpenRouter) {
@@ -1711,8 +1713,8 @@ async function perceptualHash(dataUrl) {
 
       syncAiSettingsFromInputs();
       const mode = state.collabMode || 'all_available_auto';
-      const hasOpenRouter = Boolean(state.openRouterKey);
-      const hasGemini = Boolean(state.apiKey);
+      const hasOpenRouter = (hasProxy()||Boolean(state.openRouterKey));
+      const hasGemini = (hasProxy()||Boolean(state.apiKey));
 
       if (!hasOpenRouter && !hasGemini) {
         throw new Error('Per analizzare la foto profilo serve OpenRouter (gratis con supporto visione) oppure Gemini.');
@@ -1854,8 +1856,8 @@ async function perceptualHash(dataUrl) {
 
       syncAiSettingsFromInputs();
       const mode = state.collabMode || 'all_available_auto';
-      const hasOpenRouter = Boolean(state.openRouterKey);
-      const hasGemini = Boolean(state.apiKey);
+      const hasOpenRouter = (hasProxy()||Boolean(state.openRouterKey));
+      const hasGemini = (hasProxy()||Boolean(state.apiKey));
 
       if (!hasOpenRouter && !hasGemini) {
         throw new Error('Per catalogare capi con foto serve OpenRouter (gratis con supporto visione) oppure Gemini.');
@@ -1982,9 +1984,9 @@ async function perceptualHash(dataUrl) {
       const validSet = new Set(validIds);
       const systemJsonInstruction = 'Rispondi ESCLUSIVAMENTE con un oggetto JSON valido contenente "inferred_weather" (stringa opzionale), "inferred_upcoming_weather" (stringa opzionale), "missing_items_note" (stringa) e "outfits" (array di oggetti con title, item_ids, rationale, layering_and_shift_note' + ((window.stylistaShoppingEnabled && window.stylistaShoppingEnabled()) ? ' e, solo se previsto dalle regole Personal shopper, missing_item (oggetto o null)' : '') + ').';
 
-      const hasOpenRouter = Boolean(state.openRouterKey);
-      const hasGroq = !isFreeOnlyMode() && Boolean(state.groqKey);
-      const hasGemini = Boolean(state.apiKey);
+      const hasOpenRouter = (hasProxy()||Boolean(state.openRouterKey));
+      const hasGroq = !isFreeOnlyMode() && (hasProxy()||Boolean(state.groqKey));
+      const hasGemini = (hasProxy()||Boolean(state.apiKey));
 
       if (!hasOpenRouter && !hasGroq && !hasGemini) {
         throw new Error('Configura almeno una chiave API (OpenRouter gratis, Groq free tier o Gemini).');
@@ -3311,6 +3313,7 @@ Non includere scatole, grucce vuote o sfondi generici se non contengono un capo 
     autoRecoverOutfitBtn.addEventListener('click', async () => {
       const statusEl = document.getElementById('outfitStatus');
       const hasAnyAi = Boolean(
+        hasProxy() ||
         (apiKeyInput.value.trim() || state.apiKey) ||
         (openRouterKeyInput.value.trim() || state.openRouterKey) ||
         (groqKeyInput.value.trim() || state.groqKey)
@@ -3418,6 +3421,7 @@ Restituisci un JSON con:
       if(state.weatherSnapshot){try{applyWeatherWindow();}catch(e){setStatus(document.getElementById('outfitStatus'),e.message,'err');return;}}
       const statusEl = document.getElementById('outfitStatus');
       const hasAnyAi = Boolean(
+        hasProxy() ||
         (apiKeyInput.value.trim() || state.apiKey) ||
         (openRouterKeyInput.value.trim() || state.openRouterKey) ||
         (groqKeyInput.value.trim() || state.groqKey)
@@ -3612,9 +3616,9 @@ ${window.stylistaShoppingPrompt ? window.stylistaShoppingPrompt(occasion) : ''}
     async function runStylistEnsemble(prompt, status) {
 
       const providers=[];
-      if(state.apiKey) providers.push({provider:'Gemini',model:state.model,call:prompt=>callGemini({prompt})});
-      if(state.groqKey&&!isFreeOnlyMode()) providers.push({provider:'Groq',model:state.groqModel,call:prompt=>callGroqFree({prompt})});
-      if(state.openRouterKey) providers.push({provider:'OpenRouter',model:state.openRouterModel,call:prompt=>callOpenRouterFree({prompt})});
+      if(hasProxy()||state.apiKey) providers.push({provider:'Gemini',model:state.model,call:prompt=>callGemini({prompt})});
+      if((hasProxy()||state.groqKey)&&!isFreeOnlyMode()) providers.push({provider:'Groq',model:state.groqModel,call:prompt=>callGroqFree({prompt})});
+      if(hasProxy()||state.openRouterKey) providers.push({provider:'OpenRouter',model:state.openRouterModel,call:prompt=>callOpenRouterFree({prompt})});
       if(providers.length<2) throw new Error('Per la collaborazione configura almeno due fornitori tra Gemini, Groq e OpenRouter. In alternativa scegli un singolo fornitore.');
       const entries=providers.map(p=>({provider:p.provider,model:p.model,status:'in corso'}));
       renderStylistContributions(entries);
@@ -3769,9 +3773,9 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
       syncAiSettingsFromInputs();
       if(!document.getElementById('allowAiTransfer').checked) throw new Error('Autorizza prima l’invio ai servizi AI nel riquadro Controllo dati.');
       const providers=[];
-      if(state.apiKey) providers.push({name:'Gemini',model:state.model,vision:true,call:(p,img)=>callGemini({prompt:p,dataUrls:img?[img]:[],responseSchema})});
-      if(state.openRouterKey) providers.push({name:'OpenRouter',model:state.openRouterModel,vision:true,call:(p,img)=>callOpenRouterFree({prompt:p,dataUrl:img})});
-      if(state.groqKey&&!isFreeOnlyMode()) providers.push({name:'Groq',model:state.groqModel,vision:false,call:p=>callGroqFree({prompt:p})});
+      if(hasProxy()||state.apiKey) providers.push({name:'Gemini',model:state.model,vision:true,call:(p,img)=>callGemini({prompt:p,dataUrls:img?[img]:[],responseSchema})});
+      if(hasProxy()||state.openRouterKey) providers.push({name:'OpenRouter',model:state.openRouterModel,vision:true,call:(p,img)=>callOpenRouterFree({prompt:p,dataUrl:img})});
+      if((hasProxy()||state.groqKey)&&!isFreeOnlyMode()) providers.push({name:'Groq',model:state.groqModel,vision:false,call:p=>callGroqFree({prompt:p})});
       if(providers.length<2) throw new Error('La collaborazione estesa richiede almeno due fornitori configurati.');
       if(dataUrl&&!providers.some(p=>p.vision)) throw new Error('Serve almeno un fornitore visivo: Gemini o OpenRouter.');
       const log=[];
@@ -3866,8 +3870,8 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
       syncAiSettingsFromInputs();
       if(!document.getElementById('allowAiTransfer').checked) throw new Error('Autorizza prima l’invio ai servizi AI.');
       const providers=[];
-      if(state.apiKey) providers.push({name:'Gemini',model:state.model,call:()=>callGemini({prompt,dataUrls:[sceneUrl],responseSchema})});
-      if(state.openRouterKey) providers.push({name:'OpenRouter',model:state.openRouterModel,call:()=>callOpenRouterFree({prompt,dataUrl:sceneUrl})});
+      if(hasProxy()||state.apiKey) providers.push({name:'Gemini',model:state.model,call:()=>callGemini({prompt,dataUrls:[sceneUrl],responseSchema})});
+      if(hasProxy()||state.openRouterKey) providers.push({name:'OpenRouter',model:state.openRouterModel,call:()=>callOpenRouterFree({prompt,dataUrl:sceneUrl})});
       if(!providers.length) throw new Error('Serve Gemini o un modello OpenRouter compatibile con immagini.');
       onProgress?.('Rilevamento indipendente: '+providers.map(p=>p.name).join(' + ')+'…');
       const logs=[],lists=[];
