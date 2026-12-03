@@ -388,9 +388,11 @@
       if (state.openRouterKey) active.push(`OpenRouter (${state.openRouterModel || 'openrouter/free'})`);
       if (state.groqKey) active.push(`Groq (${state.groqModel})`);
       if (state.apiKey) active.push(`Gemini (${state.model})`);
+      if (hasProxy()) active.unshift('Proxy condiviso (Gemini · Groq · OpenRouter)');
       keyStatus.textContent = active.length ? `Attivi: ${active.join(' · ')}` : 'Nessuna chiave salvata';
     }
     updateKeyStatusSummary();
+    document.addEventListener('stylista:proxy-changed', () => { try { updateKeyStatusSummary(); refreshConnectionBadge(); } catch (e) {} });
 
     function safeHeaderValue(value){
       const key=String(value??'').trim();
@@ -429,7 +431,7 @@
       if (provider === 'OpenRouter') {
         const key = safeHeaderValue(openRouterKeyInput.value) || safeHeaderValue(state.openRouterKey);
         const model = (openRouterModelInput.value.trim() || state.openRouterModel || 'openrouter/free').trim();
-        if (!key) return { provider, model, status: 'missing', elapsedMs: 0, detail: 'Chiave non inserita' };
+        if (!key && !hasProxy()) return { provider, model, status: 'missing', elapsedMs: 0, detail: 'Chiave non inserita' };
         try {
           await callOpenRouterFree({ prompt: pingPrompt, systemPrompt: 'Rispondi solo con JSON valido.' });
           return { provider, model, status: 'ok', elapsedMs: Math.round(performance.now() - t0), detail: 'Risposta OK' };
@@ -441,7 +443,7 @@
       if (provider === 'Groq') {
         const key = safeHeaderValue(groqKeyInput.value) || safeHeaderValue(state.groqKey);
         const model = groqModelSelect.value || state.groqModel || 'openai/gpt-oss-120b';
-        if (!key) return { provider, model, status: 'missing', elapsedMs: 0, detail: 'Chiave non inserita' };
+        if (!key && !hasProxy()) return { provider, model, status: 'missing', elapsedMs: 0, detail: 'Chiave non inserita' };
         try {
           await callGroqFree({ prompt: pingPrompt, systemPrompt: 'Rispondi solo con JSON valido.' });
           return { provider, model, status: 'ok', elapsedMs: Math.round(performance.now() - t0), detail: 'Risposta OK' };
@@ -452,7 +454,7 @@
 
       const key = safeHeaderValue(apiKeyInput.value) || safeHeaderValue(state.apiKey);
       const model = modelSelect.value || state.model || 'gemini-3.8-flash';
-      if (!key) return { provider: 'Gemini', model, status: 'missing', elapsedMs: 0, detail: 'Chiave non inserita' };
+      if (!key && !hasProxy()) return { provider: 'Gemini', model, status: 'missing', elapsedMs: 0, detail: 'Chiave non inserita' };
       try {
         await callGemini({
           prompt: pingPrompt,
@@ -685,6 +687,8 @@
       Object.values(LS_KEYS).forEach(k => localStorage.removeItem(k));
       localStorage.removeItem('wardrobe_mvp_wardrobe');
       localStorage.removeItem('stylista_studio_history');
+      ['stylista_proxy_url','stylista_proxy_token','stylista_proxy_disabled','stylista_bio_declined','stylista_profile_inputs_v1'].forEach(k => localStorage.removeItem(k));
+      try { if (window.StylistaSecure) await window.StylistaSecure.disableBiometric(); } catch {}
       try { await clearAllImagesFromIDB(); } catch {}
       state = {
         apiKey: '',
@@ -1444,6 +1448,7 @@ async function perceptualHash(dataUrl) {
       const proxy=(state.aiProxyUrl||'').trim();
       if(!proxy)throw new Error('Proxy AI non configurato.');
       const headers={'Content-Type':'application/json'};
+      if(typeof navigator!=='undefined'&&navigator.onLine===false)throw new Error('Sei offline: collegati a internet per usare le AI.');
       let token=(state.aiProxyToken||'').trim();
       if(!token&&window.StylistaSecure&&window.STYLISTA_CONFIG&&proxy===window.STYLISTA_CONFIG.proxyUrl)token=await window.StylistaSecure.ensureToken();
       if(token)headers['X-Stylista-Token']=token;
@@ -2868,7 +2873,7 @@ Non includere scatole, grucce vuote o sfondi generici se non contengono un capo 
               sourceTag = `OpenRouter · ${state.openRouterModel}`;
               scanPreSummary = `• OpenRouter [${state.openRouterModel}]: ${garments.length} capi rilevati`;
             } catch {
-              if (!state.apiKey) throw new Error('Rilevamento OpenRouter non riuscito e Gemini API Key mancante.');
+              if (!state.apiKey && !hasProxy()) throw new Error('Rilevamento OpenRouter non riuscito e Gemini API Key mancante.');
               const detectedJson = await callGemini({ prompt: detectPrompt, dataUrls: [sceneUrl], responseSchema: detectSchema });
               garments = Array.isArray(detectedJson?.garments) ? detectedJson.garments : [];
               sourceTag = `Fallback Gemini · ${state.model}`;
@@ -3547,6 +3552,7 @@ ${window.stylistaShoppingPrompt ? window.stylistaShoppingPrompt(occasion) : ''}
     document.getElementById('forgetKeysBtn').addEventListener('click', () => {
       [LS_KEYS.API_KEY, LS_KEYS.OPENROUTER_KEY, LS_KEYS.GROQ_KEY].forEach(k => localStorage.removeItem(k));
       state.apiKey = state.openRouterKey = state.groqKey = '';
+      state.aiProxyToken = ''; try { localStorage.removeItem('stylista_proxy_token'); if (window.StylistaSecure) window.StylistaSecure.disableBiometric(); } catch (e) {}
       apiKeyInput.value = openRouterKeyInput.value = groqKeyInput.value = '';
       document.getElementById('allowAiTransfer').checked = false;
       updateKeyStatusSummary();
@@ -3636,7 +3642,11 @@ ${window.stylistaShoppingPrompt ? window.stylistaShoppingPrompt(occasion) : ''}
         } finally { renderStylistContributions(entries); }
       }));
       const successes=settled.filter(r=>r.status==='fulfilled').map(r=>r.value);
-      if(!successes.length) throw new Error('Nessuna AI ha risposto correttamente. Consulta i dettagli dei contributi.');
+      if(!successes.length){
+        const cancelled=settled.find(r=>r.status==='rejected'&&/Accesso AI annullato|Sei offline/.test((r.reason&&r.reason.message)||''));
+        if(cancelled) throw cancelled.reason;
+        throw new Error('Nessuna AI ha risposto correttamente. Consulta i dettagli dei contributi.');
+      }
       if(successes.length===1) return {answer:'Risposta di una sola AI: gli altri fornitori non hanno restituito un contributo valido. Non è una sintesi multi-AI.\n\n'+successes[0].answer,label:successes[0].provider.provider+' (collaborazione parziale)'};
       const coordinator=successes[0].provider;
       setStatus(status,'Sintesi di '+successes.length+' contributi con '+coordinator.provider+'…');
@@ -3724,7 +3734,7 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
         syncAiSettingsFromInputs();
         if (!document.getElementById('allowAiTransfer').checked) throw new Error('Autorizza prima l’invio ai servizi AI nel riquadro Controllo dati.');
         let provider=document.getElementById('stylistProvider').value;
-        if (provider==='auto') provider=isFreeOnlyMode()?(state.apiKey?'gemini':state.openRouterKey?'openrouter':''):(state.apiKey?'gemini':state.groqKey?'groq':state.openRouterKey?'openrouter':'');
+        if (provider==='auto') provider=hasProxy()?(isFreeOnlyMode()?'openrouter':'gemini'):isFreeOnlyMode()?(state.apiKey?'gemini':state.openRouterKey?'openrouter':''):(state.apiKey?'gemini':state.groqKey?'groq':state.openRouterKey?'openrouter':'');
         if (!provider) throw new Error('Inserisci una chiave API nella configurazione AI in alto. Non è necessario salvarla.');
         if (extendedAiEnabled() && provider !== 'ensemble') { provider = 'ensemble'; setStatus(status, 'Collaborazione AI estesa attiva: risponderanno tutte le AI configurate (Gemini, Groq, OpenRouter).'); }
         const prompt=buildStylistPrompt(question);
@@ -3938,7 +3948,7 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
       if(liveCycles>=10){scheduleLiveScan();return;}
       if(!document.getElementById('allowAiTransfer').checked){document.getElementById('liveAuto').checked=false;liveMessage('Autorizza prima l’invio delle immagini ai servizi AI.');return;}
       syncAiSettingsFromInputs();
-      if(!state.apiKey&&!state.openRouterKey){document.getElementById('liveAuto').checked=false;liveMessage('Configura Gemini oppure OpenRouter con un modello visivo; entrambi per il confronto multi-AI.');return;}
+      if(!hasProxy()&&!state.apiKey&&!state.openRouterKey){document.getElementById('liveAuto').checked=false;liveMessage('Configura Gemini oppure OpenRouter con un modello visivo; entrambi per il confronto multi-AI.');return;}
       if(!liveVideo.videoWidth){liveMessage('Attendi che l’anteprima sia pronta.');return;}
       clearTimeout(liveTimer);liveBusy=true;const epoch=liveEpoch;
       document.getElementById('liveAnalyze').disabled=true;document.getElementById('liveAdd').disabled=true;liveResults=[];
@@ -4616,6 +4626,7 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
 
     function refreshConnectionBadge(){
       const configured=[['Gemini',apiKeyInput],['Groq',groqKeyInput],['OpenRouter',openRouterKeyInput]].filter(([name,input])=>input.value.trim()).map(([name])=>name);
+      if(hasProxy()){document.getElementById('uiConnectionBadge').textContent=!navigator.onLine?'Offline · archivio locale disponibile':'Proxy condiviso attivo · Gemini + Groq + OpenRouter';renderConnectionHealth();return;}
       document.getElementById('uiConnectionBadge').textContent=!navigator.onLine?'Offline · archivio locale disponibile':configured.length?configured.length+' fornitori configurati · '+configured.join(' + '):'Configura le AI per iniziare';
       renderConnectionHealth();
     }
@@ -4672,7 +4683,7 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
       if(!candidates.length){setStatus(status,'Nessun ritaglio rilevato da catalogare.');return;}
       syncAiSettingsFromInputs();
       if(!document.getElementById('allowAiTransfer').checked){setStatus(status,'Autorizza prima l’invio ai servizi AI.','err');return;}
-      if(isFreeOnlyMode()?!state.openRouterKey:([state.apiKey,state.openRouterKey,state.groqKey].filter(Boolean).length<2||(!state.apiKey&&!state.openRouterKey))){
+      if(!hasProxy()&&(isFreeOnlyMode()?!state.openRouterKey:([state.apiKey,state.openRouterKey,state.groqKey].filter(Boolean).length<2||(!state.apiKey&&!state.openRouterKey)))){
         setStatus(status,'Configura almeno due fornitori, di cui uno visivo (Gemini o OpenRouter).','err');return;
       }
       if(!isFreeOnlyMode()&&!extendedAiEnabled()){setStatus(status,'Attiva Collaborazione AI estesa nelle impostazioni.','err');return;}
@@ -4865,7 +4876,7 @@ document.getElementById('makeupRefreshOutfits').addEventListener('click',()=>ref
       const all=state.wardrobe.filter(item=>!['wash','unavailable'].includes(item.availability));
       if(!all.length){shoppingMessage('Aggiungi prima i tuoi capi all’armadio: non posso proporre abbinamenti con un archivio vuoto.');return;}
       const closet=all.slice(0,150);
-      syncAiSettingsFromInputs();if(!state.apiKey&&!state.openRouterKey){shoppingMessage('Configura Gemini o OpenRouter con supporto immagini nelle Impostazioni.');return;}
+      syncAiSettingsFromInputs();if(!hasProxy()&&!state.apiKey&&!state.openRouterKey){shoppingMessage('Configura Gemini o OpenRouter con supporto immagini nelle Impostazioni.');return;}
       const epoch=shoppingEpoch;shoppingBusy=true;document.getElementById('shoppingAnalyze').disabled=true;
       document.getElementById('shoppingResults').replaceChildren();shoppingMessage('Confronto del capo con '+closet.length+' capi disponibili…');
       try{
@@ -5037,6 +5048,12 @@ document.getElementById('makeupRefreshOutfits').addEventListener('click',()=>ref
       syncAiSettingsFromInputs, isFreeOnlyMode, extendedAiEnabled,
       makeThumb, migrateThumbs
     };
+    (function persistProfileInputs(){
+      const K='stylista_profile_inputs_v1', ids=['heightInput','fitPrefSelect','notesInput'];
+      try{const saved=JSON.parse(localStorage.getItem(K)||'{}');ids.forEach(id=>{const el=document.getElementById(id);if(el&&typeof saved[id]==='string'&&saved[id]&&!el.value){el.value=saved[id];el.dispatchEvent(new Event('change',{bubbles:true}));}});}catch(e){}
+      ids.forEach(id=>{const el=document.getElementById(id);if(!el)return;['input','change'].forEach(ev=>el.addEventListener(ev,()=>{try{const o=JSON.parse(localStorage.getItem(K)||'{}');o[id]=el.value;localStorage.setItem(K,JSON.stringify(o));}catch(e){}}));});
+    })();
+    document.dispatchEvent(new Event('stylista:api-ready'));
     migrateThumbs();
     })();
   

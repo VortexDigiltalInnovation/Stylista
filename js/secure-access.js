@@ -92,7 +92,7 @@
   function css() {
     if (cssDone) return; cssDone = true;
     var s = document.createElement('style');
-    s.textContent = '.sx-overlay{position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-end;justify-content:center;background:rgba(20,16,26,.55);padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px));padding-top:calc(16px + env(safe-area-inset-top,0px))}'
+    s.textContent = '.sx-overlay{position:fixed;inset:0;z-index:9999;margin:0;border:0;width:100%;height:100%;max-width:none;max-height:none;box-sizing:border-box;color:inherit;display:flex;align-items:flex-end;justify-content:center;background:rgba(20,16,26,.55);padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px));padding-top:calc(16px + env(safe-area-inset-top,0px))}'
       + '.sx-card{width:100%;max-width:420px;background:var(--surface,#fff);color:var(--text,#222);border:1px solid var(--border,#ddd);border-radius:var(--radius,20px);padding:20px;box-shadow:0 12px 40px rgba(0,0,0,.25)}'
       + '.sx-card h2{margin:0 0 6px;font-size:1.15rem}.sx-card p{margin:0 0 14px;font-size:.92rem;opacity:.8}'
       + '.sx-card input{width:100%;min-height:48px;box-sizing:border-box;font-size:16px;padding:0 14px;border-radius:12px;border:1px solid var(--border,#ccc);background:transparent;color:inherit}'
@@ -103,22 +103,23 @@
   function dialog(opts) { // restituisce Promise<string|null>; opts: {title,text,ask,ok,cancel}
     css();
     return new Promise(function (resolve) {
-      var o = document.createElement('div'); o.className = 'sx-overlay'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true');
+      var o = document.createElement('dialog'); o.className = 'sx-overlay'; o.setAttribute('aria-modal', 'true');
       o.innerHTML = '<div class="sx-card"><h2></h2><p></p>' + (opts.ask ? '<input type="password" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Passphrase"/>' : '') + '<div class="sx-err" role="alert"></div><div class="sx-row"><button type="button" class="secondary" data-x="c"></button><button type="button" class="primary" data-x="o"></button></div></div>';
       o.querySelector('h2').textContent = opts.title; o.querySelector('p').textContent = opts.text;
       o.querySelector('[data-x=c]').textContent = opts.cancel || 'Annulla'; o.querySelector('[data-x=o]').textContent = opts.ok || 'Continua';
       var input = o.querySelector('input'), err = o.querySelector('.sx-err'), ok = o.querySelector('[data-x=o]');
-      function close(v) { o.remove(); resolve(v); }
+      function close(v) { try { o.close(); } catch (e) { } o.remove(); resolve(v); }
+      o.addEventListener('cancel', function (e) { e.preventDefault(); close(null); });
       async function go() {
         if (opts.ask) {
           var v = input.value; if (!v) { err.textContent = 'Inserisci la passphrase.'; return; }
           ok.disabled = true; err.textContent = 'Verifica in corso…';
-          try { var t = await opts.verify(v); o.remove(); resolve(t); } catch (e) { ok.disabled = false; err.textContent = 'Passphrase non corretta.'; input.select(); }
+          try { var t = await opts.verify(v); close(t); } catch (e) { ok.disabled = false; err.textContent = 'Passphrase non corretta.'; input.select(); }
         } else close(true);
       }
       ok.addEventListener('click', go); o.querySelector('[data-x=c]').addEventListener('click', function () { close(null); });
       if (input) input.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
-      document.body.appendChild(o); if (input) input.focus();
+      document.body.appendChild(o); if (typeof o.showModal === 'function') o.showModal(); else o.setAttribute('open', ''); if (input) input.focus();
     });
   }
   function askPassphrase() {

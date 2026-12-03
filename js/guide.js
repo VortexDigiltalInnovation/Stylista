@@ -1,5 +1,6 @@
 (function(){
-  const api = window.StylistaAPI || {};
+  // StylistaAPI viene pubblicata da app.js dopo l'avvio asincrono: la leggo ogni volta, non una volta sola.
+  const api = new Proxy({}, { get: function(_, k){ return (window.StylistaAPI || {})[k]; } });
   const S = () => api.state;
   const ONB_KEY='stylista_onboarding_done';
   const PERSONA_KEY='stylista_persona';
@@ -145,18 +146,21 @@
     const proxyStatus=document.getElementById('proxyStatus');
     function refreshProxyUI(){ const v=(S()&&S().aiProxyUrl)||''; proxyInput.value=v; const t=(S()&&S().aiProxyToken)||''; document.getElementById('proxyTokenInput').value=t; proxyStatus.textContent=v?(t?'Proxy attivo con token: gli utenti non devono configurare chiavi.':'Proxy attivo: gli utenti non devono configurare chiavi.'):'Nessun proxy: ogni utente usa le proprie chiavi.'; }
     refreshProxyUI();
+    document.addEventListener('stylista:api-ready', refreshProxyUI);
+    document.addEventListener('wardrobe:navigate', function(e){ if(e.detail&&e.detail.screen==='settings')refreshProxyUI(); });
     document.getElementById('proxySaveBtn').addEventListener('click',function(){
       const v=(proxyInput.value||'').trim();
       if(v&&!/^https:\/\//.test(v)){ stylistaToast('Inserisci un URL https valido.'); return; }
       if(S()){ S().aiProxyUrl=v; S().aiProxyToken=(document.getElementById('proxyTokenInput').value||'').trim(); }
       try{ localStorage.removeItem('stylista_proxy_disabled'); localStorage.setItem('stylista_proxy_url', v); localStorage.setItem('stylista_proxy_token', (document.getElementById('proxyTokenInput').value||'').trim()); }catch(e){}
       refreshProxyUI();
+      document.dispatchEvent(new Event('stylista:proxy-changed'));
       stylistaToast(v?'Proxy salvato: modalità chiavi condivise attiva.':'Proxy rimosso.');
     });
     document.getElementById('proxyClearBtn').addEventListener('click',function(){
       if(S()){ S().aiProxyUrl=''; S().aiProxyToken=''; }
       try{ localStorage.setItem('stylista_proxy_disabled','1'); localStorage.removeItem('stylista_proxy_url'); localStorage.removeItem('stylista_proxy_token'); }catch(e){}
-      proxyInput.value=''; document.getElementById('proxyTokenInput').value=''; refreshProxyUI(); stylistaToast('Proxy rimosso.');
+      proxyInput.value=''; document.getElementById('proxyTokenInput').value=''; refreshProxyUI(); document.dispatchEvent(new Event('stylista:proxy-changed')); stylistaToast('Proxy rimosso.');
     });
     // Diagnostica
     const diag=document.createElement('section');
@@ -174,7 +178,7 @@
       results.push(['localStorage', (function(){ try{ localStorage.setItem('__diag','1'); localStorage.removeItem('__diag'); return 'OK: disponibile'; }catch(e){ return 'Errore: non disponibile'; } })()]);
       results.push(['IndexedDB', (function(){ try{ return window.indexedDB?'OK: disponibile':'Errore: non disponibile'; }catch(e){ return 'Errore'; } })()]);
       results.push(['Rete', navigator.onLine?'OK: online':'Attenzione: offline (l\'armadio resta utilizzabile; Studio e AI richiedono rete)']);
-      results.push(['Chiavi AI', (s&&(s.apiKey||s.groqKey||s.openRouterKey))?'OK: almeno una chiave configurata':'Attenzione: nessuna chiave: le AI non risponderanno']);
+      results.push(['Chiavi AI', (s&&s.aiProxyUrl)?'OK: proxy condiviso attivo':((s&&(s.apiKey||s.groqKey||s.openRouterKey))?'OK: almeno una chiave configurata':'Attenzione: nessuna chiave: le AI non risponderanno')]);
       results.push(['Immagini salvate', (s&&s.wardrobe)?s.wardrobe.filter(it=>it.imageId).length+' su '+s.wardrobe.length+' capi':'0']);
       results.push(['Cronologia chat Stylista', (function(){ try{ return JSON.parse(localStorage.getItem('stylista_chat_history')||'[]').length+' messaggi'; }catch(e){ return '0 messaggi'; } })()]);
       list.innerHTML=results.map(r=>'<li><strong>'+r[0]+':</strong> '+r[1]+'</li>').join('');
