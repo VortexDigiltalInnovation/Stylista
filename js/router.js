@@ -1,9 +1,11 @@
 (function(){
   'use strict';
   document.body.dataset.persona=(function(){try{return localStorage.getItem('stylista_persona')||'';}catch(e){return '';}})();
-  const titles={home:'Home',wardrobe:'Armadio',outfit:'Outfit salvati',stylist:'Stylist AI',fitting:'Camerino',settings:'Impostazioni',profile:'Il mio profilo',makeup:'Studio trucco',shopping:'Prima di comprare'};
+  const titles={home:'Home',wardrobe:'Armadio',outfit:'Outfit salvati',stylist:'Stylist AI',fitting:'Studio',settings:'Impostazioni',profile:'Il mio profilo',makeup:'Studio trucco',shopping:'Prima di comprare'};
   function go(screen,update=true){
     screen=String(screen||'home').replace(/^panel-/, '');
+    // Roadmap Fase 1: sezione Stylist rimossa dalla nav primaria (tab nascosta).
+    // Resta raggiungibile programmaticamente (es. Chiedi allo Stylista) via go('stylist').
     if(screen==='makeup'&&document.body.dataset.persona==='uomo')screen='home';
     if(!Object.prototype.hasOwnProperty.call(titles,screen))screen='home';
     const target=document.getElementById('panel-'+screen);if(!target)return;

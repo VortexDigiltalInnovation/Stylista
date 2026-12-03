@@ -237,8 +237,35 @@
     CATS.forEach(c => { const b = el('button', 'mk-cat', svg(c.id === 'paint' ? 'paint' : c.id, 22) + '<span>' + c.name + '</span>'); b.type = 'button'; b.dataset.cat = c.id; b.setAttribute('aria-pressed', 'false'); b.addEventListener('click', () => selectCat(c.id)); bar.appendChild(b); });
     paintCatbar();
   }
-  function paintCatbar() { document.querySelectorAll('#mkCatbar .mk-cat').forEach(b => { const on = b.dataset.cat === S.cat; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }); }
-  function selectCat(id) { S.cat = id; S.adjusting = false; $('mkStage').classList.toggle('painting', id === 'paint'); S.collapsed = false; paintCatbar(); renderControls(); paintSlider(); $('mkHandles').hidden = true; refreshTop(); const on = $('mkCatbar').querySelector('.mk-cat.on'); if (on && on.scrollIntoView) on.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); }
+  function paintCatbar() {
+    const bar = $('mkCatbar');
+    const left = bar ? bar.scrollLeft : 0;
+    document.querySelectorAll('#mkCatbar .mk-cat').forEach(b => {
+      const on = b.dataset.cat === S.cat;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    if (bar) bar.scrollLeft = left; // preserve scroll position (anti-reset bug)
+  }
+  function selectCat(id) {
+    // Roadmap Fase 3: preserva categoria, sotto-scheda e posizione scroll del carosello
+    const bar = $('mkCatbar');
+    if (bar) S._catScroll = bar.scrollLeft;
+    S.cat = id; S.adjusting = false;
+    $('mkStage').classList.toggle('painting', id === 'paint');
+    S.collapsed = false;
+    paintCatbar();
+    renderControls();
+    paintSlider();
+    $('mkHandles').hidden = true;
+    refreshTop();
+    // Restore horizontal scroll and center active category without resetting to first item
+    requestAnimationFrame(() => {
+      const on = $('mkCatbar') && $('mkCatbar').querySelector('.mk-cat.on');
+      if (on && on.scrollIntoView) on.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+      else if (bar && typeof S._catScroll === 'number') bar.scrollLeft = S._catScroll;
+    });
+  }
 
   function swatch(hex, name, on, fn, fin) {
     const b = el('button', 'mk-sw' + (on ? ' on' : '')); b.type = 'button'; b.style.setProperty('--c', hex); b.dataset.fin = fin || ''; b.title = name; b.setAttribute('aria-label', name + (on ? ' (selezionato)' : '')); b.addEventListener('click', fn); return b;
