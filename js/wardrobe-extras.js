@@ -530,4 +530,321 @@
     a.download = 'wardrobe-ai-armadio.csv';
     document.body.appendChild(a); a.click(); a.remove();
   });
+  // (IIFE continues with Fase 4 Total-Look)
+
+  /* ========== Roadmap Fase 4: Total-Look, Scheda Ricetta, Lista Acquisti ========== */
+  window.StylistaSessionLook = window.StylistaSessionLook || {
+    outfitIds: [],
+    outfitColors: [],
+    outfitMaterials: [],
+    occasion: '',
+    makeupPalette: null,
+    makeupStrength: null,
+    makeupLayers: null,
+    recipe: null
+  };
+
+  const PRODUCT_CATALOG = {
+    nude: {
+      base: [{ name: 'Fondotinta leggero effetto naturale', type: 'Fondotinta', finish: 'Matto leggero', tier: ['essenziale','medio','professionale'], search: 'fondotinta naturale leggero' },
+             { name: 'Correttore tono pelle', type: 'Correttore', finish: 'Crema', tier: ['essenziale','medio'], search: 'correttore occhiaie naturale' }],
+      lips: [{ name: 'Rossetto nude satinato', type: 'Rossetto', finish: 'Satinata', tier: ['essenziale','medio','professionale'], search: 'rossetto nude satin' },
+             { name: 'Lucidalabbra trasparente', type: 'Gloss', finish: 'Lucida', tier: ['essenziale'], search: 'gloss trasparente labbra' }],
+      eyes: [{ name: 'Ombretto neutrale beige', type: 'Ombretto', finish: 'Matto', tier: ['essenziale','medio'], search: 'ombretto beige matte' },
+             { name: 'Mascara volume naturale', type: 'Mascara', finish: 'Volume', tier: ['essenziale','medio','professionale'], search: 'mascara volume naturale' }],
+      cheeks: [{ name: 'Blush rosa pesca soft', type: 'Blush', finish: 'Polvere setosa', tier: ['essenziale','medio'], search: 'blush rosa pesca' }]
+    },
+    rose: {
+      base: [{ name: 'Fondotinta luminoso', type: 'Fondotinta', finish: 'Satinata', tier: ['medio','professionale'], search: 'fondotinta luminoso' },
+             { name: 'Correttore rosa', type: 'Correttore', finish: 'Crema', tier: ['essenziale','medio'], search: 'correttore rosa occhiaie' }],
+      lips: [{ name: 'Rossetto rosa malva', type: 'Rossetto', finish: 'Satinata', tier: ['essenziale','medio','professionale'], search: 'rossetto rosa malva' },
+             { name: 'Gloss rosa velato', type: 'Gloss', finish: 'Velato', tier: ['essenziale'], search: 'gloss rosa chiaro' }],
+      eyes: [{ name: 'Ombretto rosa antico', type: 'Ombretto', finish: 'Satinata', tier: ['medio','professionale'], search: 'ombretto rosa antico' },
+             { name: 'Eyeliner marrone soft', type: 'Eyeliner', finish: 'Fluido', tier: ['essenziale','medio'], search: 'eyeliner marrone soft' },
+             { name: 'Mascara allungante', type: 'Mascara', finish: 'Allungante', tier: ['essenziale','medio'], search: 'mascara allungante' }],
+      cheeks: [{ name: 'Blush rosa freddo', type: 'Blush', finish: 'Polvere', tier: ['essenziale','medio','professionale'], search: 'blush rosa freddo' }]
+    },
+    peach: {
+      base: [{ name: 'Fondotinta caldo', type: 'Fondotinta', finish: 'Satinata', tier: ['medio','professionale'], search: 'fondotinta sottotono caldo' }],
+      lips: [{ name: 'Rossetto pesca / corallo soft', type: 'Rossetto', finish: 'Satinata', tier: ['essenziale','medio','professionale'], search: 'rossetto pesca corallo' }],
+      eyes: [{ name: 'Ombretto bronzo caldo', type: 'Ombretto', finish: 'Satinata', tier: ['medio','professionale'], search: 'ombretto bronzo caldo' },
+             { name: 'Mascara marrone', type: 'Mascara', finish: 'Volume', tier: ['essenziale','medio'], search: 'mascara marrone' }],
+      cheeks: [{ name: 'Blush pesca / albicocca', type: 'Blush', finish: 'Crema o polvere', tier: ['essenziale','medio'], search: 'blush pesca albicocca' }]
+    },
+    plum: {
+      base: [{ name: 'Fondotinta media copertura', type: 'Fondotinta', finish: 'Matto', tier: ['medio','professionale'], search: 'fondotinta media copertura matte' },
+             { name: 'Contorno crema', type: 'Contour', finish: 'Matto', tier: ['medio','professionale'], search: 'contour stick crema' },
+             { name: 'Highlighter champagne', type: 'Highlighter', finish: 'Polvere setosa', tier: ['essenziale','medio','professionale'], search: 'highlighter champagne' }],
+      lips: [{ name: 'Rossetto prugna / berry', type: 'Rossetto', finish: 'Matto o satinato', tier: ['essenziale','medio','professionale'], search: 'rossetto prugna berry' }],
+      eyes: [{ name: 'Ombretto prugna / viola', type: 'Ombretto', finish: 'Satinata o brillante', tier: ['medio','professionale'], search: 'ombretto prugna viola' },
+             { name: 'Eyeliner nero o grafite', type: 'Eyeliner', finish: 'Fluido waterproof', tier: ['essenziale','medio','professionale'], search: 'eyeliner nero waterproof' },
+             { name: 'Mascara volume dramatic', type: 'Mascara', finish: 'Volume', tier: ['medio','professionale'], search: 'mascara volume dramatic' }],
+      cheeks: [{ name: 'Blush rosa intenso', type: 'Blush', finish: 'Polvere', tier: ['medio','professionale'], search: 'blush rosa intenso' }]
+    }
+  };
+
+  const STORE_HINTS = {
+    essenziale: 'Farmacie, parafarmacie, catene beauty (es. Sephora entry, Douglas entry, brand mass-market).',
+    medio: 'Profumerie multimarca, store ufficiali, e-commerce beauty (Sephora, Douglas, Notino, Amazon Beauty).',
+    professionale: 'Store ufficiali dei brand, makeup artist supply, profumerie top (Chanel, Dior, MAC, NARS, etc.).'
+  };
+
+  function buildRecipeFromSuggestion(suggestion, context) {
+    const palette = (suggestion && suggestion.palette) || 'nude';
+    const strength = (suggestion && suggestion.strength) || 'soft';
+    const names = { nude: 'Nude naturale', rose: 'Rosé', peach: 'Pesca / Caldo', plum: 'Prugna / Sera' };
+    const finishMap = { soft: 'Matto leggero / Velato', minimal: 'Velato', signature: 'Satinata', bold: 'Satinata o Matto a lunga tenuta', normal: 'Satinata' };
+    const swatches = {
+      nude: ['#E8D5C4', '#C4A484', '#F5E6D3', '#D4A5A5'],
+      rose: ['#E8B4B8', '#C97B84', '#F2D7D9', '#9B4D5A'],
+      peach: ['#F2C4A0', '#E09A6A', '#F8DCC8', '#C4784A'],
+      plum: ['#6B3A4A', '#9B4D6A', '#C9A0A8', '#3D2A35']
+    };
+    const layers = [];
+    const cat = PRODUCT_CATALOG[palette] || PRODUCT_CATALOG.nude;
+    const intensityNote = strength === 'bold' ? 'intensità elevata' : strength === 'soft' || strength === 'minimal' ? 'intensità leggera' : 'intensità media';
+    layers.push({ area: 'Base', product: cat.base[0].name, finish: cat.base[0].finish, note: intensityNote });
+    if (cat.cheeks) layers.push({ area: 'Zigomi', product: cat.cheeks[0].name, finish: cat.cheeks[0].finish, note: '' });
+    if (cat.eyes) {
+      layers.push({ area: 'Occhi', product: cat.eyes[0].name, finish: cat.eyes[0].finish, note: '' });
+      if (cat.eyes[1]) layers.push({ area: 'Ciglia', product: cat.eyes[1].name, finish: cat.eyes[1].finish || cat.eyes[1].type, note: '' });
+    }
+    if (cat.lips) layers.push({ area: 'Labbra', product: cat.lips[0].name, finish: cat.lips[0].finish, note: finishMap[strength] || 'Satinata' });
+
+    // Material influence from outfit
+    let materialNote = '';
+    const mats = (context && context.materials) || (window.StylistaSessionLook && window.StylistaSessionLook.outfitMaterials) || [];
+    if (mats.some(m => /seta|satin|velluto|silk|shiny|luminos/i.test(String(m)))) {
+      materialNote = 'Tessuti lucidi rilevati → finish Satinato/Lucido privilegiato sulle labbra e punti luce.';
+    } else if (mats.some(m => /lino|cotone|lana|matte|opac/i.test(String(m)))) {
+      materialNote = 'Tessuti opachi rilevati → finish Matto/Velato privilegiato.';
+    }
+
+    return {
+      palette,
+      paletteLabel: names[palette] || palette,
+      strength,
+      finishLabel: finishMap[strength] || 'Satinata',
+      swatches: swatches[palette] || swatches.nude,
+      layers,
+      materialNote,
+      reason: (suggestion && suggestion.reason) || '',
+      armocromiaNote: (suggestion && suggestion.armocromiaNote) || ''
+    };
+  }
+
+  function renderMakeupRecipe(recipe) {
+    const box = document.getElementById('makeupRecipe');
+    const swBox = document.getElementById('makeupRecipeSwatches');
+    const list = document.getElementById('makeupRecipeList');
+    const prodBox = document.getElementById('makeupProductList');
+    if (!box || !swBox || !list) return;
+    if (!recipe) { box.hidden = true; if (prodBox) prodBox.hidden = true; return; }
+    box.hidden = false;
+    if (prodBox) prodBox.hidden = true;
+    swBox.replaceChildren();
+    (recipe.swatches || []).forEach(hex => {
+      const i = document.createElement('i');
+      i.style.background = hex;
+      i.title = hex;
+      swBox.appendChild(i);
+    });
+    list.replaceChildren();
+    const head = document.createElement('li');
+    head.innerHTML = '<strong>' + (recipe.paletteLabel || '') + '</strong> · ' + (recipe.finishLabel || '') + (recipe.strength ? ' · ' + recipe.strength : '');
+    list.appendChild(head);
+    (recipe.layers || []).forEach(L => {
+      const li = document.createElement('li');
+      li.innerHTML = '<strong>' + L.area + '</strong>: ' + L.product + (L.finish ? ' · ' + L.finish : '') + (L.note ? ' (' + L.note + ')' : '');
+      list.appendChild(li);
+    });
+    if (recipe.materialNote) {
+      const li = document.createElement('li');
+      li.textContent = recipe.materialNote;
+      list.appendChild(li);
+    }
+    if (recipe.armocromiaNote) {
+      const li = document.createElement('li');
+      li.textContent = recipe.armocromiaNote;
+      list.appendChild(li);
+    }
+    window.StylistaSessionLook.recipe = recipe;
+    window.StylistaSessionLook.makeupPalette = recipe.palette;
+    window.StylistaSessionLook.makeupStrength = recipe.strength;
+    window.StylistaSessionLook.makeupLayers = recipe.layers;
+  }
+
+  function renderProductShoppingList(recipe) {
+    const box = document.getElementById('makeupProductList');
+    if (!box || !recipe) return;
+    const palette = recipe.palette || 'nude';
+    const cat = PRODUCT_CATALOG[palette] || PRODUCT_CATALOG.nude;
+    const all = [].concat(cat.base || [], cat.eyes || [], cat.cheeks || [], cat.lips || []);
+    box.hidden = false;
+    box.replaceChildren();
+    const h = document.createElement('h4');
+    h.textContent = 'Lista prodotti consigliati';
+    box.appendChild(h);
+    const intro = document.createElement('p');
+    intro.className = 'sub';
+    intro.textContent = 'Prodotti equivalenti per fascia di prezzo. Tocca un link per cercare online. Non sono affiliati né raccomandazioni di marca obbligatorie.';
+    box.appendChild(intro);
+
+    ['essenziale', 'medio', 'professionale'].forEach(tier => {
+      const section = document.createElement('div');
+      section.style.marginTop = '10px';
+      const title = document.createElement('strong');
+      title.textContent = tier.charAt(0).toUpperCase() + tier.slice(1);
+      section.appendChild(title);
+      const hint = document.createElement('p');
+      hint.className = 'sub';
+      hint.style.margin = '2px 0 6px';
+      hint.textContent = STORE_HINTS[tier] || '';
+      section.appendChild(hint);
+      const ul = document.createElement('ul');
+      ul.className = 'st-recipe-list';
+      all.filter(p => (p.tier || []).includes(tier)).forEach(p => {
+        const li = document.createElement('li');
+        const q = encodeURIComponent(p.search || p.name);
+        li.innerHTML = '<strong>' + p.type + '</strong>: ' + p.name + ' · ' + p.finish +
+          ' — <a href="https://www.google.com/search?q=' + q + '" target="_blank" rel="noopener">Cerca</a>' +
+          ' · <a href="https://www.google.com/search?q=' + q + '+site:sephora.it+OR+site:douglas.it+OR+site:notino.it" target="_blank" rel="noopener">Beauty IT</a>';
+        ul.appendChild(li);
+      });
+      if (ul.children.length) section.appendChild(ul);
+      box.appendChild(section);
+    });
+  }
+
+  // Wire recipe when local suggestion is applied / shown
+  const origSuggestMakeupLook = window.suggestMakeupLook;
+  document.addEventListener('click', function(ev) {
+    const t = ev.target && ev.target.closest && ev.target.closest('#makeupSuggest, #makeupApplySuggestion, #makeupHarmony');
+    if (!t) return;
+    setTimeout(function() {
+      const sug = (typeof makeupCurrentSuggestion !== 'undefined' && makeupCurrentSuggestion) ||
+                  (window.StylistaSessionLook && window.StylistaSessionLook.makeupPalette && {
+                    palette: window.StylistaSessionLook.makeupPalette,
+                    strength: window.StylistaSessionLook.makeupStrength || 'soft',
+                    reason: ''
+                  });
+      // Try to read from the recommendation box text
+      let palette = (sug && sug.palette) || null;
+      let strength = (sug && sug.strength) || 'soft';
+      const rec = document.getElementById('makeupRecommendation');
+      if (rec && !palette) {
+        const txt = (rec.textContent || '').toLowerCase();
+        if (/ros[eé]|rosa/.test(txt)) palette = 'rose';
+        else if (/pesca|peach|caldo/.test(txt)) palette = 'peach';
+        else if (/prugna|plum|sera/.test(txt)) palette = 'plum';
+        else if (/nude|neutro/.test(txt)) palette = 'nude';
+        if (/intenso|bold|marcato/.test(txt)) strength = 'bold';
+        else if (/delicat|soft|legger|minimal/.test(txt)) strength = 'soft';
+      }
+      if (!palette) palette = 'nude';
+      const recipe = buildRecipeFromSuggestion({ palette, strength, reason: (sug && sug.reason) || '' }, {
+        materials: (window.StylistaSessionLook && window.StylistaSessionLook.outfitMaterials) || []
+      });
+      renderMakeupRecipe(recipe);
+    }, 80);
+  });
+
+  const prodBtn = document.getElementById('makeupProductListBtn');
+  if (prodBtn) {
+    prodBtn.addEventListener('click', function() {
+      const recipe = window.StylistaSessionLook && window.StylistaSessionLook.recipe;
+      if (!recipe) {
+        // Build a default from current session
+        const r = buildRecipeFromSuggestion({
+          palette: (window.StylistaSessionLook && window.StylistaSessionLook.makeupPalette) || 'nude',
+          strength: (window.StylistaSessionLook && window.StylistaSessionLook.makeupStrength) || 'soft'
+        }, {});
+        renderMakeupRecipe(r);
+        renderProductShoppingList(r);
+      } else {
+        renderProductShoppingList(recipe);
+      }
+    });
+  }
+
+  // Abbina Outfit: from makeup → filter wardrobe by mood/tones of current palette
+  const abbinaBtn = document.getElementById('makeupAbbinaOutfit');
+  if (abbinaBtn) {
+    abbinaBtn.addEventListener('click', function() {
+      const palette = (window.StylistaSessionLook && window.StylistaSessionLook.makeupPalette) || 'nude';
+      const toneMap = {
+        nude: ['beige', 'crema', 'bianco', 'nero', 'grigio', 'navy', 'cammello'],
+        rose: ['rosa', 'lilla', 'viola', 'bordeaux', 'bianco', 'grigio', 'nero'],
+        peach: ['arancione', 'pesca', 'corallo', 'beige', 'cammello', 'marrone', 'oro'],
+        plum: ['viola', 'prugna', 'nero', 'argento', 'grigio', 'bordeaux', 'blu']
+      };
+      const wanted = toneMap[palette] || toneMap.nude;
+      try {
+        // Store filter hint and navigate to Studio
+        sessionStorage.setItem('stylista_outfit_tone_filter', JSON.stringify({ palette, tones: wanted }));
+      } catch (e) {}
+      if (window.WardrobeNavigation) window.WardrobeNavigation.go('fitting');
+      // Soft toast
+      const status = document.getElementById('stStatus') || document.getElementById('outfitStatus');
+      if (status) status.textContent = 'Filtro toni per trucco ' + palette + ': prediligo capi ' + wanted.slice(0, 4).join(', ') + '…';
+    });
+  }
+
+  // When an outfit is chosen for try-on, update session look context (materials + colors)
+  document.addEventListener('wardrobe:navigate', function(ev) {
+    if (ev.detail && ev.detail.screen === 'makeup') {
+      // refresh recipe if we have session data
+      if (window.StylistaSessionLook && window.StylistaSessionLook.recipe) {
+        renderMakeupRecipe(window.StylistaSessionLook.recipe);
+      }
+    }
+  });
+
+  // Hook: when user selects pieces in studio, capture colors/materials into session
+  const captureStudioSel = function() {
+    try {
+      // Rely on global state if available
+      if (typeof state === 'undefined' || !state.wardrobe) return;
+      // Studio keeps selection in closure; we approximate from last generated / daily
+      const ids = window.stylistaDailyPieceIds || [];
+      const items = ids.map(id => state.wardrobe.find(i => String(i.id) === String(id))).filter(Boolean);
+      if (!items.length) return;
+      window.StylistaSessionLook.outfitIds = items.map(i => i.id);
+      window.StylistaSessionLook.outfitColors = items.map(i => i.primary_color || '').filter(Boolean);
+      window.StylistaSessionLook.outfitMaterials = items.map(i => i.fiber || i.material || i.fabric || '').filter(Boolean);
+    } catch (e) {}
+  };
+  document.addEventListener('wardrobe:navigate', captureStudioSel);
+  setInterval(captureStudioSel, 8000);
+
+  // Enhance "Abbina il trucco" on outfit cards to also set session materials
+  document.addEventListener('click', function(ev) {
+    const btn = ev.target && ev.target.closest && ev.target.closest('button');
+    if (!btn || !/Abbina il trucco/i.test(btn.textContent || '')) return;
+    setTimeout(function() {
+      try {
+        const ctxFn = typeof getMakeupContext === 'function' ? getMakeupContext : null;
+        if (ctxFn) {
+          const ctx = ctxFn();
+          if (ctx && ctx.outfit) {
+            window.StylistaSessionLook.outfitColors = ctx.outfit.map(o => o.colore).filter(Boolean);
+          }
+        }
+      } catch (e) {}
+    }, 100);
+  });
+
+
+  document.addEventListener('stylista:makeup-suggested', function(ev) {
+    const d = (ev && ev.detail) || {};
+    const recipe = buildRecipeFromSuggestion({
+      palette: d.palette || 'nude',
+      strength: d.strength || 'soft',
+      reason: d.reason || ''
+    }, {
+      materials: (window.StylistaSessionLook && window.StylistaSessionLook.outfitMaterials) || []
+    });
+    renderMakeupRecipe(recipe);
+  });
+
 })();

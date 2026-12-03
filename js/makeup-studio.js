@@ -29,14 +29,16 @@
     lashes: '<path d="M4 15c4-4 12-4 16 0"/><path d="M6 12l-1-3M9 10.5L8.3 7M12 10V6.5M15 10.5l.7-3.5M18 12l1-3"/>', brows: '<path d="M3 14c3-4 10-6 18-3"/><path d="M3 14c4-2 10-3.5 18-2.5"/>',
     eyeColor: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M12 4v2M12 18v2M4 12h2M18 12h2"/>', transfer: '<path d="M5 19L16 8"/><path d="M15 5l.8 1.7 1.7.8-1.7.8L15 10l-.8-1.7-1.7-.8 1.7-.8z"/><path d="M19 12l.5 1 1 .5-1 .5-.5 1-.5-1-1-.5 1-.5z"/>',
     paint: '<path d="M15 4l5 5-8 8-5-5z"/><path d="M7 12c-3 1-3 5-4 7 3 0 6-1 7-4"/>', camera: '<path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
-    upload: '<path d="M12 16V5M7 9l5-5 5 5"/><path d="M5 19h14"/>', chev: '<path d="M14 6l-6 6 6 6"/>'
+    upload: '<path d="M12 16V5M7 9l5-5 5 5"/><path d="M5 19h14"/>', chev: '<path d="M14 6l-6 6 6 6"/>',
+    hair: '<path d="M12 3c-3 0-6 2.5-6 7 0 2 .8 3.5 2 4.5V20h8v-5.5c1.2-1 2-2.5 2-4.5 0-4.5-3-7-6-7z"/><path d="M9 20h6"/>'
   };
   const svg = (n, s) => '<svg viewBox="0 0 24 24" width="' + (s || 20) + '" height="' + (s || 20) + '" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[n] || '') + '</svg>';
 
   const CATS = [
     { id: 'look', name: 'Look' }, { id: 'base', name: 'Base' }, { id: 'concealer', name: 'Correttore' }, { id: 'contour', name: 'Contorno' }, { id: 'highlight', name: 'In evidenza' },
     { id: 'blush', name: 'Blush' }, { id: 'lips', name: 'Labbra' }, { id: 'shadow', name: 'Ombretto' }, { id: 'liner', name: 'Matita occhi' }, { id: 'lashes', name: 'Ciglia' },
-    { id: 'brows', name: 'Sopracciglia' }, { id: 'eyeColor', name: 'Colore occhi' }, { id: 'transfer', name: 'Trasferimento' }, { id: 'paint', name: 'Pittura' }
+    { id: 'brows', name: 'Sopracciglia' }, { id: 'eyeColor', name: 'Colore occhi' }, { id: 'transfer', name: 'Trasferimento' }, { id: 'paint', name: 'Pittura' },
+    { id: 'hair', name: 'Capelli' }
   ];
   const SWKEY = { contour: 'contour', highlight: 'highlight', blush: 'blush', liner: 'liner', brows: 'brows', eyeColor: 'eyeColor' };
   const DEFAULT_AMT = { base: 40, concealer: 40, contour: 30, highlight: 35, blush: 40, lips: 55, shadow: 50, liner: 50, lashes: 50, brows: 45, eyeColor: 60 };
@@ -46,16 +48,18 @@
     blush: 'Ellisse orientata verso la tempia, adattata alla forma del tuo viso.', liner: 'Tratto sulla rima ciliare con codina; l\u2019intensità allunga la linea.',
     lashes: 'Rima più piena e ciuffetti irregolari che si curvano verso l\u2019esterno.', brows: 'Riempimento e peli diagonali, più intensi verso la coda.',
     lips: 'Pigmento in modalità colore con riflesso separato in screen: scegli finish e colore.', shadow: 'Gradiente dall\u2019angolo esterno verso l\u2019interno; con 2 colori la palpebra e la piega hanno tinte diverse.',
-    eyeColor: 'Colora l\u2019iride mantenendo pupilla e riflessi naturali della luce.', paint: 'Disegna sul viso: il tratto resta dentro il contorno e si annulla con Annulla.'
+    eyeColor: 'Colora l\u2019iride mantenendo pupilla e riflessi naturali della luce.', paint: 'Disegna sul viso: il tratto resta dentro il contorno e si annulla con Annulla.',
+    hair: 'Prova tinta e acconciature: switch Mio colore / Tinta, tab stile, rigenera variante. La foto resta sempre visibile.'
   };
   const hexName = hex => { for (const k of Object.keys(E.SW)) for (const s of E.SW[k]) if (s[1] && s[1].toLowerCase() === String(hex).toLowerCase()) return s[0]; return hex; };
 
   /* ---------- Stato ---------- */
   const NEUTRAL_ADAPT = { k: 1, hl: 1, cb: 1, blushAngle: 1, blushWide: 1, shape: 'ovale', note: [] };
   const S = { src: null, prev: null, pts: null, ptsP: null, an: null, engine: '', W: 0, H: 0, k: 1, look: E.defaultLook(), strength: 1, adjust: {}, cat: 'look', undo: [], redo: [], autoAdapt: true,
-    showOrig: false, hold: false, split: false, splitPos: 0.5, adjusting: false, selGroup: 'lips', collapsed: false, eraser: false, brush: { size: 0.025, soft: 0.4 }, ref: null, pendingLook: null, busy: false, q: '' };
-  const snap = () => JSON.stringify({ look: S.look, strength: S.strength, adjust: S.adjust });
-  const restore = j => { const o = JSON.parse(j); S.look = o.look; S.strength = o.strength; S.adjust = o.adjust || {}; };
+    showOrig: false, hold: false, split: false, splitPos: 0.5, adjusting: false, selGroup: 'lips', collapsed: false, eraser: false, brush: { size: 0.025, soft: 0.4 }, ref: null, pendingLook: null, busy: false, q: '',
+    hair: { mode: 'mine', tab: 'nuovo', selectedId: null, color: '#4a2f20', amt: 45, variant: 0 } };
+  const snap = () => JSON.stringify({ look: S.look, strength: S.strength, adjust: S.adjust, hair: S.hair });
+  const restore = j => { const o = JSON.parse(j); S.look = o.look; S.strength = o.strength; S.adjust = o.adjust || {}; if (o.hair) S.hair = o.hair; };
   const scaledLook = () => { const l = U.clone(S.look), k = S.strength; for (const key of Object.keys(l)) if (l[key] && typeof l[key].amt === 'number') l[key].amt = clamp(l[key].amt * k, 0, 100); return l; };
   const adaptNow = () => S.an ? (S.autoAdapt ? S.an.adapt : NEUTRAL_ADAPT) : NEUTRAL_ADAPT;
   const pushUndo = before => { if (S.undo[S.undo.length - 1] !== before) { S.undo.push(before); if (S.undo.length > 60) S.undo.shift(); } S.redo = []; };
@@ -159,6 +163,40 @@
     const W = srcCanvas.width, H = srcCanvas.height; if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
     if (S.showOrig || S.hold) { const x = c.getContext('2d'); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.drawImage(srcCanvas, 0, 0); }
     else E.render(c, srcCanvas, pts, scaledLook(), S.an, { adjust: S.adjust, adapt: adaptNow() });
+    // Roadmap: simulazione tinta capelli (zona superiore stimata dai landmark)
+    try { applyHairTint(c, pts, W, H); } catch (e) {}
+  }
+  function applyHairTint(c, pts, W, H) {
+    const Hstate = S.hair; if (!Hstate || Hstate.mode !== 'tinta' || !Hstate.color || !pts || !pts[10]) return;
+    const x = c.getContext('2d');
+    // Landmark 10 ≈ top of forehead; 234/454 ≈ cheeks sides — estimate scalp band above face
+    const top = pts[10], left = pts[234] || pts[127] || top, right = pts[454] || pts[356] || top;
+    const faceW = Math.hypot((right.x - left.x), (right.y - left.y)) || W * 0.4;
+    const bandH = faceW * 0.55;
+    const cx = (left.x + right.x) / 2;
+    const cy = top.y - bandH * 0.35;
+    const rx = faceW * 0.72, ry = bandH;
+    const amt = clamp((Hstate.amt || 45) / 100, 0.08, 0.85);
+    x.save();
+    x.globalCompositeOperation = 'color';
+    x.globalAlpha = amt * 0.85;
+    const grd = x.createRadialGradient(cx, cy, rx * 0.15, cx, cy, rx);
+    const [r, g, b] = (function(h){ h=String(h||'#4a2f20').replace('#',''); if(h.length===3)h=h.split('').map(ch=>ch+ch).join(''); const n=parseInt(h,16); return [(n>>16)&255,(n>>8)&255,n&255]; })(Hstate.color);
+    grd.addColorStop(0, 'rgba(' + r + ',' + g + ',' + b + ',1)');
+    grd.addColorStop(0.65, 'rgba(' + r + ',' + g + ',' + b + ',0.7)');
+    grd.addColorStop(1, 'rgba(' + r + ',' + g + ',' + b + ',0)');
+    x.fillStyle = grd;
+    x.beginPath();
+    x.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    x.fill();
+    // Soft multiply for depth
+    x.globalCompositeOperation = 'multiply';
+    x.globalAlpha = amt * 0.25;
+    x.fillStyle = grd;
+    x.beginPath();
+    x.ellipse(cx, cy, rx * 0.95, ry * 0.9, 0, 0, Math.PI * 2);
+    x.fill();
+    x.restore();
   }
   function renderPreview() { if (!S.src) return; const c = $('mkCanvas'); paintTo(c, S.prev, S.ptsP); S.q = 'prev'; if (S.adjusting) placeHandles(); }
   function renderFull() { if (!S.src || S.busy || pendingSnap) return; const c = $('mkCanvas'); paintTo(c, S.src, S.pts); S.q = 'full'; }
@@ -204,7 +242,7 @@
   }
 
   /* ---------- Cursore verticale di intensità ---------- */
-  const hasSlider = () => !['transfer'].includes(S.cat);
+  const hasSlider = () => !['transfer', 'hair'].includes(S.cat);
   function getVal() {
     if (S.cat === 'look') return clamp(S.strength / 1.5 * 100, 0, 100);
     if (S.cat === 'paint') return clamp((S.brush.alpha == null ? 0.9 : S.brush.alpha) * 100, 5, 100);
@@ -282,6 +320,7 @@
     if (cat === 'look') return renderLooks(box);
     if (cat === 'transfer') return renderTransfer(box);
     if (cat === 'paint') return renderPaint(box);
+    if (cat === 'hair') return renderHair(box);
     const title = CATS.find(c => c.id === cat).name;
     box.appendChild(row('mk-ctl-head', el('b', '', esc(title)), el('span', 'sub', esc(HINT[cat] || ''))));
     if (cat === 'lips' || cat === 'shadow') {
@@ -313,6 +352,165 @@
     return { codeId: det.id, evening: !!(det.flags && det.flags.evening), label: det.label || '' };
   }
   function seasonNow() { const D = window.StylistaDressCode; let s = null; try { s = D && typeof state !== 'undefined' && state.profile ? D.seasonOf(state.profile) : null; } catch (e) { s = null; } return s || (S.an && S.an.season) || 'autunno'; }
+
+  /* --- STILE CAPELLI (Roadmap Fase 3 §15) --- */
+  const HAIR_TABS = [
+    { id: 'nuovo', label: 'Nuovo' },
+    { id: 'caldo', label: 'CALDO' },
+    { id: 'stili', label: 'Stili' },
+    { id: 'bang', label: 'Bang' },
+    { id: 'ondulati', label: 'Ondulati' },
+    { id: 'volume', label: 'Volume' }
+  ];
+  const HAIR_PRESETS = {
+    nuovo: [
+      { id: 'n1', name: 'Bob classico', desc: 'Linea netta al mento' },
+      { id: 'n2', name: 'Lob moderno', desc: 'Sulle spalle, soft' },
+      { id: 'n3', name: 'Pixie', desc: 'Corto strutturato' },
+      { id: 'n4', name: 'Lunghezza media', desc: 'Versatile e naturale' }
+    ],
+    caldo: [
+      { id: 'c1', name: 'Castano dorato', desc: 'Riflessi caldi' },
+      { id: 'c2', name: 'Rame soft', desc: 'Rosso naturale' },
+      { id: 'c3', name: 'Caramello', desc: 'Balayage caldo' },
+      { id: 'c4', name: 'Miele', desc: 'Biondo caldo luminoso' }
+    ],
+    stili: [
+      { id: 's1', name: 'Raccolto alto', desc: 'Coda o bun alto' },
+      { id: 's2', name: 'Onde morbide', desc: 'Beach waves' },
+      { id: 's3', name: 'Liscio setoso', desc: 'Stick-straight' },
+      { id: 's4', name: 'Treccia laterale', desc: 'Romantica' }
+    ],
+    bang: [
+      { id: 'b1', name: 'Frangia dritta', desc: 'Curtain-free' },
+      { id: 'b2', name: 'Curtain bangs', desc: 'A tendina' },
+      { id: 'b3', name: 'Frangia a spazzola', desc: 'Voluminosa' },
+      { id: 'b4', name: 'Baby bangs', desc: 'Molto corta' }
+    ],
+    ondulati: [
+      { id: 'o1', name: 'Onde larghe', desc: 'Hollywood waves' },
+      { id: 'o2', name: 'Ricci definiti', desc: 'Curl pattern chiaro' },
+      { id: 'o3', name: 'Wave naturale', desc: 'Texture soft' },
+      { id: 'o4', name: 'Shag ondulato', desc: 'Layers e movimento' }
+    ],
+    volume: [
+      { id: 'v1', name: 'Volume radici', desc: 'Lift alla radice' },
+      { id: 'v2', name: 'Full body', desc: 'Corpo su tutta la chioma' },
+      { id: 'v3', name: 'Pony volume', desc: 'Coda alta volumizzata' },
+      { id: 'v4', name: 'Blowout', desc: 'Brushing salon-like' }
+    ]
+  };
+  const HAIR_COLORS = [
+    ['Nero', '#1a1210'], ['Castano scuro', '#3b2418'], ['Castano', '#5c3a24'],
+    ['Castano chiaro', '#8a5a34'], ['Biondo scuro', '#b08950'], ['Biondo', '#d4b06a'],
+    ['Biondo platino', '#e8d9b5'], ['Rame', '#a84a28'], ['Rosso', '#7a2a1c'],
+    ['Grigio', '#7a7a7e'], ['Rosa soft', '#c9959a'], ['Viola', '#5a3a6a']
+  ];
+
+  function renderHair(box) {
+    const H = S.hair || (S.hair = { mode: 'mine', tab: 'nuovo', selectedId: null, color: '#4a2f20', amt: 45, variant: 0 });
+    box.appendChild(row('mk-ctl-head', el('b', '', 'Stile capelli'), el('span', 'sub', esc(HINT.hair || ''))));
+
+    // Switch Mio colore | Tinta
+    const modeRow = el('div', 'mk-pills mk-hair-mode');
+    [['mine', 'Mio colore'], ['tinta', 'Tinta']].forEach(([id, label]) => {
+      const b = el('button', 'mk-pill' + (H.mode === id ? ' on' : ''), label);
+      b.type = 'button'; b.setAttribute('aria-pressed', H.mode === id ? 'true' : 'false');
+      b.addEventListener('click', () => { H.mode = id; renderControls(); schedule(); });
+      modeRow.appendChild(b);
+    });
+    box.appendChild(modeRow);
+
+    // Tabs
+    const tabRow = el('div', 'mk-pills mk-hair-tabs');
+    HAIR_TABS.forEach(t => {
+      const b = el('button', 'mk-pill' + (H.tab === t.id ? ' on' : ''), t.label);
+      b.type = 'button'; b.setAttribute('aria-pressed', H.tab === t.id ? 'true' : 'false');
+      b.addEventListener('click', () => { H.tab = t.id; renderControls(); });
+      tabRow.appendChild(b);
+    });
+    box.appendChild(tabRow);
+
+    // Color swatches when Tinta
+    if (H.mode === 'tinta') {
+      const r = el('div', 'mk-sw-row'); r.appendChild(el('span', 'mk-sw-label', 'Tinta'));
+      HAIR_COLORS.forEach(([n, h]) => {
+        r.appendChild(swatch(h, n, (H.color || '').toLowerCase() === h.toLowerCase(), () => {
+          H.color = h; H.selectedId = H.selectedId || 'color';
+          renderControls(); schedule();
+        }, 'matte'));
+      });
+      box.appendChild(r);
+      // Intensity
+      const w = el('label', 'mk-range', '<span>Intensità tinta</span>');
+      const i = el('input'); i.type = 'range'; i.min = 10; i.max = 90; i.value = H.amt;
+      const v = el('b', '', H.amt + '%');
+      i.addEventListener('input', () => { H.amt = +i.value; v.textContent = H.amt + '%'; schedule(); });
+      w.appendChild(i); w.appendChild(v); box.appendChild(w);
+    }
+
+    // Preset cards for current tab
+    const presets = HAIR_PRESETS[H.tab] || [];
+    const strip = el('div', 'mk-looks mk-hair-presets');
+    presets.forEach(p => {
+      const on = H.selectedId === p.id;
+      const card = el('button', 'mk-look' + (on ? ' on' : ''));
+      card.type = 'button';
+      card.setAttribute('aria-pressed', on ? 'true' : 'false');
+      card.innerHTML = '<b>' + esc(p.name) + '</b><small>' + esc(p.desc) + '</small>' + (on ? '<span class="mk-hair-check" aria-hidden="true">✓</span>' : '');
+      card.addEventListener('click', () => {
+        H.selectedId = p.id;
+        H.variant = 0;
+        renderControls();
+        schedule();
+        status('Stile selezionato: ' + p.name + (H.mode === 'tinta' ? ' · tinta ' + (HAIR_COLORS.find(x => x[1].toLowerCase() === (H.color || '').toLowerCase()) || ['', ''])[0] : '') + '. Usa Rigenera per una variante.');
+      });
+      strip.appendChild(card);
+    });
+    box.appendChild(strip);
+
+    // Actions: Rigenera + Conferma bar
+    const actions = el('div', 'mk-hair-actions');
+    const regen = el('button', 'secondary mk-small', '↻ Rigenera variante');
+    regen.type = 'button';
+    regen.addEventListener('click', () => {
+      if (!H.selectedId && H.mode === 'mine') { status('Seleziona prima uno stile.'); return; }
+      H.variant = (H.variant || 0) + 1;
+      schedule();
+      status('Variante ' + (H.variant + 1) + ' · ' + (presets.find(p => p.id === H.selectedId) || {}).name || 'tinta');
+    });
+    actions.appendChild(regen);
+
+    const bar = el('div', 'mk-hair-bar');
+    const cancel = el('button', 'secondary mk-small', '✕ Annulla');
+    cancel.type = 'button';
+    cancel.addEventListener('click', () => {
+      H.selectedId = null; H.variant = 0; H.amt = 45;
+      renderControls(); schedule();
+      status('Stile capelli annullato.');
+    });
+    const ok = el('button', 'primary mk-small', '✓ Conferma');
+    ok.type = 'button';
+    ok.addEventListener('click', () => {
+      pushUndo(snap());
+      // Persist hair into look metadata so undo/redo tracks it
+      try {
+        S.look._hair = JSON.parse(JSON.stringify(H));
+      } catch (e) {}
+      status('Stile capelli confermato' + (H.selectedId ? ': ' + ((presets.find(p => p.id === H.selectedId) || {}).name || '') : '') + '.');
+      toast('Capelli aggiornati');
+      schedule();
+    });
+    bar.appendChild(cancel); bar.appendChild(ok);
+    actions.appendChild(bar);
+    box.appendChild(actions);
+
+    // Note on AI
+    const note = el('p', 'sub');
+    note.textContent = 'La tinta viene simulata localmente sulla zona superiore del viso. Per un cambio di taglio fotorealistico usa Studio → Genera AI con una descrizione del taglio, oppure conferma qui per salvare la preferenza nel look.';
+    box.appendChild(note);
+  }
+
   function renderLooks(box) {
     const rec = E.recommend(S.an, Object.assign({ season: seasonNow() }, currentCode()));
     const strip = el('div', 'mk-looks');

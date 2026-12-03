@@ -4255,7 +4255,7 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
           const im=el('span','st-sw-img');im.style.backgroundImage='url('+swatchUrl(m,96)+')';
           b.append(im,el('span','st-sw-l',m.label));
           if(on){const ck=el('i','st-check');ck.append(svgI('<path d="M20 6 9 17l-5-5"/>'));b.append(ck);}
-          b.addEventListener('click',()=>{S.mat=m;renderMaterials();renderTray();render();$('stMatHint').textContent=m.label+' su «'+ZONES[S.zone].label+'»: anteprima indicativa. Genera AI applica il materiale al capo vero, mantenendone il taglio.';status('Materiale scelto: '+m.label+'. Cambia zona sopra se serve, poi Genera AI.');});
+          b.addEventListener('click',()=>{S.mat=m;renderMaterials();renderTray();render();$('stMatHint').textContent=m.label+' su «'+ZONES[S.zone].label+'»: anteprima indicativa. Genera AI applica il materiale al capo vero, mantenendone il taglio.';status('Materiale scelto: '+m.label+'. Cambia zona sopra se serve, poi Genera AI.');try{if(window.StylistaSessionLook){const arr=window.StylistaSessionLook.outfitMaterials||[];if(!arr.includes(m.label))arr.push(m.label);window.StylistaSessionLook.outfitMaterials=arr.slice(-6);}}catch(e){}});
           box.append(b);
         });
       }
@@ -4761,23 +4761,48 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
     }
     function suggestMakeupLook(){
       const context=getMakeupContext(),event=context.evento.toLowerCase(),colors=context.outfit.map(item=>item.colore).join(' ').toLowerCase();
-      let palette='nude',strength='normal',reason='Una base neutra lascia spazio ai colori dell’abbigliamento.';
-      if(/rosa|ros[ée]|lilla|viola|lavanda|blu|azzurr/.test(colors)){palette='rose';reason='Propongo una palette rosata come richiamo ai toni presenti nell’outfit.';}
+      let palette='nude',strength='normal',reason='Una base neutra lascia spazio ai colori dell\u2019abbigliamento.';
+      if(/rosa|ros[ée]|lilla|viola|lavanda|blu|azzurr/.test(colors)){palette='rose';reason='Propongo una palette rosata come richiamo ai toni presenti nell\u2019outfit.';}
       if(/arancion|corallo|pesca|terracotta|beige|marron|cammello|ocra/.test(colors)){palette='peach';reason='Propongo toni pesca per riprendere i colori caldi indicati nei capi.';}
-      if(/rosso|fucsia|multicolor|fantasia/.test(colors)){palette='nude';reason='L’outfit ha colori decisi: propongo un trucco più discreto, senza aggiungere un altro colore dominante.';}
+      if(/rosso|fucsia|multicolor|fantasia/.test(colors)){palette='nude';reason='L\u2019outfit ha colori decisi: propongo un trucco più discreto, senza aggiungere un altro colore dominante.';}
       if(/ufficio|lavoro|colloquio|universit|giorno|quotidian|cerimonia.*giorno/.test(event)){strength='soft';}
-      if(/sera|elegante|gala|cocktail|festa|discoteca/.test(event)){strength='bold';if(palette==='rose'||/nero|argento|grigio/.test(colors)){palette='plum';reason='Per l’occasione serale propongo toni prugna come accento, mantenendo gli altri colori coordinati.';}}
+      if(/sera|elegante|gala|cocktail|festa|discoteca/.test(event)){strength='bold';if(palette==='rose'||/nero|argento|grigio/.test(colors)){palette='plum';reason='Per l\u2019occasione serale propongo toni prugna come accento, mantenendo gli altri colori coordinati.';}}
       if(/sport|palestra|allenamento/.test(event)){palette='nude';strength='soft';reason='Propongo una simulazione molto leggera; puoi anche lasciare il viso senza effetti.';}
+      // Roadmap Fase 4: tessuti dell'outfit influenzano finish suggerito
+      try{
+        const mats=(window.StylistaSessionLook&&window.StylistaSessionLook.outfitMaterials)||[];
+        const matStr=mats.join(' ').toLowerCase();
+        if(/seta|satin|velluto|silk|shiny|luminos|metall/.test(matStr)){
+          reason+=' Tessuti lucidi rilevati: privilegio finish satinato/lucido.';
+        }else if(/lino|cotone|lana|opac|matte|denim/.test(matStr)){
+          reason+=' Tessuti opachi rilevati: privilegio finish matto/velato.';
+        }
+        if(window.StylistaSessionLook){
+          window.StylistaSessionLook.occasion=context.evento||'';
+          window.StylistaSessionLook.outfitColors=context.outfit.map(o=>o.colore).filter(Boolean);
+          window.StylistaSessionLook.makeupPalette=palette;
+          window.StylistaSessionLook.makeupStrength=strength;
+        }
+      }catch(e){}
       const names={nude:'Nude',rose:'Rosé',peach:'Pesca',plum:'Prugna'};
-      makeupCurrentSuggestion={palette,strength};
+      makeupCurrentSuggestion={palette,strength,reason};
       const box=document.getElementById('makeupRecommendation');box.replaceChildren();
       const title=document.createElement('h3');title.textContent=names[palette]+' · '+(strength==='soft'?'delicato':strength==='bold'?'più intenso':'equilibrato');box.append(title);
       const description=document.createElement('p');description.textContent=reason+' È una proposta di stile, non una regola: puoi cambiare ogni colore.';box.append(description);
-      if(!context.outfit.length){const note=document.createElement('p');note.className='sub';note.textContent='Nessun capo selezionato: il consiglio usa soltanto l’occasione.';box.append(note);}
-      if(context.outfit.some(item=>!item.disponibile)){const note=document.createElement('p');note.className='sub';note.textContent='L’outfit include capi non disponibili oggi.';box.append(note);}
+      if(!context.outfit.length){const note=document.createElement('p');note.className='sub';note.textContent='Nessun capo selezionato: il consiglio usa soltanto l\u2019occasione.';box.append(note);}
+      if(context.outfit.some(item=>!item.disponibile)){const note=document.createElement('p');note.className='sub';note.textContent='L\u2019outfit include capi non disponibili oggi.';box.append(note);}
       document.getElementById('makeupApplySuggestion').disabled=false;
+      // Mostra subito la scheda ricetta (Fase 4)
+      try{
+        if(window.StylistaSessionLook){
+          const recipe=(function(){
+            // defer to wardrobe-extras builder if present via event
+            document.dispatchEvent(new CustomEvent('stylista:makeup-suggested',{detail:{palette,strength,reason}}));
+          })();
+        }
+      }catch(e){}
     }
-    document.getElementById('makeupRefreshOutfits').addEventListener('click',()=>refreshMakeupOutfits());
+document.getElementById('makeupRefreshOutfits').addEventListener('click',()=>refreshMakeupOutfits());
     document.getElementById('makeupSuggest').addEventListener('click',suggestMakeupLook);
     document.getElementById('makeupApplySuggestion').addEventListener('click',()=>{if(!makeupCurrentSuggestion)return;document.dispatchEvent(new CustomEvent('wardrobe:makeup-look',{detail:makeupCurrentSuggestion}));document.getElementById('makeupStatus').textContent='Palette applicata ai controlli. Avvia lo specchio per provarla; la fotocamera non viene accesa automaticamente.';});
     for(const id of ['makeupEvent','makeupOutfit'])document.getElementById(id).addEventListener('change',()=>{makeupCurrentSuggestion=null;document.getElementById('makeupApplySuggestion').disabled=true;});
