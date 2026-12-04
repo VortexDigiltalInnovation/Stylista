@@ -11,7 +11,9 @@ const RATE_LIMIT_PER_HOUR = 30;
 const MAX_BODY_BYTES = 12 * 1024 * 1024;
 const MAX_IMAGES = 6;
 
-function allowedOrigins(env) { return String(env.ALLOWED_ORIGIN || '').split(',').map(x => x.trim()).filter(Boolean); }
+// Accetta anche indirizzi scritti con barra finale o percorso (es. https://nome.github.io/Stylista/): si confronta solo l'origine.
+function normOrigin(x) { try { return new URL(x).origin; } catch (e) { return String(x).replace(/\/+$/, ''); } }
+function allowedOrigins(env) { return String(env.ALLOWED_ORIGIN || '').split(',').map(x => normOrigin(x.trim())).filter(Boolean); }
 function corsFor(request, env) {
   const list = allowedOrigins(env), origin = request.headers.get('Origin') || '';
   const h = { 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, X-Stylista-Token', 'Access-Control-Max-Age': '86400', 'Vary': 'Origin' };
@@ -50,10 +52,13 @@ async function rateLimited(env, token, ip) {
 export default {
   async fetch(request, env) {
     const cors = corsFor(request, env);
-    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+    const reqOrigin = request.headers.get('Origin') || '';
+    // La preflight e l'errore 403 riflettono l'origine: cosi' il browser mostra "Origine non autorizzata" invece di un generico "Failed to fetch".
+    // L'accesso resta protetto: le richieste POST da origini non elencate vengono comunque rifiutate piu' sotto.
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...cors, 'Access-Control-Allow-Origin': reqOrigin || cors['Access-Control-Allow-Origin'] } });
     if (request.method !== 'POST') return json({ error: 'Metodo non consentito' }, 405, cors);
     const list = allowedOrigins(env), origin = request.headers.get('Origin') || '';
-    if (list.length && !list.includes(origin)) return json({ error: 'Origine non autorizzata.' }, 403, cors);
+    if (list.length && !list.includes(origin)) return json({ error: 'Origine non autorizzata: aggiungi ' + origin + ' ad ALLOWED_ORIGIN nel Worker.' }, 403, { ...cors, 'Access-Control-Allow-Origin': origin || '*' });
     const token = request.headers.get('X-Stylista-Token') || '', expected = env.ACCESS_TOKEN || '';
     if (!expected || !(await safeEqual(token, expected))) return json({ error: 'Token di accesso non valido o mancante.' }, 401, cors);
     const length = Number(request.headers.get('Content-Length') || 0);

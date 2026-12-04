@@ -1452,7 +1452,9 @@ async function perceptualHash(dataUrl) {
       let token=(state.aiProxyToken||'').trim();
       if(!token&&window.StylistaSecure&&window.STYLISTA_CONFIG&&proxy===window.STYLISTA_CONFIG.proxyUrl)token=await window.StylistaSecure.ensureToken();
       if(token)headers['X-Stylista-Token']=token;
-      const res=await fetch(proxy,{method:'POST',headers,body:JSON.stringify({provider,...payload})});
+      let res;
+      try{res=await fetch(proxy,{method:'POST',headers,body:JSON.stringify({provider,...payload})});}
+      catch(e){throw new Error('Proxy non raggiungibile o origine non autorizzata (CORS). Nel Worker imposta ALLOWED_ORIGIN = '+location.origin+' e ripubblicalo; controlla anche che l\u2019URL del Worker sia corretto.');}
       const data=await res.json().catch(()=>({}));
       if(!res.ok)throw new Error(data.error||('Proxy HTTP '+res.status));
       if(typeof data.answer!=='string'||!data.answer.trim())throw new Error('Risposta proxy non valida.');

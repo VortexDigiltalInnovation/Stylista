@@ -48,26 +48,44 @@
     if (salt) opts.publicKey.extensions = { prf: { eval: { first: unb64(salt) } } };
     return navigator.credentials.get(opts);
   }
+  function bioErrorText(e) {
+    var n = (e && e.name) || '';
+    if (n === 'NotAllowedError' || n === 'AbortError') return 'Verifica biometrica annullata o scaduta.';
+    if (n === 'NotSupportedError') return 'Questo browser o dispositivo non supporta le chiavi di accesso (passkey).';
+    if (n === 'SecurityError') return 'Il browser non consente la biometria per questo indirizzo (serve HTTPS).';
+    return 'La biometria non e\u2019 disponibile su questo dispositivo (' + (n || 'errore') + '). Su Android servono un blocco schermo attivo e Google Password Manager abilitato. Puoi continuare con la passphrase.';
+  }
+  // Alcuni dispositivi Android (Credential Manager) rifiutano l'estensione PRF o la chiave "residente": provo varianti sempre piu' semplici.
+  var VARIANTS = [{ prf: true, rk: 'preferred' }, { prf: false, rk: 'preferred' }, { prf: false, rk: 'discouraged' }];
+  function createCredential(v) {
+    var sel = { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: v.rk, requireResidentKey: v.rk === 'required' };
+    var pk = { challenge: rnd(32), rp: { name: 'Stylista' }, user: { id: rnd(16), name: 'stylista', displayName: 'Stylista' },
+      pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], authenticatorSelection: sel, timeout: 60000 };
+    if (v.prf) pk.extensions = { prf: {} };
+    return navigator.credentials.create({ publicKey: pk });
+  }
   async function enableBiometric(token) {
     if (!token) throw new Error('Sblocca prima con la passphrase.');
     if (!(await bioAvailable())) throw new Error('Questo dispositivo non offre la verifica biometrica per le app web.');
-    var cred = await navigator.credentials.create({ publicKey: {
-      challenge: rnd(32), rp: { name: 'Stylista' },
-      user: { id: rnd(16), name: 'stylista', displayName: 'Stylista' },
-      pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
-      authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'preferred' },
-      extensions: { prf: {} }, timeout: 60000
-    } });
+    var cred = null, usedPrf = false, lastErr = null;
+    for (var i = 0; i < VARIANTS.length && !cred; i++) {
+      try { cred = await createCredential(VARIANTS[i]); usedPrf = VARIANTS[i].prf; }
+      catch (e) { lastErr = e; if (e && (e.name === 'NotAllowedError' || e.name === 'AbortError')) break; }
+    }
+    if (!cred) throw new Error(bioErrorText(lastErr));
     var id = b64(cred.rawId), ext = cred.getClientExtensionResults ? cred.getClientExtensionResults() : {};
-    var iv = rnd(12), blob;
-    if (ext.prf && ext.prf.enabled) {
-      var salt = b64(rnd(32)), a = await assertion(id, salt), r = a.getClientExtensionResults && a.getClientExtensionResults().prf;
-      if (r && r.results && r.results.first) {
-        var k = await crypto.subtle.importKey('raw', r.results.first, 'AES-GCM', false, ['encrypt']);
-        blob = { mode: 'prf', id: id, salt: salt, iv: b64(iv), ct: b64(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, k, enc.encode(token))) };
-      }
+    var iv = rnd(12), blob = null;
+    if (usedPrf && ext.prf && ext.prf.enabled) {
+      try {
+        var salt = b64(rnd(32)), a = await assertion(id, salt), r = a.getClientExtensionResults && a.getClientExtensionResults().prf;
+        if (r && r.results && r.results.first) {
+          var k = await crypto.subtle.importKey('raw', r.results.first, 'AES-GCM', false, ['encrypt']);
+          blob = { mode: 'prf', id: id, salt: salt, iv: b64(iv), ct: b64(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, k, enc.encode(token))) };
+        }
+      } catch (e) { blob = null; }
     }
     if (!blob) {
+      try { await assertion(id, null); } catch (e) { throw new Error(bioErrorText(e)); }
       var gk = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
       await idbSet('gate', gk);
       blob = { mode: 'gate', id: id, iv: b64(iv), ct: b64(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, gk, enc.encode(token))) };
@@ -138,7 +156,7 @@
     cached = t;
     if (!getBio() && localStorage.getItem('stylista_bio_declined') !== '1' && (await bioAvailable())) {
       var yes = await dialog({ title: 'Usare la biometria?', text: 'La prossima volta potrai sbloccare con Face ID o impronta, senza digitare la passphrase.', ok: 'Attiva', cancel: 'Non ora' });
-      if (yes) { try { await enableBiometric(cached); } catch (e) { /* facoltativa */ } } else { try { localStorage.setItem('stylista_bio_declined', '1'); } catch (e) { } }
+      if (yes) { try { await enableBiometric(cached); } catch (e) { try { localStorage.setItem('stylista_bio_declined', '1'); } catch (x) { } if (window.stylistaToast) window.stylistaToast(e.message || 'Biometria non attivata.'); } } else { try { localStorage.setItem('stylista_bio_declined', '1'); } catch (e) { } }
     }
     return cached;
   }

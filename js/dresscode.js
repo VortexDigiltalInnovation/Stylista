@@ -304,10 +304,18 @@
     if (!det.flags.evening && det.id !== 'white_tie' && det.id !== 'black_tie' && /smoking|tight|abito da sera|papillon/.test(t)) return false;
     return true;
   }
-  window.stylistaFormalFilter = function (items, level) {
-    let det = detect(occasionText());
+  // ctxOnly = true: occasione presa solo dai chip/dal testo della Home, ignorando il campo occasione dell'AI (che ha un valore predefinito)
+  window.stylistaFormalFilter = function (items, level, ctxOnly) {
+    let det = detect(ctxOnly ? ((document.getElementById('homeOccasionInput') || {}).value || '') : occasionText());
     // Occasione scelta con i chip (Sera, Lavoro, Cerimonia…) e non scritta: la traduco nel codice corrispondente
-    if (!det.known) { if (level === 'very') det = detect('cocktail'); else if (level === 'formal') det = detect('ufficio'); }
+    if (!det.known) {
+      // Occasione scelta con i chip: Cerimonia e Sera insieme = cerimonia serale (lo smoking e l'abito da sera sono ammessi)
+      let keys = []; try { keys = String((window.stylistaDailyContext && window.stylistaDailyContext().chip) || '').split('+'); } catch (e) {}
+      const evening = keys.includes('sera');
+      if (keys.includes('cerimonia')) det = detect(evening ? 'cerimonia di sera' : 'cerimonia');
+      else if (level === 'very') det = detect(evening ? 'serata elegante' : 'cocktail');
+      else if (level === 'formal') det = detect('ufficio');
+    }
     if (!level && !(det.known && det.target >= 3)) return items;
     const f = items.filter(it => {
       if (level === 'sport') return Number(it.formality) <= 3 || !(window.stylistaFormalItem && window.stylistaFormalItem(it));

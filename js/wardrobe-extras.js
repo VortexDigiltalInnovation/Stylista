@@ -293,14 +293,46 @@
       ? colorScore(it, ev.formality, profile) * fitScore(it, profile) * (wh && wh.cold && (it.warmth_level||0) >= 4 ? 1.5 : 1)
       : 0.15) * formalityBoost(it);
     const evLevel = (evHas(effectiveEvent,'sera') || evHas(effectiveEvent,'cerimonia')) ? 'very' : (evHas(effectiveEvent,'lavoro') ? 'formal' : (evHas(effectiveEvent,'sport') ? 'sport' : ''));
-    const baseWardrobe = evLevel ? window.stylistaFormalFilter(wardrobe, evLevel) : wardrobe;
+    const baseWardrobe = evLevel ? window.stylistaFormalFilter(wardrobe, evLevel, true) : wardrobe;
     const catOf = it => { const inf = window.stylistaInferCategory && window.stylistaInferCategory(String(it.sub_category||'')); return (inf==='full_body' || inf==='hat') ? inf : it.category; };
     // Tetto di formalità dai codici informali (Guida ai Codici): Sport ≤2, Casual ≤3, Giorno/Smart Casual ≤4
     const ceilingFor = evHas(effectiveEvent,'sport') ? 2 : (evHas(effectiveEvent,'casual') ? 3 : (evHas(effectiveEvent,'giorno') ? 4 : 5));
+    // Vincoli climatici rigidi: con il freddo niente mezze maniche, bermuda o sandali; con il caldo niente capi pesanti.
+    const SHORT_RE = /(t-shirt|tshirt|maglietta|canott|mezze maniche|mezza manica|(^|[^a-z])polo([^a-z]|$)|bermuda|pantaloncin|(^|[^a-z])shorts?([^a-z]|$)|sandal|infradit|ciabatt|top corto|crop)/;
+    const HEAVY_RE = /(piumino|cappotto|parka|montone|shearling|giaccone)/;
+    const OPEN_SHOE_RE = /(sandal|infradit|ciabatt|espadrill|camoscio|suede)/;
+    const climateOk = it => {
+      if (!tLevel || ['accessories','intimo','hat'].includes(it.category)) return true;
+      const w = Number(it.warmth_level), s = String(it.sub_category||'').toLowerCase();
+      if (wh && wh.rain && it.category === 'shoes' && OPEN_SHOE_RE.test(s)) return false;
+      if (tLevel >= 4) {
+        if (SHORT_RE.test(s) && !(w >= 3)) return false;
+        if (Number.isFinite(w) && w > 0 && w < tLevel - 2) return false;
+      } else if (tLevel <= 2) {
+        if (HEAVY_RE.test(s)) return false;
+        if (Number.isFinite(w) && w >= tLevel + 2) return false;
+      }
+      return true;
+    };
     const byCat = c => {
       const all = baseWardrobe.filter(it => catOf(it) === c);
       const within = all.filter(it => ['accessories','intimo','hat'].includes(it.category) || itemFormality(it) <= ceilingFor);
-      return within.length ? within : all;
+      const pool = within.length ? within : all;
+      const okClimate = pool.filter(climateOk);
+      if (okClimate.length) return okClimate;
+      // Nessun capo rispetta tutti i vincoli: scelgo il meno inadatto (con il freddo i piu' caldi e non a maniche corte, con il caldo i piu' leggeri)
+      if (tLevel && tLevel >= 4) {
+        const notShort = pool.filter(it => !SHORT_RE.test(String(it.sub_category||'').toLowerCase()));
+        const base = notShort.length ? notShort : pool;
+        const maxW = Math.max(...base.map(it => Number(it.warmth_level) || 0));
+        return base.filter(it => (Number(it.warmth_level) || 0) >= maxW);
+      }
+      if (tLevel && tLevel <= 2) {
+        if (c === 'outerwear' && !(wh && wh.rain)) return []; // con il caldo e senza pioggia nessun capospalla pesante
+        const minW = Math.min(...pool.map(it => Number(it.warmth_level) || 3));
+        return pool.filter(it => (Number(it.warmth_level) || 3) <= minW);
+      }
+      return pool;
     };
     const pieces = [];
     const top = pickAvailable(byCat('top'), rand, score);
@@ -308,7 +340,7 @@
     const shoes = pickAvailable(byCat('shoes'), rand, score);
     const eveningOnly = it => /(smoking|tuxedo|abito da sera|gown|papillon)/.test(String(it.sub_category||'').toLowerCase());
     const isTuta = it => /(^|[^a-z])(tuta|tutina|jogger set)([^a-z]|$)/.test(String(it.sub_category||'').toLowerCase());
-    const suitable = list => list.filter(it => (affinity(it) >= 1 || (evLevel==='sport' && window.stylistaSporty(it)) || (evHas(effectiveEvent,'giorno') && isTuta(it))) && (evLevel==='very' || !eveningOnly(it)));
+    const suitable = list => list.filter(it => (affinity(it) >= 1 || (evLevel==='sport' && window.stylistaSporty(it)) || (evHas(effectiveEvent,'giorno') && isTuta(it))) && (evLevel==='very' || !eveningOnly(it)) && (evHas(effectiveEvent,'cerimonia') || !/(smoking|tuxedo|papillon|frac|tight)/.test(String(it.sub_category||'').toLowerCase())));
     const full = pickAvailable(suitable(byCat('full_body')), rand, score);
     const warmHat = hat => wh ? (wh.cold ? ((hat.warmth_level||2) >= 3 ? 2 : 0.5) : (wh.warm ? ((hat.warmth_level||2) <= 2 ? 2 : 0.4) : 1)) : 1;
     const hatPick = pickAvailable(suitable(byCat('hat')), rand, it => score(it) * warmHat(it));
