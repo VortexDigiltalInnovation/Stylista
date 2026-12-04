@@ -67,7 +67,7 @@
       aiActiveRequests++;
       const controller=new AbortController();aiControllers.add(controller);
       const start=performance.now();
-      const provider=url.includes('googleapis')?'Gemini':url.includes('groq')?'Groq':url.includes('openrouter')?'OpenRouter':'AI';
+      const provider=options.label||(url.includes('googleapis')?'Gemini':url.includes('groq')?'Groq':url.includes('openrouter')?'OpenRouter':'AI');
       const timeout=Number(document.getElementById('connectionTimeout')?.value)||60;
       const timer=setTimeout(()=>controller.abort(),timeout*1000);
       let status='errore di rete';renderConnectionHealth();
@@ -1454,15 +1454,15 @@ async function perceptualHash(dataUrl) {
       if(!token&&window.StylistaSecure&&window.STYLISTA_CONFIG&&proxy===window.STYLISTA_CONFIG.proxyUrl)token=await window.StylistaSecure.ensureToken();
       if(token)headers['X-Stylista-Token']=token;
       let res;
-      try{res=await fetch(proxy,{method:'POST',headers,body:JSON.stringify({provider,...payload})});}
-      catch(e){throw new Error('Proxy non raggiungibile o origine non autorizzata (CORS). Nel Worker imposta ALLOWED_ORIGIN = '+location.origin+' e ripubblicalo; controlla anche che l\u2019URL del Worker sia corretto.');}
+      try{res=await aiFetch(proxy,{method:'POST',headers,body:JSON.stringify({provider,...payload}),label:'Proxy '+provider});}
+      catch(e){if(!(e instanceof TypeError))throw e;throw new Error('Proxy non raggiungibile o origine non autorizzata (CORS). Nel Worker imposta ALLOWED_ORIGIN = '+location.origin+' e ripubblicalo; controlla anche che l\u2019URL del Worker sia corretto.');}
       const data=await res.json().catch(()=>({}));
       if(!res.ok)throw new Error(data.error||('Proxy HTTP '+res.status));
       if(typeof data.answer!=='string'||!data.answer.trim())throw new Error('Risposta proxy non valida.');
       return parseJsonLoose(data.answer);
     }
     async function callGemini({prompt,dataUrls=[],responseSchema=null}){
-      if(state.aiProxyUrl){ return callViaProxy('gemini',{prompt,dataUrls,responseSchema}); }
+      if(state.aiProxyUrl){ return callViaProxy('gemini',{prompt,dataUrls,responseSchema,model:(modelSelect.value||state.model||'').replace(/^models\//,'')}); }
       const key=safeHeaderValue(apiKeyInput.value.trim()||state.apiKey);
       if(!key)throw new Error('Inserisci una Gemini API Key valida.');
       const model=(modelSelect.value||state.model||'gemini-3.8-flash').replace(/^models\//,'');
@@ -3913,7 +3913,7 @@ ${window.stylistaShoppingPrompt ? window.stylistaShoppingPrompt(occasion) : ''}
       if(!successes.length){
         const cancelled=settled.find(r=>r.status==='rejected'&&/Accesso AI annullato|Sei offline/.test((r.reason&&r.reason.message)||''));
         if(cancelled) throw cancelled.reason;
-        throw new Error('Nessuna AI ha risposto correttamente. Consulta i dettagli dei contributi.');
+        const firstErr=settled.find(r=>r.status==='rejected');throw new Error('Nessuna AI ha risposto correttamente'+(firstErr&&firstErr.reason&&firstErr.reason.message?': '+firstErr.reason.message:'.'));
       }
       if(successes.length===1) return {answer:'Risposta di una sola AI: gli altri fornitori non hanno restituito un contributo valido. Non è una sintesi multi-AI.\n\n'+successes[0].answer,label:successes[0].provider.provider+' (collaborazione parziale)'};
       const coordinator=successes[0].provider;

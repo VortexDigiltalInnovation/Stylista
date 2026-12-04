@@ -2,7 +2,7 @@
 // Segreti: GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY, ACCESS_TOKEN.
 // Variabili consigliate:
 //   ALLOWED_ORIGIN  origini autorizzate, separate da virgola (es. https://tuonome.github.io). Se vuota accetta qualsiasi origine.
-//   GEMINI_MODEL    modello Gemini di default (default: gemini-2.0-flash)
+//   GEMINI_MODEL    modello Gemini preferito (default: gemini-3.6-flash). Se non esiste piu', il Worker prova i modelli di riserva.
 // Limite di richieste (in ordine di preferenza):
 //   1) binding "Rate Limiting" RATE_LIMITER (limite atomico, per token+IP)
 //   2) KV RATE_KV (30/ora; lettura+scrittura non atomiche: un picco di richieste parallele può superare di poco il limite)
@@ -84,36 +84,50 @@ function lowerSchemaTypes(node) { // lo schema dell'app usa OBJECT/STRING…: Ge
   if (node && typeof node === 'object') return Object.fromEntries(Object.entries(node).map(([k, v]) => [k, k === 'type' && typeof v === 'string' ? v.toLowerCase() : lowerSchemaTypes(v)]));
   return node;
 }
+// gemini-2.0-flash e' stato dismesso (data indicata da Google: 1 giugno 2026): non va piu' usato come predefinito.
+const GEMINI_FALLBACKS = ['gemini-3.6-flash', 'gemini-flash-latest', 'gemini-3.1-flash-lite'];
 async function callGemini(env, body) {
   const key = env.GEMINI_API_KEY;
   if (!key) throw new Error('GEMINI_API_KEY non configurata sul proxy');
   const requested = String(body.model || '').replace(/^models\//, '');
-  const model = /^gemini-[a-z0-9.\-]+$/i.test(requested) ? requested : (env.GEMINI_MODEL || 'gemini-2.0-flash');
+  const chain = [];
+  for (const m of [/^gemini-[a-z0-9.\-]+$/i.test(requested) ? requested : '', env.GEMINI_MODEL, ...GEMINI_FALLBACKS]) if (m && !chain.includes(m)) chain.push(m);
   const parts = [{ text: String(body.prompt) }];
   for (const url of (Array.isArray(body.dataUrls) ? body.dataUrls : []).slice(0, MAX_IMAGES)) {
     const img = parseDataUrl(url); if (img) parts.push({ inlineData: img });
   }
-  const generationConfig = { temperature: 0.7, maxOutputTokens: 2048 };
-  if (body.responseSchema && typeof body.responseSchema === 'object') { generationConfig.responseMimeType = 'application/json'; generationConfig.responseSchema = lowerSchemaTypes(body.responseSchema); generationConfig.maxOutputTokens = 4096; }
-  const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
-    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-    body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig }),
-  });
-  const data = await res.json();
-  if (!res.ok) throw new Error((data.error && data.error.message) || ('Gemini HTTP ' + res.status));
-  const out = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts || [];
-  return { answer: out.map(p => p.text || '').join('') };
+  // L'app chiede sempre JSON. I modelli Gemini 2.5+/3 usano parte dei token per il ragionamento: 2048 token troncavano la risposta (JSON non valido).
+  const generationConfig = { temperature: 0.7, maxOutputTokens: 8192, responseMimeType: 'application/json' };
+  if (body.responseSchema && typeof body.responseSchema === 'object') generationConfig.responseSchema = lowerSchemaTypes(body.responseSchema);
+  let lastError = 'nessun modello Gemini disponibile';
+  for (const model of chain) {
+    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      lastError = ((data.error && data.error.message) || ('Gemini HTTP ' + res.status)) + ' [' + model + ']';
+      if (res.status === 404 || res.status === 400 && /model/i.test(lastError) && /not found|not supported|no longer|deprecat/i.test(lastError)) continue; // modello inesistente o dismesso: provo il successivo
+      throw new Error(lastError);
+    }
+    const out = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts || [];
+    const text = out.filter(p => !p.thought).map(p => p.text || '').join('');
+    if (!text.trim()) throw new Error('Gemini non ha restituito testo (' + ((data.candidates && data.candidates[0] && data.candidates[0].finishReason) || (data.promptFeedback && data.promptFeedback.blockReason) || 'motivo sconosciuto') + ') [' + model + ']');
+    return { answer: text };
+  }
+  throw new Error(lastError);
 }
 async function callOpenAICompatible(env, body, provider) {
   const key = provider === 'groq' ? env.GROQ_API_KEY : env.OPENROUTER_API_KEY;
   if (!key) throw new Error((provider === 'groq' ? 'GROQ_API_KEY' : 'OPENROUTER_API_KEY') + ' non configurata sul proxy');
   const url = provider === 'groq' ? 'https://api.groq.com/openai/v1/chat/completions' : 'https://openrouter.ai/api/v1/chat/completions';
-  const model = provider === 'groq' ? (env.GROQ_MODEL || 'llama-3.3-70b-versatile') : (env.OPENROUTER_MODEL || 'openrouter/auto');
+  const model = provider === 'groq' ? (env.GROQ_MODEL || 'llama-3.3-70b-versatile') : (env.OPENROUTER_MODEL || 'openrouter/free');
   const messages = [];
   if (body.systemPrompt) messages.push({ role: 'system', content: String(body.systemPrompt) });
   const image = provider === 'openrouter' ? parseDataUrl(body.dataUrl) : null; // Groq (Llama 3.3) non accetta immagini
   messages.push({ role: 'user', content: image ? [{ type: 'text', text: String(body.prompt) }, { type: 'image_url', image_url: { url: body.dataUrl } }] : String(body.prompt) });
-  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key }, body: JSON.stringify({ model, messages, temperature: 0.7, max_tokens: 2048 }) });
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key }, body: JSON.stringify({ model, messages, temperature: 0.7, max_tokens: 4096 }) });
   const data = await res.json();
   if (!res.ok) throw new Error((data.error && data.error.message) || (provider + ' HTTP ' + res.status));
   return { answer: data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content || '' };

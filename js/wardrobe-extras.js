@@ -33,6 +33,7 @@
   // Automazioni e autorizzazioni AI attive di default (revocabili in sessione)
   ['allowAiTransfer','extendedCollaboration','makeupConsent','autoCatalogToggle'].forEach(function(id){
     const el=document.getElementById(id);
+    if(id==='allowAiTransfer'){ try{ if(localStorage.getItem('stylista_ai_consent_v1')==='0') return; }catch(e){} }
     if(el && !el.checked){ el.checked=true; try{el.dispatchEvent(new Event('change'));}catch(e){} }
   });
 
