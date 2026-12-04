@@ -69,6 +69,7 @@ export default {
     if (!String(body.prompt || '')) return json({ error: 'Prompt mancante' }, 400, cors);
     try {
       if (body.provider === 'gemini') return json(await callGemini(env, body), 200, cors);
+      if (body.provider === 'gemini-image') return json(await callGeminiImage(env, body), 200, cors);
       if (body.provider === 'groq' || body.provider === 'openrouter') return json(await callOpenAICompatible(env, body, body.provider), 200, cors);
       return json({ error: 'Provider non supportato' }, 400, cors);
     } catch (e) { return json({ error: String(e && e.message ? e.message : e) }, 502, cors); }
@@ -85,6 +86,7 @@ function lowerSchemaTypes(node) { // lo schema dell'app usa OBJECT/STRING…: Ge
   return node;
 }
 // gemini-2.0-flash e' stato dismesso (data indicata da Google: 1 giugno 2026): non va piu' usato come predefinito.
+// L'ultimo (3.1 flash-lite) e' l'unico che la pagina prezzi di Google indica come gratuito: con un account free gli altri possono dare 403/429.
 const GEMINI_FALLBACKS = ['gemini-3.6-flash', 'gemini-flash-latest', 'gemini-3.1-flash-lite'];
 async function callGemini(env, body) {
   const key = env.GEMINI_API_KEY;
@@ -108,13 +110,46 @@ async function callGemini(env, body) {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       lastError = ((data.error && data.error.message) || ('Gemini HTTP ' + res.status)) + ' [' + model + ']';
-      if (res.status === 404 || res.status === 400 && /model/i.test(lastError) && /not found|not supported|no longer|deprecat/i.test(lastError)) continue; // modello inesistente o dismesso: provo il successivo
+      if (res.status === 404 || res.status === 403 || res.status === 429 || (res.status === 400 && /model/i.test(lastError) && /not found|not supported|no longer|deprecat/i.test(lastError))) continue; // inesistente, dismesso o non incluso nel piano gratuito: provo il successivo
       throw new Error(lastError);
     }
     const out = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts || [];
     const text = out.filter(p => !p.thought).map(p => p.text || '').join('');
     if (!text.trim()) throw new Error('Gemini non ha restituito testo (' + ((data.candidates && data.candidates[0] && data.candidates[0].finishReason) || (data.promptFeedback && data.promptFeedback.blockReason) || 'motivo sconosciuto') + ') [' + model + ']');
     return { answer: text };
+  }
+  throw new Error(lastError);
+}
+// Generazione/modifica immagini (prova vestito dello Studio). Variabile opzionale: GEMINI_IMAGE_MODEL.
+const IMAGE_FALLBACKS = ['gemini-3.1-flash-image', 'gemini-3.1-flash-lite-image', 'gemini-2.5-flash-image'];
+async function callGeminiImage(env, body) {
+  const key = env.GEMINI_API_KEY;
+  if (!key) throw new Error('GEMINI_API_KEY non configurata sul proxy');
+  const requested = String(body.model || '').replace(/^models\//, '');
+  const chain = [];
+  for (const m of [/^gemini-[a-z0-9.\-]+$/i.test(requested) ? requested : '', env.GEMINI_IMAGE_MODEL, ...IMAGE_FALLBACKS]) if (m && !chain.includes(m)) chain.push(m);
+  const parts = [{ text: String(body.prompt) }];
+  for (const b64 of (Array.isArray(body.images) ? body.images : []).slice(0, MAX_IMAGES + 1)) {
+    if (/^[A-Za-z0-9+\/=]+$/.test(String(b64))) parts.push({ inlineData: { mimeType: 'image/jpeg', data: String(b64) } });
+  }
+  let lastError = 'nessun modello immagine disponibile';
+  for (const model of chain) {
+    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { responseModalities: ['TEXT', 'IMAGE'] } }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      lastError = ((data.error && data.error.message) || ('Gemini HTTP ' + res.status)) + ' [' + model + ']';
+      if (res.status === 404 || (res.status === 400 && /not found|not supported|no longer|deprecat/i.test(lastError))) continue;
+      throw new Error(lastError);
+    }
+    const out = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts || [];
+    const img = out.map(p => p.inlineData || p.inline_data).find(Boolean);
+    if (img && img.data) return { image: { mime: img.mimeType || img.mime_type || 'image/png', data: img.data } };
+    const txt = out.map(p => p.text || '').join(' ').trim().slice(0, 180);
+    const block = data.promptFeedback && data.promptFeedback.blockReason;
+    throw new Error('Il modello non ha restituito un\u2019immagine' + (block ? ' (richiesta bloccata: ' + block + ')' : '') + (txt ? ': ' + txt : '.') + ' [' + model + ']');
   }
   throw new Error(lastError);
 }

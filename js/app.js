@@ -1446,6 +1446,11 @@ async function perceptualHash(dataUrl) {
     }
     function hasProxy(){return Boolean((state.aiProxyUrl||'').trim());}
     async function callViaProxy(provider,payload){
+      const data=await proxyJson(provider,payload);
+      if(typeof data.answer!=='string'||!data.answer.trim())throw new Error('Risposta proxy non valida.');
+      return parseJsonLoose(data.answer);
+    }
+    async function proxyJson(provider,payload,signal){
       const proxy=(state.aiProxyUrl||'').trim();
       if(!proxy)throw new Error('Proxy AI non configurato.');
       const headers={'Content-Type':'application/json'};
@@ -1454,12 +1459,12 @@ async function perceptualHash(dataUrl) {
       if(!token&&window.StylistaSecure&&window.STYLISTA_CONFIG&&proxy===window.STYLISTA_CONFIG.proxyUrl)token=await window.StylistaSecure.ensureToken();
       if(token)headers['X-Stylista-Token']=token;
       let res;
-      try{res=await aiFetch(proxy,{method:'POST',headers,body:JSON.stringify({provider,...payload}),label:'Proxy '+provider});}
-      catch(e){if(!(e instanceof TypeError))throw e;throw new Error('Proxy non raggiungibile o origine non autorizzata (CORS). Nel Worker imposta ALLOWED_ORIGIN = '+location.origin+' e ripubblicalo; controlla anche che l\u2019URL del Worker sia corretto.');}
+      const reqInit={method:'POST',headers,body:JSON.stringify({provider,...payload})};
+      try{res=signal?await fetch(proxy,{...reqInit,signal}):await aiFetch(proxy,{...reqInit,label:'Proxy '+provider});}
+      catch(e){if(e&&e.name==='AbortError')throw e;if(!(e instanceof TypeError))throw e;throw new Error('Proxy non raggiungibile o origine non autorizzata (CORS). Nel Worker imposta ALLOWED_ORIGIN = '+location.origin+' e ripubblicalo; controlla anche che l\u2019URL del Worker sia corretto.');}
       const data=await res.json().catch(()=>({}));
       if(!res.ok)throw new Error(data.error||('Proxy HTTP '+res.status));
-      if(typeof data.answer!=='string'||!data.answer.trim())throw new Error('Risposta proxy non valida.');
-      return parseJsonLoose(data.answer);
+      return data;
     }
     async function callGemini({prompt,dataUrls=[],responseSchema=null}){
       if(state.aiProxyUrl){ return callViaProxy('gemini',{prompt,dataUrls,responseSchema,model:(modelSelect.value||state.model||'').replace(/^models\//,'')}); }
@@ -4164,7 +4169,7 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
       lists.sort((a,b)=>a.provider.localeCompare(b.provider));
       if(!lists.length) {
         document.getElementById('extendedAiLog').textContent=JSON.stringify(logs,null,2);
-        throw new Error('Nessun rilevamento valido. Consulta il registro.');
+        throw new Error('Nessun rilevamento valido. '+logs.map(l=>l.provider+': '+l.error).join(' | ').slice(0,500));
       }
       const garments=mergeGarmentDetections(lists);
       const confirmed=garments.filter(g=>g.confirmed).length;
@@ -4589,7 +4594,22 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
       }
 
       // ---------- Generazione AI ----------
+      const IMAGE_MODEL_FALLBACKS=['gemini-3.1-flash-image','gemini-3.1-flash-lite-image','gemini-2.5-flash-image'];
       async function callGeminiImage(model,key,promptText,images,signal){
+        if(!key){ // nessuna chiave personale: generazione tramite il proxy condiviso (le chiavi restano sul Worker)
+          const data=await proxyJson('gemini-image',{prompt:promptText,images,model},signal);
+          if(!data.image||!data.image.data)throw new Error('Il proxy non ha restituito un\u2019immagine.');
+          return {mime:data.image.mime||'image/png',data:data.image.data};
+        }
+        const chain=[model].concat(IMAGE_MODEL_FALLBACKS.filter(m=>m!==model));
+        let lastErr;
+        for(const m of chain){
+          try{return await callGeminiImageOnce(m,key,promptText,images,signal);}
+          catch(e){lastErr=e;if(e&&e.name==='AbortError')throw e;if(!/not found|not supported|no longer|HTTP 404/i.test(e&&e.message||''))throw e;}
+        }
+        throw lastErr;
+      }
+      async function callGeminiImageOnce(model,key,promptText,images,signal){
         const parts=[{text:promptText}].concat(images.map(d=>({inlineData:{mimeType:'image/jpeg',data:d}})));
         const first=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{method:'POST',signal,headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{role:'user',parts}],generationConfig:{responseModalities:['TEXT','IMAGE']}})});
         const data=await first.json().catch(()=>({}));
@@ -4650,11 +4670,13 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
           });return;
         }
         if(!document.getElementById('allowAiTransfer').checked){note('Invio alle AI non autorizzato','Nelle Impostazioni, sezione Controllo dati, autorizza l\u2019invio ai servizi AI per usare lo Studio.','Apri impostazioni',()=>navigateToScreen('settings'));return;}
-        if(typeof isFreeOnlyMode==='function'&&isFreeOnlyMode()){note('Modalità gratuita attiva','La modalità gratuita blocca i modelli immagine. In Impostazioni togli la spunta a «Limita i fornitori a Gemini 3.8 Flash e OpenRouter gratuito»: la prova può avere costi sul tuo account.','Apri impostazioni',()=>navigateToScreen('settings'));return;}
+        if(typeof isFreeOnlyMode==='function'&&isFreeOnlyMode()){note('Modalità gratuita attiva','La modalità gratuita blocca i modelli immagine, perché Gemini non offre la generazione di immagini nel piano gratuito. Con un account a pagamento puoi togliere la spunta a «Limita i fornitori a Gemini 3.8 Flash e OpenRouter gratuito» nelle Impostazioni.','Apri impostazioni',()=>navigateToScreen('settings'));return;}
         syncAiSettingsFromInputs();
         const key=safeHeaderValue(apiKeyInput.value)||safeHeaderValue(state.apiKey);
-        if(!key){note('Serve una chiave Gemini','Inserisci la tua chiave Gemini nelle Impostazioni: la generazione immagini non passa dal proxy.','Apri impostazioni',()=>navigateToScreen('settings'));return;}
-        const model=($('stModel').value||'gemini-nano-banana-2.1').trim();
+        if(!key&&!hasProxy()){note('Serve una chiave Gemini','Inserisci la tua chiave Gemini nelle Impostazioni oppure configura il proxy condiviso.','Apri impostazioni',()=>navigateToScreen('settings'));return;}
+        let model=($('stModel').value||'gemini-3.1-flash-image').trim();
+        if(model==='gemini-nano-banana-2.1')model='gemini-3.1-flash-image'; // nome non valido usato dalle versioni precedenti
+        $('stModel').value=model;
         try{localStorage.setItem(LS_MODEL,model);}catch(e){}
         const items=S.sel.slice().sort((a,b)=>PRIORITY[slotOf(a)]-PRIORITY[slotOf(b)]).slice(0,6);
         const busy=$('stBusy'),say=m=>{$('stBusyText').textContent=m;};
@@ -4679,12 +4701,13 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
           try{$('stView').scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});}catch(e){}
         }catch(e){
           if(e&&e.name==='AbortError')status('Generazione annullata o scaduta. Un invio già avvenuto non viene cancellato dal fornitore.');
+          else if(/quota|RESOURCE_EXHAUSTED|billing|limit: ?0|free.?tier|HTTP 429/i.test(e&&e.message||''))status('Prova non riuscita: la generazione di immagini con Gemini non è inclusa nel piano gratuito (serve un account con fatturazione attiva). L\u2019anteprima del materiale resta utilizzabile.','err');
           else status('Prova non riuscita: '+(e&&e.message?e.message:'errore sconosciuto')+' Controlla modello, chiave, quota e connessione.','err');
         }finally{clearTimeout(timer);S.controller=null;busy.hidden=true;render();}
       }
       $('stGen').addEventListener('click',generate);
       $('stBusyCancel').addEventListener('click',()=>{if(S.controller)S.controller.abort();});
-      try{const m=localStorage.getItem(LS_MODEL);if(m)$('stModel').value=m;}catch(e){}
+      try{const m=localStorage.getItem(LS_MODEL);if(m&&m!=='gemini-nano-banana-2.1')$('stModel').value=m;}catch(e){}
       // Capelli → Studio: mostra prompt in arrivo
       document.addEventListener('wardrobe:navigate',function(ev){
         if(!ev.detail||ev.detail.screen!=='fitting')return;
