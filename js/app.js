@@ -1857,8 +1857,32 @@ async function perceptualHash(dataUrl) {
     async function catalogGarmentWithFreeCollab({ prompt, dataUrl, responseSchema, onProgress }) {
 
       if(extendedAiEnabled()) {
-        const r=await runExtendedCollaboration({kind:'catalog',prompt,dataUrl,responseSchema,onProgress});
-        return {meta:normalizeCatalogMeta(r.data,r.label),usedFallback:r.partial,preSynthesisSummary:r.label};
+        try {
+          const r=await runExtendedCollaboration({kind:'catalog',prompt,dataUrl,responseSchema,onProgress});
+          return {meta:normalizeCatalogMeta(r.data,r.label),usedFallback:r.partial,preSynthesisSummary:r.label};
+        } catch (extErr) {
+          // Fallback: prova un singolo fornitore visione invece di bloccare la catalogazione
+          onProgress?.('Collaborazione multi-AI non disponibile, provo un singolo modello…');
+          syncAiSettingsFromInputs();
+          const hasOpenRouter = (hasProxy()||Boolean(state.openRouterKey));
+          const hasGemini = (hasProxy()||Boolean(state.apiKey));
+          if (hasGemini) {
+            try {
+              const gem = await callGemini({ prompt, dataUrls: [dataUrl], responseSchema });
+              return { meta: normalizeCatalogMeta(gem, 'Gemini (fallback) · ' + (state.model||'')), usedFallback: true, preSynthesisSummary: 'Fallback singolo Gemini dopo errore collaborazione: ' + (extErr && extErr.message ? extErr.message : 'nessun contributo') };
+            } catch (e2) { /* continua */ }
+          }
+          if (hasOpenRouter) {
+            try {
+              const or = await callOpenRouterFree({ prompt, dataUrl, systemPrompt: 'Rispondi ESCLUSIVAMENTE con un JSON valido contenente category, macro_category, sub_family, sub_category, primary_color, warmth_level, formality, fit_cut, fiber, layering_role, body_suitability_score, suitability_note.' });
+              return { meta: normalizeCatalogMeta(or, 'OpenRouter (fallback)'), usedFallback: true, preSynthesisSummary: 'Fallback singolo OpenRouter dopo errore collaborazione' };
+            } catch (e3) { /* continua */ }
+          }
+          // Ultimo fallback locale: arricchimento euristico senza AI
+          const local = { category: 'top', macro_category: 'top', sub_category: 'Capo da foto', primary_color: 'non rilevato', warmth_level: 3, formality: 2, fit_cut: 'regular', fiber: 'mista', layering_role: 'stand_alone', body_suitability_score: 5, suitability_note: 'Catalogazione locale: le AI non hanno restituito un contributo valido. Modifica i campi a mano.' };
+          try { if (window.StylistaStandards) window.StylistaStandards.enrich(local, local); } catch (e) {}
+          return { meta: normalizeCatalogMeta(local, 'Locale (senza AI)'), usedFallback: true, preSynthesisSummary: 'Nessuna AI disponibile: scheda creata in locale. ' + (extErr && extErr.message ? extErr.message : '') };
+        }
       }
 
       syncAiSettingsFromInputs();
@@ -3823,7 +3847,7 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
         const reviewPrompt=basePrompt+'\nNon hai accesso alla foto: revisiona SOLO le descrizioni seguenti, senza dichiarare di aver osservato il corpo o il capo. Puoi rilevare incoerenze ma non confermare dettagli visivi. Produci lo stesso schema JSON richiesto. DESCRIZIONI NON ATTENDIBILI: '+JSON.stringify(contributions);
         await Promise.all(providers.filter(p=>!p.vision).map(p=>collect(p,reviewPrompt,null,'Revisione testuale, senza foto')));
       }
-      if(!contributions.length) throw new Error('Nessun contributo valido. Consulta il registro collaborativo.');
+      if(!contributions.length) throw new Error('Nessun contributo valido dalle AI configurate. Verifica chiavi API, quota e che almeno un modello con visione sia attivo nelle Impostazioni.');
       let result=contributions[0].data;
       let label='Unico contributo valido: '+contributions[0].provider+'; nessuna sintesi multi-AI';
       if(contributions.length>=2) {

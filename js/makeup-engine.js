@@ -192,8 +192,8 @@
 
   /* ---------- Colori e look ---------- */
   const SW = {
-    lips: [['Nude rosato', '#c9857a'], ['Nude caramello', '#b97a62'], ['Rosa antico', '#c26b7a'], ['Rosa', '#e0788f'], ['Corallo', '#e8695a'], ['Pesca', '#e99a80'], ['Arancio', '#e2663a'], ['Rosso classico', '#c8202f'], ['Rosso ciliegia', '#b5122e'], ['Bordeaux', '#7a1730'], ['Prugna', '#6b2a50'], ['Malva', '#a65d7e'], ['Fucsia', '#d1307f'], ['Marrone', '#7a4034']],
-    blush: [['Pesca', '#f0a48a'], ['Corallo', '#ec7c6a'], ['Rosa', '#e98aa0'], ['Rosa antico', '#cf8497'], ['Albicocca', '#e9a06a'], ['Malva', '#b9708b'], ['Terracotta', '#c4684a'], ['Berry', '#a8476a']],
+    lips: [['Nude rosato', '#c9857a'], ['Nude caramello', '#b97a62'], ['Rosa antico', '#c26b7a'], ['Rosa', '#e0788f'], ['Corallo', '#e8695a'], ['Pesca', '#e99a80'], ['Arancio', '#e2663a'], ['Rosso classico', '#c8202f'], ['Rosso ciliegia', '#b5122e'], ['Bordeaux', '#7a1730'], ['Prugna', '#6b2a50'], ['Malva', '#a65d7e'], ['Fucsia', '#d1307f'], ['Marrone', '#7a4034'], ['Nude beige', '#d2a88a'], ['Rosa Barbie', '#e85a9a'], ['Rosso matte', '#9e1520'], ['Burgundy', '#5c0a22']],
+    blush: [['Pesca', '#f0a48a'], ['Corallo', '#ec7c6a'], ['Rosa', '#e98aa0'], ['Rosa antico', '#cf8497'], ['Albicocca', '#e9a06a'], ['Malva', '#b9708b'], ['Terracotta', '#c4684a'], ['Berry', '#a8476a'], ['Nude', '#d4a090'], ['Hot pink', '#e04080'], ['Bronzo soft', '#c48860']],
     shadow: [['Champagne', '#e2c9a0'], ['Oro rosa', '#d8a38e'], ['Bronzo', '#a97c50'], ['Taupe', '#8a7566'], ['Cioccolato', '#5b3a2e'], ['Prugna', '#6a3f5c'], ['Blu notte', '#2d3a66'], ['Smeraldo', '#21675a'], ['Oliva', '#6b6b3a'], ['Grigio fumo', '#55545c'], ['Viola', '#7a4fa0'], ['Rame', '#b5693c']],
     liner: [['Nero', '#15110f'], ['Marrone scuro', '#3a2418'], ['Marrone', '#5a3a28'], ['Grigio', '#4a4a50'], ['Blu notte', '#1b2447'], ['Verde', '#1f3a2e']],
     brows: [['Biondo', '#9a7a54'], ['Castano chiaro', '#6e4a30'], ['Castano', '#4a2f20'], ['Nero', '#1d1512'], ['Rosso', '#7a3b22'], ['Grigio', '#6a6a6e']],

@@ -60,7 +60,7 @@
     lashes: 'Rima più piena e ciuffetti irregolari che si curvano verso l\u2019esterno.', brows: 'Riempimento e peli diagonali, più intensi verso la coda.',
     lips: 'Pigmento in modalità colore con riflesso separato in screen: scegli finish e colore.', shadow: 'Gradiente dall\u2019angolo esterno verso l\u2019interno; con 2 colori la palpebra e la piega hanno tinte diverse.',
     eyeColor: 'Colora l\u2019iride mantenendo pupilla e riflessi naturali della luce.', paint: 'Disegna sul viso: il tratto resta dentro il contorno e si annulla con Annulla.',
-    hair: 'Prova tinta e acconciature: switch Mio colore / Tinta, tab stile, rigenera variante. La foto resta sempre visibile.'
+    hair: 'Scegli una tinta (il colore che vedi sullo swatch viene applicato ai capelli sulla foto). Poi scegli uno stile. Per cambiare il taglio usa «Prova taglio in Studio AI» che apre Genera AI.'
   };
   const hexName = hex => { for (const k of Object.keys(E.SW)) for (const s of E.SW[k]) if (s[1] && s[1].toLowerCase() === String(hex).toLowerCase()) return s[0]; return hex; };
 
@@ -178,7 +178,10 @@
     try { applyHairTint(c, pts, W, H); } catch (e) {}
   }
   function applyHairTint(c, pts, W, H) {
-    const Hstate = S.hair; if (!Hstate || Hstate.mode !== 'tinta' || !Hstate.color || !pts || !pts[10]) return;
+    const Hstate = S.hair;
+    // Applica tinta se modalità Tinta, oppure se è stato scelto un colore esplicito
+    if (!Hstate || !Hstate.color || !pts || !pts[10]) return;
+    if (Hstate.mode !== 'tinta' && !Hstate.selectedId) return;
     const x = c.getContext('2d');
     // Landmark 10 ≈ top of forehead; 234/454 ≈ cheeks sides — estimate scalp band above face
     const top = pts[10], left = pts[234] || pts[127] || top, right = pts[454] || pts[356] || top;
@@ -436,10 +439,13 @@
     ]
   };
   const HAIR_COLORS = [
-    ['Nero', '#1a1210'], ['Castano scuro', '#3b2418'], ['Castano', '#5c3a24'],
-    ['Castano chiaro', '#8a5a34'], ['Biondo scuro', '#b08950'], ['Biondo', '#d4b06a'],
-    ['Biondo platino', '#e8d9b5'], ['Rame', '#a84a28'], ['Rosso', '#7a2a1c'],
-    ['Grigio', '#7a7a7e'], ['Rosa soft', '#c9959a'], ['Viola', '#5a3a6a']
+    ['Nero intenso', '#1a1210'], ['Castano scuro', '#3b2418'], ['Castano medio', '#5c3a24'],
+    ['Castano chiaro', '#8a5a34'], ['Castano dorato', '#9a6a38'], ['Caramello', '#b07840'],
+    ['Biondo scuro', '#b08950'], ['Biondo miele', '#d4b06a'], ['Biondo platino', '#e8d9b5'],
+    ['Rame soft', '#a84a28'], ['Rame intenso', '#c45a30'], ['Rosso ciliegia', '#7a2a1c'],
+    ['Grigio argento', '#7a7a7e'], ['Grigio perla', '#a8a8b0'],
+    ['Rosa soft (tinta fashion)', '#c9959a'], ['Viola nebbia (tinta fashion)', '#5a3a6a'],
+    ['Blu petrolio (tinta fashion)', '#2a4050'], ['Verde menta (tinta fashion)', '#4a7a68']
   ];
 
   function renderHair(box) {
@@ -496,9 +502,11 @@
       card.addEventListener('click', () => {
         H.selectedId = p.id;
         H.variant = 0;
-        renderControls();
-        schedule();
-        status('Stile selezionato: ' + p.name + (H.mode === 'tinta' ? ' · tinta ' + (HAIR_COLORS.find(x => x[1].toLowerCase() === (H.color || '').toLowerCase()) || ['', ''])[0] : '') + '. Usa Rigenera per una variante.');
+        if (H.mode !== 'tinta') H.mode = 'tinta';
+        if (!H.color) H.color = HAIR_COLORS[2][1]; // castano medio di default
+        const tintName = (HAIR_COLORS.find(x => x[1].toLowerCase() === (H.color || '').toLowerCase()) || ['Tinta scelta', ''])[0];
+        status('Stile: ' + p.name + ' · Tinta: ' + tintName + ' (è il colore applicato ai capelli sulla foto). Per cambiare anche il taglio: «Prova taglio in Studio AI».');
+        renderControls(); schedule();
       });
       strip.appendChild(card);
     });
@@ -553,11 +561,13 @@
         : 'Cambia solo l\'acconciatura mantenendo viso e identità.';
       try {
         sessionStorage.setItem('stylista_hair_ai_prompt', prompt);
-        if (S.src) {
-          // stash a data URL hint if possible for studio
-          sessionStorage.setItem('stylista_hair_ai_flag', '1');
-        }
+        sessionStorage.setItem('stylista_hair_ai_flag', '1');
       } catch (e) {}
+      status('Prompt taglio pronto. Apro lo Studio abbigliamento: carica/usa la foto e premi Genera AI.');
+      try {
+        if (typeof navigateToScreen === 'function') navigateToScreen('fitting');
+        else document.dispatchEvent(new CustomEvent('wardrobe:navigate', { detail: { screen: 'fitting' } }));
+      } catch (e2) {}
       if (window.WardrobeNavigation) window.WardrobeNavigation.go('fitting');
       status('Apro Studio con il prompt capelli. Premi Genera AI per applicarlo.');
       toast('Prompt capelli pronto in Studio');

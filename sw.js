@@ -1,4 +1,4 @@
-const CACHE = 'stylista-shell-v95-3.4.9';
+const CACHE = 'stylista-shell-v96-3.4.10';
 const CDN_CACHE = 'stylista-cdn-v1';
 const CDN_HOSTS = ['cdn.jsdelivr.net','unpkg.com','esm.sh','storage.googleapis.com','staticimgly.com'];
 const CORE = ['index.html','styles.css','fashion.css','js/config.js','js/standards.js','js/dresscode.js','js/shopping.js','js/makeup-engine.js','js/makeup-studio.js','fonts/bodoni-moda-latin-400-normal.woff2','fonts/bodoni-moda-latin-500-normal.woff2','fonts/bodoni-moda-latin-600-normal.woff2','fonts/bodoni-moda-latin-400-italic.woff2','fonts/bodoni-moda-latin-500-italic.woff2','fonts/jost-latin-300-normal.woff2','fonts/jost-latin-400-normal.woff2','fonts/jost-latin-500-normal.woff2','fonts/jost-latin-600-normal.woff2','js/install.js','js/router.js','js/app.js','js/makeup-live.js','js/wardrobe-extras.js','js/guide.js','js/secure-access.js','js/choice-enhancer.js','js/onboarding-gate.js','js/ready.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png'];
