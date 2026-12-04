@@ -134,6 +134,121 @@
   }
   const toPixels = (lms, W, H) => lms.map(p => ({ x: p.x * W, y: p.y * H }));
 
+  /* ---------- MediaPipe Pose (silhouette corpo, 33 landmark) ---------- */
+  // Indici Pose: 11 L shoulder, 12 R shoulder, 23 L hip, 24 R hip, 13/14 elbow, 15/16 wrist, 25/26 knee, 27/28 ankle
+  const POSE_IDX = {
+    NOSE: 0, L_SHOULDER: 11, R_SHOULDER: 12, L_HIP: 23, R_HIP: 24,
+    L_ELBOW: 13, R_ELBOW: 14, L_WRIST: 15, R_WRIST: 16,
+    L_KNEE: 25, R_KNEE: 26, L_ANKLE: 27, R_ANKLE: 28
+  };
+  async function initPose(onStatus) {
+    if (detectors.pose) return detectors.pose;
+    onStatus && onStatus('Preparo il rilevatore della postura (MediaPipe Pose)…');
+    if (!window.Pose) await loadScript('./vendor/pose/pose.js');
+    const pose = new window.Pose({ locateFile: f => './vendor/pose/' + f });
+    pose.setOptions({
+      modelComplexity: 1,
+      smoothLandmarks: true,
+      enableSegmentation: false,
+      minDetectionConfidence: 0.5,
+      minTrackingConfidence: 0.5
+    });
+    detectors.pose = { pose, result: null };
+    pose.onResults(r => { detectors.pose.result = r; });
+    // initialize graph
+    try { await pose.initialize(); } catch (e) { /* alcune build inizializzano al primo send */ }
+    return detectors.pose;
+  }
+  /** canvas/image → { landmarks: 33 punti normalizzati, engine } o null se nessuno */
+  async function detectPose(canvas, onStatus) {
+    const m = await initPose(onStatus);
+    let l = null;
+    for (let attempt = 0; attempt < 2 && !l; attempt++) {
+      m.result = null;
+      await m.pose.send({ image: canvas });
+      for (let w = 0; w < 60 && !m.result; w++) await new Promise(r => setTimeout(r, 40));
+      l = m.result && m.result.poseLandmarks;
+      if (l && l.length < 25) l = null;
+    }
+    if (!l) return null;
+    return { landmarks: l, engine: 'MediaPipe Pose locale' };
+  }
+  /**
+   * Classifica silhouette da landmark Pose (coordinate normalizzate 0–1).
+   * Usa larghezze spalle/fianchi e proporzioni torso/gambe.
+   */
+  function analyzeBody(poseLms, imgW, imgH) {
+    if (!poseLms || poseLms.length < 25) return null;
+    const px = (i) => {
+      const p = poseLms[i];
+      if (!p || (p.visibility != null && p.visibility < 0.4)) return null;
+      return { x: p.x * (imgW || 1), y: p.y * (imgH || 1), v: p.visibility == null ? 1 : p.visibility };
+    };
+    const ls = px(POSE_IDX.L_SHOULDER), rs = px(POSE_IDX.R_SHOULDER);
+    const lh = px(POSE_IDX.L_HIP), rh = px(POSE_IDX.R_HIP);
+    const lk = px(POSE_IDX.L_KNEE), rk = px(POSE_IDX.R_KNEE);
+    const la = px(POSE_IDX.L_ANKLE), ra = px(POSE_IDX.R_ANKLE);
+    if (!ls || !rs || !lh || !rh) return null;
+
+    const shoulderW = dist(ls, rs);
+    const hipW = dist(lh, rh);
+    if (shoulderW < 1 || hipW < 1) return null;
+
+    const shRatio = shoulderW / hipW; // >1 spalle più larghe, <1 fianchi più larghi
+    // stima vita: punto medio spalla-fianco, distanza orizzontale approssimata
+    const midL = { x: (ls.x + lh.x) / 2, y: (ls.y + lh.y) / 2 };
+    const midR = { x: (rs.x + rh.x) / 2, y: (rs.y + rh.y) / 2 };
+    const waistW = dist(midL, midR);
+    const waistToHip = waistW / hipW;
+    const waistToShoulder = waistW / shoulderW;
+
+    // altezze relative
+    const torsoH = ((lh.y + rh.y) / 2) - ((ls.y + rs.y) / 2);
+    const legH = (la && ra) ? ((la.y + ra.y) / 2) - ((lh.y + rh.y) / 2) : (lk && rk) ? ((lk.y + rk.y) / 2) - ((lh.y + rh.y) / 2) : torsoH;
+    const legToTorso = legH / Math.max(1, torsoH);
+
+    let shape = 'rettangolo';
+    let confidence = 0.55;
+    // regole classiche di silhouette
+    if (shRatio > 1.18 && waistToHip > 0.85) {
+      shape = 'triangolo_inverso'; confidence = Math.min(0.92, 0.55 + (shRatio - 1.18) * 1.5);
+    } else if (shRatio < 0.88) {
+      shape = 'triangolo'; confidence = Math.min(0.92, 0.55 + (0.88 - shRatio) * 1.5);
+    } else if (waistToHip < 0.78 && waistToShoulder < 0.82 && shRatio > 0.92 && shRatio < 1.12) {
+      shape = 'clessidra'; confidence = Math.min(0.9, 0.6 + (0.78 - waistToHip) * 2);
+    } else if (waistToHip > 0.92 && shRatio > 0.9 && shRatio < 1.12) {
+      // vita poco definita, volumi simili → rettangolo o mela/ovale
+      if (torsoH > 0 && legToTorso < 1.05) {
+        shape = 'mela'; confidence = 0.6;
+      } else {
+        shape = 'rettangolo'; confidence = 0.65;
+      }
+    } else if (shRatio >= 0.95 && shRatio <= 1.08 && waistToHip < 0.88) {
+      shape = 'clessidra'; confidence = 0.62;
+    } else {
+      shape = 'rettangolo'; confidence = 0.55;
+    }
+
+    return {
+      body_shape: shape,
+      confidence: Math.round(confidence * 100) / 100,
+      ratios: {
+        shoulderToHip: Math.round(shRatio * 100) / 100,
+        waistToHip: Math.round(waistToHip * 100) / 100,
+        waistToShoulder: Math.round(waistToShoulder * 100) / 100,
+        legToTorso: Math.round(legToTorso * 100) / 100
+      },
+      measures: {
+        shoulderW: Math.round(shoulderW),
+        hipW: Math.round(hipW),
+        waistW: Math.round(waistW),
+        torsoH: Math.round(torsoH),
+        legH: Math.round(legH)
+      },
+      engine: 'MediaPipe Pose locale'
+    };
+  }
+
   // Regolazione manuale dei gruppi di punti (traslazione + scala, in frazioni della larghezza del viso)
   function applyAdjust(pts, adjust) {
     if (!adjust) return pts;
@@ -165,29 +280,164 @@
     // sottotono dal rapporto R/B (soglie empiriche su pelle neutra)
     const undertone = rb > 1.62 ? 'caldo' : rb < 1.38 ? 'freddo' : 'neutro';
     // contrasto: luminanza pelle vs sopracciglia e iride
-    const browC = centroid(pts, IDX.BROW_R.concat(IDX.BROW_L)), irisC = lerp(pts[468] || pts[159], pts[473] || pts[386], 0.5);
-    const feat = [sampleWindow(ctx, browC, fw * 0.03), sampleWindow(ctx, pts[468] || irisC, fw * 0.025), sampleWindow(ctx, pts[473] || irisC, fw * 0.025)].map(L255);
+    const browC = centroid(pts, IDX.BROW_R.concat(IDX.BROW_L));
+    const irisR = pts[468] || pts[159], irisL = pts[473] || pts[386];
+    const irisC = lerp(irisR, irisL, 0.5);
+    const feat = [sampleWindow(ctx, browC, fw * 0.03), sampleWindow(ctx, irisR, fw * 0.025), sampleWindow(ctx, irisL, fw * 0.025)].map(L255);
     const contrast = clamp(L - feat.reduce((a, b) => a + b, 0) / feat.length, 0, 1);
     const contrastLevel = contrast > 0.42 ? 'alto' : contrast < 0.26 ? 'basso' : 'medio';
-    // proporzioni: altezza/larghezza, terzi e quinti
+    // proporzioni viso
     const ratio = fh / Math.max(1, fw);
     const shape = ratio > 1.28 ? 'allungato' : ratio < 1.07 ? 'tondo' : 'ovale';
-    const t1 = dist(pts[10], pts[168]), t2 = dist(pts[168], pts[2]), t3 = dist(pts[2], pts[152]), tt = t1 + t2 + t3;
+    const t1 = dist(pts[10], pts[168]), t2 = dist(pts[168], pts[2]), t3 = dist(pts[2], pts[152]), tt = t1 + t2 + t3 || 1;
     const eyeSpace = dist(pts[133], pts[362]) / Math.max(1, dist(pts[33], pts[133]));
-    // stagione indicativa (calda/fredda × valore × contrasto)
+    // forma occhi (rapporto altezza/larghezza palpebra)
+    const eyeH_R = dist(pts[159], pts[145]) || 1, eyeW_R = dist(pts[33], pts[133]) || 1;
+    const eyeH_L = dist(pts[386], pts[374]) || 1, eyeW_L = dist(pts[263], pts[362]) || 1;
+    const eyeRatio = ((eyeH_R / eyeW_R) + (eyeH_L / eyeW_L)) / 2;
+    const eyeShape = eyeRatio > 0.38 ? 'tondi' : eyeRatio < 0.28 ? 'allungati' : 'a mandorla';
+    // labbra: pienezza (altezza / larghezza)
+    const lipH = dist(pts[13], pts[14]) || dist(pts[0], pts[17]) * 0.35;
+    const lipW = dist(pts[61], pts[291]) || fw * 0.45;
+    const lipRatio = lipH / Math.max(1, lipW);
+    const lipFullness = lipRatio > 0.22 ? 'pieno' : lipRatio < 0.14 ? 'sottile' : 'medio';
+    // distanza interoculare vs larghezza viso (per proporzioni)
+    const interocular = dist(pts[133], pts[362]);
+    const eyeSet = interocular / Math.max(1, fw);
+    const eyeSetLabel = eyeSet > 0.48 ? 'distanziati' : eyeSet < 0.38 ? 'ravvicinati' : 'proporzionati';
+    // stima colore capelli: campioni sopra la fronte e alle tempie
+    const hairPts = [
+      lerp(pts[10], pts[151], -0.35), // sopra fronte
+      lerp(pts[54], pts[10], 0.4),
+      lerp(pts[284], pts[10], 0.4)
+    ];
+    const hairSamples = hairPts.map(p => sampleWindow(ctx, p, Math.max(6, fw * 0.04))).filter(s => s && s[0] + s[1] + s[2] > 30);
+    let hairHex = '#4a2f20', hairL = 0.25, hairWarm = 0;
+    if (hairSamples.length) {
+      const hAvg = [0, 1, 2].map(k => hairSamples.reduce((a, c) => a + c[k], 0) / hairSamples.length);
+      hairHex = rgbHex(hAvg[0], hAvg[1], hAvg[2]);
+      hairL = L255(hAvg);
+      hairWarm = (hAvg[0] - hAvg[2]) / Math.max(1, hAvg[0] + hAvg[2]);
+    }
+    const hairValue = hairL > 0.55 ? 'chiaro' : hairL < 0.28 ? 'scuro' : 'medio';
+    const hairTemp = hairWarm > 0.08 ? 'caldo' : hairWarm < -0.05 ? 'freddo' : 'neutro';
+    // stagione armocromia (regole locali: sottotono × valore × contrasto × capelli)
     let season;
-    if (undertone === 'caldo') season = (L > 0.55 && contrast >= 0.3) ? 'primavera' : 'autunno';
-    else if (undertone === 'freddo') season = (L < 0.5 || contrast > 0.38) ? 'inverno' : 'estate';
-    else season = contrast > 0.36 ? 'inverno' : (L > 0.6 ? 'estate' : 'autunno');
-    // adattamento automatico (Guida: sottoesposta/molto luminosa, basso/alto contrasto, forma)
-    const adapt = { k: contrastLevel === 'basso' ? 0.82 : contrastLevel === 'alto' ? 1.12 : 1, hl: L < 0.35 ? 0.6 : 1, cb: L > 0.75 ? 0.8 : 1, shape, blushAngle: shape === 'allungato' ? 0.25 : shape === 'tondo' ? 1.35 : 1, blushWide: shape === 'allungato' ? 1.2 : shape === 'tondo' ? 0.92 : 1, note: [] };
+    if (undertone === 'caldo') {
+      season = (L > 0.52 && contrast >= 0.28 && hairValue !== 'scuro') ? 'primavera' : 'autunno';
+    } else if (undertone === 'freddo') {
+      season = (L < 0.48 || contrast > 0.36 || hairValue === 'scuro') ? 'inverno' : 'estate';
+    } else {
+      season = contrast > 0.36 ? 'inverno' : (L > 0.58 ? 'estate' : 'autunno');
+    }
+    // adattamento automatico rendering
+    const adapt = {
+      k: contrastLevel === 'basso' ? 0.82 : contrastLevel === 'alto' ? 1.12 : 1,
+      hl: L < 0.35 ? 0.6 : 1,
+      cb: L > 0.75 ? 0.8 : 1,
+      shape,
+      blushAngle: shape === 'allungato' ? 0.25 : shape === 'tondo' ? 1.35 : 1,
+      blushWide: shape === 'allungato' ? 1.2 : shape === 'tondo' ? 0.92 : 1,
+      note: []
+    };
     if (L < 0.35) adapt.note.push('Foto sottoesposta: ridotti illuminante e gloss.');
     if (L > 0.75) adapt.note.push('Foto molto luminosa: attenuati contour e blush.');
     if (contrastLevel === 'basso') adapt.note.push('Contrasto basso: intensità più delicata.');
     if (contrastLevel === 'alto') adapt.note.push('Contrasto alto: intensità più decisa.');
     if (shape === 'allungato') adapt.note.push('Viso allungato: blush orientato più in orizzontale.');
     if (shape === 'tondo') adapt.note.push('Viso tondo: blush e contour inclinati verso le tempie.');
-    return { skinHex: rgbHex(avg[0], avg[1], avg[2]), skinRGB: avg, L, rb, warmth, undertone, contrast, contrastLevel, ratio, shape, thirds: [t1 / tt, t2 / tt, t3 / tt], eyeSpace, season, adapt, faceW: fw, faceH: fh };
+    if (lipFullness === 'sottile') adapt.note.push('Labbra sottili: privilegia finish cremoso e definizione leggera.');
+    if (lipFullness === 'pieno') adapt.note.push('Labbra piene: matte o satinato definiscono senza appesantire.');
+
+    return {
+      skinHex: rgbHex(avg[0], avg[1], avg[2]), skinRGB: avg, L, rb, warmth, undertone,
+      contrast, contrastLevel, ratio, shape,
+      thirds: [t1 / tt, t2 / tt, t3 / tt],
+      eyeSpace, eyeShape, eyeSet: eyeSetLabel, lipFullness,
+      hairHex, hairValue, hairTemp,
+      season, adapt, faceW: fw, faceH: fh,
+      // metriche grezze utili per regole successive
+      metrics: { eyeRatio, lipRatio, eyeSet, hairL, hairWarm }
+    };
+  }
+
+  /** Costruisce un profilo locale completo da analisi volto + corpo (Pose) (+ opzioni utente). Nessuna AI. */
+  function buildLocalProfile(analysis, opts) {
+    opts = opts || {};
+    const season = (analysis && analysis.season) || opts.season || 'autunno';
+    const sc = SEASON_COLORS[season] || SEASON_COLORS.autunno;
+    const faceShape = (analysis && analysis.shape) || 'ovale';
+    const rules = [];
+    const bodyInfo = opts.body || null; // risultato di analyzeBody
+    const bodyFromUser = opts.body_shape && opts.body_shape !== 'auto' && opts.body_shape !== 'non_definita' ? opts.body_shape : null;
+    const body = bodyFromUser || (bodyInfo && bodyInfo.body_shape) || 'non_definita';
+
+    if (analysis) {
+      rules.push('Armocromia ' + season + ' (sottotono ' + analysis.undertone + ', contrasto ' + analysis.contrastLevel + '): ' + (sc.makeupNote || ''));
+      if (faceShape === 'tondo') rules.push('Viso tondo: contour leggero sulle tempie e blush inclinato verso l’alto; evita volume sulle guance.');
+      if (faceShape === 'allungato') rules.push('Viso allungato: blush orizzontale e volume laterale; evita contour troppo verticale.');
+      if (analysis.lipFullness === 'sottile') rules.push('Labbra sottili: privilegia nude luminosi o corallo soft della palette; evita matte molto scuri.');
+      if (analysis.eyeShape === 'allungati') rules.push('Occhi allungati: eyeliner sottile che allunga ulteriormente; ombretto chiaro sull’angolo interno.');
+      if (analysis.eyeShape === 'tondi') rules.push('Occhi tondi: sfumatura allungata verso le tempie per allungare lo sguardo.');
+      const hairSug = (sc.hairNames && sc.hairNames.slice(0, 3).join(', ')) || 'toni della stagione';
+      rules.push('Tinte capelli consigliate (' + season + '): ' + hairSug + '. Temperatura naturale stimata: ' + (analysis.hairTemp || 'neutro') + '.');
+    }
+
+    rules.push('Vicino al viso usa colori della palette ' + season + ': ' + (sc.clothing || '') + '. Metalli: ' + (sc.metals || '') + '.');
+    if (sc.avoid) rules.push('Da evitare vicino al viso: ' + sc.avoid + '.');
+
+    const bodyRules = {
+      clessidra: 'Silhouette a clessidra: valorizza la vita con cinture e tagli sartoriali; bilancia volumi alto/basso.',
+      triangolo: 'Silhouette a triangolo (fianchi più ampi): privilegia spalle strutturate e tops con volume; gonne a trapezio o pantaloni dritti.',
+      triangolo_inverso: 'Silhouette a triangolo inverso: ammorbidisci le spalle con scollature a V e volumi sotto; evita spalline marcate.',
+      rettangolo: 'Silhouette a rettangolo: crea vita con cinture e drappeggi; aggiungi volume su seno o fianchi.',
+      ovale: 'Silhouette a ovale: linee verticali, abiti a trapezio e scollature che allungano; evita elastici in vita.',
+      mela: 'Silhouette a mela: privilegia tops fluidi e pantaloni/gonna a vita alta che definiscono sotto il punto vita.'
+    };
+    if (body && body !== 'non_definita' && bodyRules[body]) rules.push(bodyRules[body]);
+    if (bodyInfo && bodyInfo.ratios) {
+      rules.push('Proporzioni rilevate (Pose): spalle/fianchi ' + bodyInfo.ratios.shoulderToHip + ', vita/fianchi ' + bodyInfo.ratios.waistToHip + ' (confidenza ' + Math.round((bodyInfo.confidence || 0) * 100) + '%).');
+    }
+
+    const summaryParts = [];
+    if (analysis) {
+      summaryParts.push('Viso ' + faceShape + ', sottotono ' + analysis.undertone + ', stagione ' + season + '.');
+      summaryParts.push('Occhi ' + (analysis.eyeShape || '') + ' (' + (analysis.eyeSet || '') + '), labbra ' + (analysis.lipFullness || '') + '.');
+      summaryParts.push('Capelli stimati: valore ' + (analysis.hairValue || '') + ', temperatura ' + (analysis.hairTemp || '') + '.');
+    }
+    if (body && body !== 'non_definita') {
+      summaryParts.push('Silhouette: ' + body + (bodyFromUser ? ' (scelta da te)' : bodyInfo ? ' (MediaPipe Pose, conf. ' + Math.round((bodyInfo.confidence || 0) * 100) + '%)' : '') + '.');
+    } else {
+      summaryParts.push('Silhouette corpo non classificata: usa una foto a figura intera o selezionala manualmente.');
+    }
+
+    const sources = [];
+    if (analysis) sources.push('volto FaceMesh');
+    if (bodyInfo) sources.push('corpo Pose');
+    if (bodyFromUser) sources.push('silhouette utente');
+
+    return {
+      body_shape: body,
+      color_season: season,
+      fit_preference: opts.fit_preference || 'regular',
+      summary: summaryParts.join(' '),
+      styling_rules: rules.slice(0, 10),
+      profileSource: 'Analisi locale (' + (sources.join(' + ') || 'regole') + ')',
+      face: analysis ? {
+        shape: faceShape,
+        undertone: analysis.undertone,
+        contrast: analysis.contrastLevel,
+        eyeShape: analysis.eyeShape,
+        eyeSet: analysis.eyeSet,
+        lipFullness: analysis.lipFullness,
+        hairValue: analysis.hairValue,
+        hairTemp: analysis.hairTemp,
+        hairHex: analysis.hairHex,
+        skinHex: analysis.skinHex,
+        season
+      } : undefined,
+      body: bodyInfo || undefined
+    };
   }
 
   /* ---------- Colori e look ---------- */
@@ -247,10 +497,53 @@
   ];
   // Colori coerenti con la stagione cromatica (Guida ai Codici: armocromia)
   const SEASON_COLORS = {
-    inverno: { lips: '#c8202f', lipsSoft: '#c26b7a', blush: '#a8476a', shadow: '#2d3a66', shadow2: '#55545c', hl: '#f4efe8', metals: 'argento, oro bianco' },
-    estate: { lips: '#a65d7e', lipsSoft: '#c26b7a', blush: '#cf8497', shadow: '#8a7566', shadow2: '#6a3f5c', hl: '#f4efe8', metals: 'argento satinato, oro bianco' },
-    autunno: { lips: '#b97a62', lipsSoft: '#c4684a', blush: '#c4684a', shadow: '#a97c50', shadow2: '#6b6b3a', hl: '#f0d19a', metals: 'oro giallo, bronzo, rame' },
-    primavera: { lips: '#e8695a', lipsSoft: '#e99a80', blush: '#f0a48a', shadow: '#d8a38e', shadow2: '#e2c9a0', hl: '#f3dcc0', metals: 'oro giallo lucido, oro rosa' }
+    /* Filo conduttore unico armocromia (sistema 4 stagioni + sottogruppi IT/EU):
+       stessa stagione guida trucco, tinte capelli, colori abiti e layering.
+       Fonti sintetizzate: Accademia Armocromia, Rossella Migliaccio, The Wom, Beautydea, L'Oréal, standard 12-season. */
+    inverno: {
+      lips: '#c8202f', lipsSoft: '#b84a6a', blush: '#a8476a', shadow: '#2d3a66', shadow2: '#4a3558', hl: '#f4efe8',
+      liner: '#1a1a1e', metals: 'argento, oro bianco, platino',
+      temp: 'freddo', value: 'profondo', chroma: 'brillante', contrast: 'alto',
+      hair: ['#1a1210', '#2c1a14', '#3b2418', '#4a3a48', '#7a7a7e', '#2a4050', '#5a3a6a'],
+      hairNames: ['Nero corvino', 'Castano scuro freddo', 'Castano medio cenere', 'Castano violino', 'Grigio argento', 'Blu petrolio (fashion)', 'Viola nebbia (fashion)'],
+      clothing: 'nero, bianco ottico, blu notte, blu reale, smeraldo, fucsia, magenta, rosso ciliegia, bordeaux freddo, grigio antracite, prugna, viola imperiale',
+      avoid: 'avorio, crema, terracotta, senape, oro giallo caldo, pastelli soft',
+      makeupNote: 'Contrasto alto e freddo: eyeliner nero/grafico, rossetto rosso ciliegia/berry/fucsia, ombretti blu notte-grigio-prugna-smeraldo. Illuminante argento/perla. Evita bronzer aranciati e oro caldo.',
+      lipFinishes: ['matte', 'satin', 'cream'], eyeStyles: ['smoky freddo', 'liner netto', 'smeraldo'], blushTone: 'rosa freddo / berry'
+    },
+    estate: {
+      lips: '#a65d7e', lipsSoft: '#c9959a', blush: '#cf8497', shadow: '#8a7566', shadow2: '#6a5a6e', hl: '#f0ece6',
+      liner: '#4a4550', metals: 'argento satinato, oro bianco',
+      temp: 'freddo', value: 'chiaro', chroma: 'soft', contrast: 'basso-medio',
+      hair: ['#e8d9b5', '#d0c0a8', '#b08950', '#8a5a34', '#7a7a7e', '#a8a8b0', '#c9959a'],
+      hairNames: ['Biondo platino cenere', 'Biondo cenere', 'Biondo scuro cenere', 'Castano chiaro freddo', 'Grigio perla', 'Grigio soft', 'Rosa soft (fashion)'],
+      clothing: 'rosa antico, lavanda, malva, azzurro polvere, blu avio, grigio perla, bianco latte, salvia, menta, lilla, tortora freddo, verde acqua soft',
+      avoid: 'arancio, senape, oro giallo acceso, nero puro, fucsia acceso, corallo caldo',
+      makeupNote: 'Soft e freddo: malva/rosa antico/cipria sulle labbra, ombretti taupe rosati-grigio-lavanda, blush rosa polvere. Illuminante argento soft. Evita arancio, oro caldo e contrasti netti.',
+      lipFinishes: ['satin', 'cream', 'sheer'], eyeStyles: ['soft smoky', 'taupe', 'lavanda'], blushTone: 'rosa antico / malva'
+    },
+    autunno: {
+      lips: '#b97a62', lipsSoft: '#c4684a', blush: '#c4684a', shadow: '#a97c50', shadow2: '#6b6b3a', hl: '#f0d19a',
+      liner: '#5c3a24', metals: 'oro giallo, bronzo, rame, ottone',
+      temp: 'caldo', value: 'profondo', chroma: 'soft', contrast: 'medio-basso',
+      hair: ['#3b2418', '#5c3a24', '#6b4226', '#a84a28', '#9a6a38', '#b07840', '#c45a30'],
+      hairNames: ['Castano scuro caldo', 'Castano medio', 'Castano cioccolato', 'Rame soft', 'Castano dorato', 'Caramello', 'Ramato intenso'],
+      clothing: 'cammello, terracotta, ruggine, verde oliva, verde bosco, cioccolato, senape, ottanio caldo, panna, bordeaux caldo, mattone, oro',
+      avoid: 'bianco ottico, nero puro, fucsia, pastelli freddi, argento freddo, blu elettrico',
+      makeupNote: 'Caldo e avvolgente: terracotta/bronzo/caramello su labbra e occhi, ombretti oliva-cioccolato-rame, blush pesca caldo. Illuminante oro/champagne. Evita pastelli freddi e nero assoluto vicino al viso.',
+      lipFinishes: ['cream', 'satin', 'matte soft'], eyeStyles: ['bronzo', 'oliva', 'terracotta'], blushTone: 'pesca / terracotta'
+    },
+    primavera: {
+      lips: '#e8695a', lipsSoft: '#e99a80', blush: '#f0a48a', shadow: '#d8a38e', shadow2: '#e2c9a0', hl: '#f3dcc0',
+      liner: '#8a5a34', metals: 'oro giallo lucido, oro rosa',
+      temp: 'caldo', value: 'chiaro', chroma: 'brillante', contrast: 'medio-alto',
+      hair: ['#d4b06a', '#e0c070', '#b08950', '#a84a28', '#9a6a38', '#c45a30', '#e8c878'],
+      hairNames: ['Biondo miele', 'Biondo dorato chiaro', 'Biondo scuro dorato', 'Rame soft', 'Castano dorato', 'Rame intenso', 'Biondo sole'],
+      clothing: 'corallo, pesca, albicocca, turchese, verde mela, verde prato, cammello chiaro, avorio, giallo luminoso, aqua, salmone, blu cielo caldo',
+      avoid: 'nero assoluto, grigio antracite, pastelli freddi, bordeaux scuro, blu notte',
+      makeupNote: 'Luminoso e caldo: pesca/corallo/salmone su labbra e blush, champagne/oro leggero sugli occhi, eyeliner marrone caldo. Illuminante champagne. Evita nero puro e grigi freddi.',
+      lipFinishes: ['gloss', 'satin', 'cream'], eyeStyles: ['champagne', 'verde mela', 'oro soft'], blushTone: 'pesca / corallo'
+    }
   };
   const clone = o => JSON.parse(JSON.stringify(o));
   // Look consigliato da codice di abbigliamento + stagione + sottotono (nessuna AI: regole locali)
@@ -264,8 +557,10 @@
     base.blush.color = sc.blush; base.highlight.color = sc.hl;
     if (pickId !== 'sera') base.shadow.color = sc.shadow;
     else { base.shadow.color = sc.shadow; base.shadow.color2 = sc.shadow2; }
+    if (sc.liner && base.liner) base.liner.color = sc.liner;
     if (code === 'sport') for (const k of ['lips', 'shadow', 'blush', 'liner', 'lashes']) base[k].amt = Math.round(base[k].amt * 0.5);
-    return { look: base, label: LOOKS.find(l => l.id === pickId).name, season, strong, reason: 'Codice ' + code.replace('_', ' ') + ', stagione ' + season + (analysis ? ', sottotono ' + analysis.undertone : '') + '. Metalli e luci: ' + sc.metals + '.' };
+    const note = sc.makeupNote ? ' ' + sc.makeupNote : '';
+    return { look: base, label: LOOKS.find(l => l.id === pickId).name, season, strong, reason: 'Codice ' + code.replace('_', ' ') + ', stagione ' + season + (analysis ? ', sottotono ' + analysis.undertone : '') + '. Metalli: ' + sc.metals + '.' + note };
   }
 
   /* ---------- Rendering a strati ---------- */
@@ -566,5 +861,14 @@
     return best;
   }
 
-  window.StylistaMakeupEngine = { IDX, GROUPS, SW, FINISH, LOOKS, LINER_STYLES, LASH_STYLES, SEASON_COLORS, HAS_FILTER, defaultLook, recommend, detect, toPixels, applyAdjust, analyze, render, extractLook, snapToPalette, baseTone, util: { hexRgb, rgbHex, lum, mix, clone, dist, lerp, centroid, clamp } };
+  function seasonHairColors(season) {
+    const sc = SEASON_COLORS[season] || SEASON_COLORS.autunno;
+    return (sc.hair || []).map((hex, i) => [ (sc.hairNames && sc.hairNames[i]) || hex, hex ]);
+  }
+  window.StylistaMakeupEngine = {
+    IDX, GROUPS, POSE_IDX, SW, FINISH, LOOKS, LINER_STYLES, LASH_STYLES, SEASON_COLORS, HAS_FILTER,
+    defaultLook, recommend, seasonHairColors, detect, detectPose, analyzeBody, toPixels, applyAdjust,
+    analyze, buildLocalProfile, render, extractLook, snapToPalette, baseTone,
+    util: { hexRgb, rgbHex, lum, mix, clone, dist, lerp, centroid, clamp }
+  };
 })();

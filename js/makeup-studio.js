@@ -36,7 +36,7 @@
 
   const CATS = [
     { id: 'look', name: 'Look' },
-    { id: 'lips', name: 'Lucidalabbra' },
+    { id: 'lips', name: 'Rossetto' },
     { id: 'lashes', name: 'Ciglia' },
     { id: 'liner', name: 'Matita per occhi' },
     { id: 'brows', name: 'Sopracciglia' },
@@ -391,51 +391,51 @@
   ];
   const HAIR_PRESETS = {
     nuovo: [
-      { id: 'n1', name: 'Lob Moderno Mosso', desc: 'Sulle spalle, soft wave' },
-      { id: 'n2', name: 'Caschetto Corto', desc: 'Linea netta al mento' },
-      { id: 'n3', name: 'Lunghi e Dritti', desc: 'Stick-straight lucido' },
-      { id: 'n4', name: 'Bob viola nebbia', desc: 'Bob con tinta creativa' },
-      { id: 'n5', name: 'Biondi lunghi mossi', desc: 'Lunghezza e movimento' },
-      { id: 'n6', name: 'Chignon alto', desc: 'Raccolto elegante' },
-      { id: 'n7', name: 'Scuri a Strati a C', desc: 'Layers a C' },
-      { id: 'n8', name: 'Balayage miele', desc: 'Riflessi caldi' }
+      { id: 'n1', name: 'Lob Moderno Mosso', desc: 'Sulle spalle, soft wave', color: '#5c3a24' },
+      { id: 'n2', name: 'Caschetto Corto', desc: 'Linea netta al mento', color: '#3b2418' },
+      { id: 'n3', name: 'Lunghi e Dritti', desc: 'Stick-straight lucido', color: '#5c3a24' },
+      { id: 'n4', name: 'Bob viola nebbia', desc: 'Bob con tinta creativa', color: '#5a3a6a' },
+      { id: 'n5', name: 'Biondi lunghi mossi', desc: 'Lunghezza e movimento', color: '#d4b06a' },
+      { id: 'n6', name: 'Chignon alto', desc: 'Raccolto elegante', color: '#3b2418' },
+      { id: 'n7', name: 'Scuri a Strati a C', desc: 'Layers a C', color: '#1a1210' },
+      { id: 'n8', name: 'Balayage miele', desc: 'Riflessi caldi', color: '#b08950' }
     ],
     caldo: [
-      { id: 'c1', name: 'Castano dorato', desc: 'Riflessi caldi' },
-      { id: 'c2', name: 'Rame soft', desc: 'Rosso naturale' },
-      { id: 'c3', name: 'Caramello', desc: 'Balayage caldo' },
-      { id: 'c4', name: 'Miele', desc: 'Biondo caldo luminoso' },
-      { id: 'c5', name: 'Cioccolato', desc: 'Castano intenso' },
-      { id: 'c6', name: 'Ramato intenso', desc: 'Rame acceso' }
+      { id: 'c1', name: 'Castano dorato', desc: 'Riflessi caldi', color: '#9a6a38' },
+      { id: 'c2', name: 'Rame soft', desc: 'Rosso naturale', color: '#a84a28' },
+      { id: 'c3', name: 'Caramello', desc: 'Balayage caldo', color: '#b07840' },
+      { id: 'c4', name: 'Miele', desc: 'Biondo caldo luminoso', color: '#d4b06a' },
+      { id: 'c5', name: 'Cioccolato', desc: 'Castano intenso', color: '#3b2418' },
+      { id: 'c6', name: 'Ramato intenso', desc: 'Rame acceso', color: '#c45a30' }
     ],
     stili: [
-      { id: 's1', name: 'Raccolto alto', desc: 'Coda o bun alto' },
-      { id: 's2', name: 'Onde morbide', desc: 'Beach waves' },
-      { id: 's3', name: 'Liscio setoso', desc: 'Stick-straight' },
-      { id: 's4', name: 'Treccia laterale', desc: 'Romantica' },
-      { id: 's5', name: 'Mezzo raccolto', desc: 'Soft half-up' },
-      { id: 's6', name: 'Pixie strutturato', desc: 'Corto definito' }
+      { id: 's1', name: 'Raccolto alto', desc: 'Coda o bun alto', color: null },
+      { id: 's2', name: 'Onde morbide', desc: 'Beach waves', color: null },
+      { id: 's3', name: 'Liscio setoso', desc: 'Stick-straight', color: null },
+      { id: 's4', name: 'Treccia laterale', desc: 'Romantica', color: null },
+      { id: 's5', name: 'Mezzo raccolto', desc: 'Soft half-up', color: null },
+      { id: 's6', name: 'Pixie strutturato', desc: 'Corto definito', color: null }
     ],
     bang: [
-      { id: 'b1', name: 'Frangia dritta', desc: 'Curtain-free' },
-      { id: 'b2', name: 'Curtain bangs', desc: 'A tendina' },
-      { id: 'b3', name: 'Frangia a spazzola', desc: 'Voluminosa' },
-      { id: 'b4', name: 'Baby bangs', desc: 'Molto corta' },
-      { id: 'b5', name: 'Frangia laterale', desc: 'Side-swept' }
+      { id: 'b1', name: 'Frangia dritta', desc: 'Curtain-free', color: null },
+      { id: 'b2', name: 'Curtain bangs', desc: 'A tendina', color: null },
+      { id: 'b3', name: 'Frangia a spazzola', desc: 'Voluminosa', color: null },
+      { id: 'b4', name: 'Baby bangs', desc: 'Molto corta', color: null },
+      { id: 'b5', name: 'Frangia laterale', desc: 'Side-swept', color: null }
     ],
     ondulati: [
-      { id: 'o1', name: 'Onde larghe', desc: 'Hollywood waves' },
-      { id: 'o2', name: 'Ricci definiti', desc: 'Curl pattern chiaro' },
-      { id: 'o3', name: 'Wave naturale', desc: 'Texture soft' },
-      { id: 'o4', name: 'Shag ondulato', desc: 'Layers e movimento' },
-      { id: 'o5', name: 'Beach waves', desc: 'Sale e vento' }
+      { id: 'o1', name: 'Onde larghe', desc: 'Hollywood waves', color: null },
+      { id: 'o2', name: 'Ricci definiti', desc: 'Curl pattern chiaro', color: null },
+      { id: 'o3', name: 'Wave naturale', desc: 'Texture soft', color: null },
+      { id: 'o4', name: 'Shag ondulato', desc: 'Layers e movimento', color: null },
+      { id: 'o5', name: 'Beach waves', desc: 'Sale e vento', color: null }
     ],
     volume: [
-      { id: 'v1', name: 'Volume radici', desc: 'Lift alla radice' },
-      { id: 'v2', name: 'Full body', desc: 'Corpo su tutta la chioma' },
-      { id: 'v3', name: 'Pony volume', desc: 'Coda alta volumizzata' },
-      { id: 'v4', name: 'Blowout', desc: 'Brushing salon-like' },
-      { id: 'v5', name: 'Volume retro', desc: 'Anni 60 soft' }
+      { id: 'v1', name: 'Volume radici', desc: 'Lift alla radice', color: null },
+      { id: 'v2', name: 'Full body', desc: 'Corpo su tutta la chioma', color: null },
+      { id: 'v3', name: 'Pony volume', desc: 'Coda alta volumizzata', color: null },
+      { id: 'v4', name: 'Blowout', desc: 'Brushing salon-like', color: null },
+      { id: 'v5', name: 'Volume retro', desc: 'Anni 60 soft', color: null }
     ]
   };
   const HAIR_COLORS = [
@@ -447,6 +447,101 @@
     ['Rosa soft (tinta fashion)', '#c9959a'], ['Viola nebbia (tinta fashion)', '#5a3a6a'],
     ['Blu petrolio (tinta fashion)', '#2a4050'], ['Verde menta (tinta fashion)', '#4a7a68']
   ];
+
+
+  /* Applica taglio capelli via Gemini Image (unico modo reale di cambiare taglio/lunghezza) */
+  async function applyHaircutViaAI() {
+    const H = S.hair || {};
+    const preset = (HAIR_PRESETS[H.tab] || []).find(p => p.id === H.selectedId);
+    if (!preset && H.mode !== 'tinta') {
+      status('Seleziona prima uno stile o una tinta.');
+      return;
+    }
+    if (!S.src) {
+      status('Carica prima una foto.');
+      return;
+    }
+    // Chiave Gemini da impostazioni
+    let key = '';
+    try {
+      const inp = document.getElementById('apiKeyInput');
+      key = (inp && inp.value.trim()) || (typeof state !== 'undefined' && state.apiKey) || localStorage.getItem('wardrobe_mvp_api_key') || '';
+    } catch (e) {}
+    if (!key) {
+      status('Serve una chiave Gemini nelle Impostazioni per applicare il taglio con AI.');
+      toast('Configura Gemini nelle Impostazioni');
+      return;
+    }
+    const allow = document.getElementById('allowAiTransfer');
+    if (allow && !allow.checked) {
+      status('Autorizza l\'invio alle AI nelle Impostazioni (Controllo dati).');
+      return;
+    }
+    const colorName = (HAIR_COLORS.find(x => x[1].toLowerCase() === (H.color || '').toLowerCase()) || ['', ''])[0];
+    const parts = [];
+    if (preset) parts.push(preset.name + (preset.desc ? ' (' + preset.desc + ')' : ''));
+    if (H.mode === 'tinta' && colorName) parts.push('hair color: ' + colorName);
+    const styleDesc = parts.length ? parts.join(', ') : 'a flattering hairstyle';
+    const prompt = 'The image shows a person. Change ONLY their hairstyle to: ' + styleDesc + '. '
+      + 'Keep the same face, identity, skin, expression, body, clothing, pose, background and lighting completely unchanged. '
+      + 'Make the new hair look photorealistic, natural, and well blended at the hairline. Do not add text, logos or extra people. Return a single photorealistic image.';
+
+    status('Applico il taglio con AI… può richiedere fino a un minuto.');
+    toast('Generazione taglio in corso…');
+    S.busy = true;
+    try {
+      // Canvas → JPEG base64
+      const c = document.createElement('canvas');
+      const maxSide = 1024;
+      const sc = Math.min(1, maxSide / Math.max(S.src.width, S.src.height));
+      c.width = Math.round(S.src.width * sc);
+      c.height = Math.round(S.src.height * sc);
+      c.getContext('2d').drawImage(S.src, 0, 0, c.width, c.height);
+      const dataUrl = c.toDataURL('image/jpeg', 0.88);
+      const b64 = dataUrl.split(',')[1];
+
+      const model = (localStorage.getItem('stylista_tryon_model') || 'gemini-2.0-flash-exp-image-generation').trim();
+      const modelsToTry = [model, 'gemini-2.0-flash-preview-image-generation', 'gemini-2.0-flash-exp'];
+      let out = null, lastErr = null;
+      for (const m of modelsToTry) {
+        try {
+          const partsBody = [{ text: prompt }, { inlineData: { mimeType: 'image/jpeg', data: b64 } }];
+          const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+            body: JSON.stringify({ contents: [{ role: 'user', parts: partsBody }], generationConfig: { responseModalities: ['TEXT', 'IMAGE'] } })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error((data.error && data.error.message) || ('HTTP ' + res.status));
+          const ps = (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
+          const im = ps.find(p => p.inlineData || p.inline_data);
+          if (im) {
+            const v = im.inlineData || im.inline_data;
+            out = { mime: v.mimeType || v.mime_type || 'image/png', data: v.data };
+            break;
+          }
+          const txt = ps.map(p => p.text || '').join(' ').trim();
+          throw new Error(txt ? txt.slice(0, 160) : 'Nessuna immagine restituita');
+        } catch (e) {
+          lastErr = e;
+        }
+      }
+      if (!out) throw lastErr || new Error('Generazione fallita');
+
+      // Carica il risultato come nuova foto e rianalizza il viso
+      const resultUrl = 'data:' + out.mime + ';base64,' + out.data;
+      const blob = await (await fetch(resultUrl)).blob();
+      const file = new File([blob], 'haircut.jpg', { type: out.mime || 'image/jpeg' });
+      await openPhoto(file);
+      status('Taglio applicato: ' + (preset ? preset.name : 'tinta') + (colorName ? ' · ' + colorName : '') + '.');
+      toast('Taglio applicato');
+    } catch (e) {
+      status('Taglio non applicato: ' + (e && e.message ? e.message : 'errore') + '. Controlla chiave Gemini, quota e modello immagine.');
+      toast('Errore generazione taglio');
+    } finally {
+      S.busy = false;
+    }
+  }
 
   function renderHair(box) {
     const H = S.hair || (S.hair = { mode: 'mine', tab: 'nuovo', selectedId: null, color: '#4a2f20', amt: 45, variant: 0 });
@@ -472,16 +567,31 @@
     });
     box.appendChild(tabRow);
 
-    // Color swatches when Tinta
+    // Color swatches when Tinta — priorità ai colori della stagione armocromia (filo conduttore)
     if (H.mode === 'tinta') {
-      const r = el('div', 'mk-sw-row'); r.appendChild(el('span', 'mk-sw-label', 'Tinta'));
-      HAIR_COLORS.forEach(([n, h]) => {
-        r.appendChild(swatch(h, n, (H.color || '').toLowerCase() === h.toLowerCase(), () => {
+      const season = (S.analysis && S.analysis.season) || (window.StylistaDressCode && window.StylistaDressCode.seasonOf && window.StylistaDressCode.seasonOf(S)) || null;
+      const seasonList = (season && window.StylistaMakeupEngine && window.StylistaMakeupEngine.seasonHairColors)
+        ? window.StylistaMakeupEngine.seasonHairColors(season) : [];
+      const r = el('div', 'mk-sw-row');
+      r.appendChild(el('span', 'mk-sw-label', season ? ('Tinta · ' + (season.charAt(0).toUpperCase() + season.slice(1))) : 'Tinta'));
+      // Prima i colori stagione (consigliati), poi il resto
+      const seen = new Set();
+      const ordered = [];
+      seasonList.forEach(([n, h]) => { const k = h.toLowerCase(); if (!seen.has(k)) { seen.add(k); ordered.push([n + ' ★', h, true]); } });
+      HAIR_COLORS.forEach(([n, h]) => { const k = h.toLowerCase(); if (!seen.has(k)) { seen.add(k); ordered.push([n, h, false]); } });
+      ordered.forEach(([n, h, recommended]) => {
+        const sw = swatch(h, n, (H.color || '').toLowerCase() === h.toLowerCase(), () => {
           H.color = h; H.selectedId = H.selectedId || 'color';
           renderControls(); schedule();
-        }, 'matte'));
+        }, 'matte');
+        if (recommended) sw.classList.add('mk-sw-rec');
+        r.appendChild(sw);
       });
       box.appendChild(r);
+      if (seasonList.length) {
+        const tip = el('p', 'mk-hint', '★ = consigliati dalla tua stagione armocromia (' + season + '). Gli altri restano disponibili.');
+        box.appendChild(tip);
+      }
       // Intensity
       const w = el('label', 'mk-range', '<span>Intensità tinta</span>');
       const i = el('input'); i.type = 'range'; i.min = 10; i.max = 90; i.value = H.amt;
@@ -503,9 +613,15 @@
         H.selectedId = p.id;
         H.variant = 0;
         if (H.mode !== 'tinta') H.mode = 'tinta';
-        if (!H.color) H.color = HAIR_COLORS[2][1]; // castano medio di default
-        const tintName = (HAIR_COLORS.find(x => x[1].toLowerCase() === (H.color || '').toLowerCase()) || ['Tinta scelta', ''])[0];
-        status('Stile: ' + p.name + ' · Tinta: ' + tintName + ' (è il colore applicato ai capelli sulla foto). Per cambiare anche il taglio: «Prova taglio in Studio AI».');
+        // Se lo stile ha un colore associato (es. Biondi lunghi mossi → biondo), applicalo
+        if (p.color) {
+          H.color = p.color;
+          H.amt = Math.max(H.amt || 45, 70);
+        } else if (!H.color) {
+          H.color = HAIR_COLORS[2][1];
+        }
+        const tintName = (HAIR_COLORS.find(x => x[1].toLowerCase() === (H.color || '').toLowerCase()) || [p.name, ''])[0];
+        status('Stile: ' + p.name + ' · Tinta: ' + tintName + '. Premi «✓ Applica taglio AI» per cambiare davvero taglio e lunghezza sulla foto.');
         renderControls(); schedule();
       });
       strip.appendChild(card);
@@ -532,46 +648,25 @@
       renderControls(); schedule();
       status('Stile capelli annullato.');
     });
-    const ok = el('button', 'primary mk-small', '✓ Conferma');
+    const ok = el('button', 'primary mk-small', '✓ Applica taglio AI');
     ok.type = 'button';
-    ok.addEventListener('click', () => {
+    ok.addEventListener('click', async () => {
       pushUndo(snap());
-      try {
-        S.look._hair = JSON.parse(JSON.stringify(H));
-      } catch (e) {}
-      status('Stile capelli confermato' + (H.selectedId ? ': ' + ((presets.find(p => p.id === H.selectedId) || {}).name || '') : '') + '.');
-      toast('Capelli aggiornati');
+      try { S.look._hair = JSON.parse(JSON.stringify(H)); } catch (e) {}
+      // Tinta locale subito; taglio reale via AI
       schedule();
+      await applyHaircutViaAI();
     });
     bar.appendChild(cancel); bar.appendChild(ok);
     actions.appendChild(bar);
 
     // Collegamento Capelli → Studio Genera AI
-    const aiBtn = el('button', 'secondary mk-small', 'Prova taglio in Studio AI');
+    const aiBtn = el('button', 'secondary mk-small', 'Applica taglio qui (AI)');
     aiBtn.type = 'button';
-    aiBtn.addEventListener('click', () => {
-      const preset = presets.find(p => p.id === H.selectedId);
-      const colorName = (HAIR_COLORS.find(x => x[1].toLowerCase() === (H.color || '').toLowerCase()) || [''])[0];
-      const parts = [];
-      if (preset) parts.push(preset.name + (preset.desc ? ' (' + preset.desc + ')' : ''));
-      if (H.mode === 'tinta' && colorName) parts.push('colore ' + colorName);
-      if (H.tab) parts.push('stile ' + H.tab);
-      const prompt = parts.length
-        ? ('Cambia solo l\'acconciatura della persona in: ' + parts.join(', ') + '. Mantieni viso, identità, pelle, corpo, posa, sfondo e illuminazione. Non aggiungere testo.')
-        : 'Cambia solo l\'acconciatura mantenendo viso e identità.';
-      try {
-        sessionStorage.setItem('stylista_hair_ai_prompt', prompt);
-        sessionStorage.setItem('stylista_hair_ai_flag', '1');
-      } catch (e) {}
-      status('Prompt taglio pronto. Apro lo Studio abbigliamento: carica/usa la foto e premi Genera AI.');
-      try {
-        if (typeof navigateToScreen === 'function') navigateToScreen('fitting');
-        else document.dispatchEvent(new CustomEvent('wardrobe:navigate', { detail: { screen: 'fitting' } }));
-      } catch (e2) {}
-      if (window.WardrobeNavigation) window.WardrobeNavigation.go('fitting');
-      status('Apro Studio con il prompt capelli. Premi Genera AI per applicarlo.');
-      toast('Prompt capelli pronto in Studio');
+    aiBtn.addEventListener('click', async () => {
+      await applyHaircutViaAI();
     });
+    
     actions.appendChild(aiBtn);
     box.appendChild(actions);
 

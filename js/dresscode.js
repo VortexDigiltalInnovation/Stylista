@@ -92,10 +92,43 @@
 
   /* ---------- 3. Armocromia (4 stagioni) ---------- */
   const SEASONS = {
-    inverno: { label: 'Inverno', temp: 'freddo', palette: 'nero puro, bianco ottico, blu notte, grigio antracite, borgogna, verde smeraldo, rosso ciliegia, blu reale', metals: 'argento, oro bianco, platino', neutrals: 'nero, bianco ottico e blu notte', white: 'bianco ottico' },
-    estate: { label: 'Estate', temp: 'freddo', palette: 'blu avio, grigio perla, tortora freddo, bianco latte, azzurro polvere, rosa cipria, lavanda, verde salvia', metals: 'argento satinato, oro bianco', neutrals: 'grigio antracite chiaro, blu polvere e bianco gesso', white: 'bianco latte' },
-    autunno: { label: 'Autunno', temp: 'caldo', palette: 'cammello, testa di moro, verde oliva, verde bosco, terracotta, senape, ottanio caldo, bianco panna', metals: 'oro giallo, bronzo, rame, ottone', neutrals: 'testa di moro, beige caldo e blu petrolio', white: 'panna' },
-    primavera: { label: 'Primavera', temp: 'caldo', palette: 'beige caldo, avorio, blu navy luminoso, corallo, pesca, verde mela, turchese, giallo girasole', metals: 'oro giallo lucido, oro rosa', neutrals: 'cammello chiaro, avorio e blu brillante', white: 'avorio' }
+    /* Allineato a SEASON_COLORS (makeup-engine): filo conduttore unico armocromia */
+    inverno: {
+      label: 'Inverno', temp: 'freddo', value: 'profondo', chroma: 'brillante', contrast: 'alto',
+      palette: 'nero puro, bianco ottico, blu notte, blu reale, grigio antracite, bordeaux freddo, verde smeraldo, rosso ciliegia, fucsia, magenta, prugna, viola imperiale',
+      metals: 'argento, oro bianco, platino',
+      neutrals: 'nero, bianco ottico e blu notte',
+      white: 'bianco ottico',
+      avoid: 'avorio, crema, terracotta, senape, oro giallo caldo',
+      nearFace: 'solo palette fredda e contrastata; nero e bianco ottico sono amici'
+    },
+    estate: {
+      label: 'Estate', temp: 'freddo', value: 'chiaro', chroma: 'soft', contrast: 'basso-medio',
+      palette: 'blu avio, grigio perla, tortora freddo, bianco latte, azzurro polvere, rosa antico, rosa cipria, lavanda, malva, verde salvia, menta, lilla',
+      metals: 'argento satinato, oro bianco',
+      neutrals: 'grigio perla, blu polvere e bianco latte',
+      white: 'bianco latte',
+      avoid: 'arancio, senape, oro giallo acceso, nero puro, fucsia acceso',
+      nearFace: 'toni soft e polverosi; evita contrasti netti e caldi'
+    },
+    autunno: {
+      label: 'Autunno', temp: 'caldo', value: 'profondo', chroma: 'soft', contrast: 'medio-basso',
+      palette: 'cammello, testa di moro, verde oliva, verde bosco, terracotta, ruggine, senape, ottanio caldo, bianco panna, cioccolato, mattone, bordeaux caldo, oro',
+      metals: 'oro giallo, bronzo, rame, ottone',
+      neutrals: 'testa di moro, beige caldo e blu petrolio',
+      white: 'panna',
+      avoid: 'bianco ottico, nero puro, fucsia, pastelli freddi, argento freddo',
+      nearFace: 'toni caldi e terrosi; nero solo lontano dal viso se necessario'
+    },
+    primavera: {
+      label: 'Primavera', temp: 'caldo', value: 'chiaro', chroma: 'brillante', contrast: 'medio-alto',
+      palette: 'beige caldo, avorio, blu navy luminoso, corallo, pesca, albicocca, verde mela, verde prato, turchese, giallo luminoso, aqua, salmone, cammello chiaro',
+      metals: 'oro giallo lucido, oro rosa',
+      neutrals: 'cammello chiaro, avorio e blu brillante',
+      white: 'avorio',
+      avoid: 'nero assoluto, grigio antracite, pastelli freddi, bordeaux scuro',
+      nearFace: 'toni caldi e luminosi; nero assoluto da evitare vicino al viso'
+    }
   };
   // [espressione, {stagione: affinità 0-1}] — la prima riga che corrisponde vince
   const COLOR_MAP = [
@@ -266,7 +299,7 @@
     const season = seasonOf(profile);
     if (season) {
       const s = SEASONS[season];
-      lines.push('ARMOCROMIA ' + s.label.toUpperCase() + ': palette ' + s.palette + '. Metalli: ' + s.metals + '. Vicino al viso (camicie, giacche, cravatte, sciarpe, foulard) usa solo colori della palette; un capo fuori palette è ammesso solo nella parte bassa del corpo se la parte alta è in palette. Neutri formali: ' + s.neutrals + '.' + (season !== 'inverno' ? ' Il nero puro è solo per l\u2019Inverno: se serve, inserisci vicino al viso un punto di bianco (' + s.white + ').' : ''));
+      lines.push('ARMOCROMIA ' + s.label.toUpperCase() + ' (temp ' + s.temp + ', valore ' + s.value + ', chroma ' + s.chroma + '): palette ' + s.palette + '. Metalli: ' + s.metals + '. Vicino al viso (camicie, giacche, cravatte, sciarpe, foulard) usa solo colori della palette; un capo fuori palette è ammesso solo nella parte bassa del corpo se la parte alta è in palette. Neutri formali: ' + s.neutrals + '. Evita: ' + (s.avoid || '—') + '.' + (season !== 'inverno' ? ' Il nero puro è solo per l\u2019Inverno: se serve, inserisci vicino al viso un punto di bianco (' + s.white + ').' : '') + (s.nearFace ? ' Nota: ' + s.nearFace + '.' : ''));
     }
     lines.push('LIVELLO TERMICO (Guida Catalogazione): 1 >28°C, 2 22-28°C, 3 15-22°C, 4 5-15°C, 5 <5°C. Rispetta il campo warmth_level in base alla temperatura e costruisci il layering base → mid-layer → outer-layer (layering_role).');
     return lines.join('\n');
@@ -350,6 +383,83 @@
     } catch (e) { return null; }
   };
   window.StylistaDressCode = { CODES, SEASONS, detect, check, itemFits, colorWeight, colorFit, colorNotes, seasonOf, promptFor, thermalForTemp, isNearFace };
+
+  /**
+   * FILO CONDUTTORE UNICO (ispirato a Cladwell / Acloset / app armocromia IT):
+   * Un solo contesto guida abiti, trucco e capelli.
+   * Pilastri: armocromia (stagione) + silhouette + occasione/dress code.
+   * Tutto il resto (armadio, studio, shopping) legge da qui.
+   */
+  function getThread(extra) {
+    extra = extra || {};
+    const profile = (typeof state !== 'undefined' && state.profile) || null;
+    let season = seasonOf(profile);
+    if (!season || season === 'non_definita') {
+      const face = profile && profile.face;
+      if (face && face.season) season = face.season;
+    }
+    if (!season || season === 'non_definita') season = null;
+    const S = season ? SEASONS[season] : null;
+    const body = (profile && profile.body_shape && profile.body_shape !== 'non_definita')
+      ? profile.body_shape
+      : (profile && profile.body && profile.body.body_shape) || null;
+    const fit = (profile && profile.fit_preference) || 'regular';
+    const occasionRaw = extra.occasion
+      || (document.getElementById('homeOccasionInput') || {}).value
+      || (document.getElementById('occasionInput') || {}).value
+      || (document.getElementById('makeupEvent') || {}).value
+      || '';
+    const det = detect(occasionRaw);
+    const Eng = typeof window !== 'undefined' ? window.StylistaMakeupEngine : null;
+    const sc = (Eng && Eng.SEASON_COLORS && season) ? Eng.SEASON_COLORS[season] : null;
+    const rules = Array.isArray(profile && profile.styling_rules) ? profile.styling_rules.slice(0, 6) : [];
+    if (S && !rules.length) {
+      rules.push('Palette ' + S.label + ': ' + S.palette);
+      rules.push('Metalli: ' + S.metals);
+    }
+    return {
+      ready: !!(season || body || det.known),
+      profile,
+      season: season || null,
+      seasonLabel: S ? S.label : null,
+      temp: S ? S.temp : null,
+      palette: S ? S.palette : (sc && sc.clothing) || null,
+      metals: S ? S.metals : (sc && sc.metals) || null,
+      neutrals: S ? S.neutrals : null,
+      white: S ? S.white : null,
+      avoid: S ? S.avoid : (sc && sc.avoid) || null,
+      body_shape: body,
+      fit_preference: fit,
+      face: (profile && profile.face) || null,
+      bodyMetrics: (profile && profile.body) || null,
+      occasion: det,
+      occasionText: occasionRaw,
+      styling_rules: rules,
+      makeupNote: sc ? sc.makeupNote : null,
+      hairNames: sc && sc.hairNames ? sc.hairNames : [],
+      // helper per ranking locale capi
+      scoreItem(it) {
+        if (!it) return 0.5;
+        let s = 0.5;
+        if (season) s = colorFit(it.primary_color, season);
+        if (det.known) {
+          try { if (itemFits(it, det)) s += 0.08; else s -= 0.05; } catch (e) {}
+        }
+        const bs = Number(it.body_suitability_score);
+        if (!Number.isNaN(bs)) s += (bs - 5) * 0.03;
+        return Math.max(0, Math.min(1.2, s));
+      },
+      summaryLine() {
+        const parts = [];
+        if (S) parts.push('Armocromia ' + S.label);
+        if (body) parts.push('silhouette ' + body);
+        if (det.known) parts.push(det.label || det.id);
+        return parts.length ? parts.join(' · ') : 'Imposta il profilo (foto) per attivare il filo unico';
+      }
+    };
+  }
+  window.StylistaThread = { get: getThread, SEASONS };
+  window.stylistaGetThread = getThread;
 
   /* Indicatore del codice sotto il campo occasione (Home e Stylist) */
   function badge() {

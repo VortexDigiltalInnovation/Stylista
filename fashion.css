@@ -777,3 +777,14 @@ p.sub+button,p.sub+.card-actions{margin-top:.35rem}
 .mk-recipe-box{margin:.6rem 0 1rem;padding:.75rem .9rem;border:1px solid var(--hair);border-radius:12px;background:var(--surface)}
 .mk-recipe-box h4{margin:0 0 .4rem;font-size:.92rem;font-weight:600}
 .mk-recipe-list{margin:0}
+
+/* Swatch consigliati dalla stagione armocromia */
+.mk-sw-rec{box-shadow:0 0 0 2px var(--gold);position:relative}
+.mk-sw-rec::after{content:"★";position:absolute;top:-6px;right:-4px;font-size:10px;color:var(--gold);text-shadow:0 0 2px #000}
+.mk-hint{font-size:.72rem;color:var(--muted);margin:.35rem 0 .2rem}
+
+
+/* Filo unico di stile (home) */
+.thread-card{margin:.75rem 0 1rem;padding:.85rem 1rem;border:1px solid var(--hair);border-radius:14px;background:var(--surface)}
+.thread-card h3{letter-spacing:.02em}
+.thread-card .badge{font-size:.72rem}

@@ -236,7 +236,8 @@
       MODEL: 'wardrobe_mvp_model',
       PROFILE: 'wardrobe_mvp_profile',
       WARDROBE: 'wardrobe_mvp_wardrobe_meta',
-      SAVED_OUTFITS: 'wardrobe_mvp_saved_outfits'
+      SAVED_OUTFITS: 'wardrobe_mvp_saved_outfits',
+      AI_CONSENT: 'stylista_ai_consent_v1'
     };
 
     let state = {
@@ -1701,7 +1702,7 @@ async function perceptualHash(dataUrl) {
       const rules = Array.isArray(raw?.styling_rules)
         ? raw.styling_rules.map(r => String(r || '').trim()).filter(Boolean)
         : [];
-      return {
+      const out = {
         body_shape: String(raw?.body_shape || 'non_definita').trim(),
         color_season: String(raw?.color_season || 'non_definita').trim(),
         fit_preference: String(raw?.fit_preference || fallbackFitPref || 'regular').trim(),
@@ -1709,6 +1710,8 @@ async function perceptualHash(dataUrl) {
         styling_rules: rules,
         profileSource: sourceLabel || ''
       };
+      if (raw && raw.face && typeof raw.face === 'object') out.face = raw.face;
+      return out;
     }
 
     async function analyzeProfileWithFreeCollab({ prompt, dataUrl, responseSchema, fallbackFitPref, onProgress }) {
@@ -2376,10 +2379,23 @@ Restituisci JSON con "missing_items_note" e "outfits" (max 2 elementi, ciascuno 
       const pre = document.getElementById('profileJson');
       if (!state.profile) {
         card.style.display = 'none';
+        try { renderThreadCard(); } catch (e) {}
         return;
       }
       card.style.display = 'block';
       const p = state.profile;
+      const face = p.face || {};
+      const body = p.body || {};
+      const faceBadges = [
+        face.shape && `Viso: ${face.shape}`,
+        face.undertone && `Sottotono: ${face.undertone}`,
+        face.contrast && `Contrasto: ${face.contrast}`,
+        face.eyeShape && `Occhi: ${face.eyeShape}`,
+        face.lipFullness && `Labbra: ${face.lipFullness}`,
+        face.hairValue && `Capelli: ${face.hairValue}/${face.hairTemp || ''}`,
+        body.body_shape && `Pose: ${body.body_shape} (${Math.round((body.confidence || 0) * 100)}%)`,
+        body.ratios && `S/F ${body.ratios.shoulderToHip}`
+      ].filter(Boolean);
       summary.innerHTML = `
         <div>
           <span class="badge">Morfologia: ${escapeHtml(p.body_shape || '-')}</span>
@@ -2387,32 +2403,142 @@ Restituisci JSON con "missing_items_note" e "outfits" (max 2 elementi, ciascuno 
           <span class="badge">Fit: ${escapeHtml(p.fit_preference || '-')}</span>
           ${p.profileSource ? `<span class="badge badge-shift">${escapeHtml(p.profileSource)}</span>` : ''}
         </div>
+        ${faceBadges.length ? `<div style="margin-top:6px">${faceBadges.map(b => `<span class="badge">${escapeHtml(b)}</span>`).join(' ')}</div>` : ''}
         <p style="margin-top:8px; font-size:0.9rem;">${escapeHtml(p.summary || '')}</p>
         ${Array.isArray(p.styling_rules) && p.styling_rules.length
           ? `<ul style="margin:8px 0 0 18px; font-size:0.86rem; color:#cbd5e1;">${p.styling_rules.map(r => `<li>${escapeHtml(r)}</li>`).join('')}</ul>`
           : ''}
       `;
       pre.textContent = JSON.stringify(p, null, 2);
+      try { renderThreadCard(); } catch (e) {}
     }
+
+    function renderThreadCard() {
+      const sum = document.getElementById('threadSummary');
+      const badges = document.getElementById('threadBadges');
+      if (!sum || !badges) return;
+      const t = (window.stylistaGetThread && window.stylistaGetThread()) || {};
+      sum.textContent = (t.summaryLine && t.summaryLine()) || 'Un solo profilo guida colori, abiti, trucco e capelli.';
+      const bits = [];
+      if (t.seasonLabel) bits.push(['Armocromia', t.seasonLabel]);
+      if (t.body_shape) bits.push(['Silhouette', t.body_shape]);
+      if (t.fit_preference) bits.push(['Fit', t.fit_preference]);
+      if (t.metals) bits.push(['Metalli', t.metals.split(',')[0].trim()]);
+      if (t.occasion && t.occasion.known) bits.push(['Codice', t.occasion.label || t.occasion.id]);
+      badges.innerHTML = bits.map(([k,v]) => '<span class="badge">' + k + ': ' + String(v) + '</span>').join('');
+      if (!t.ready) {
+        sum.textContent = 'Filo non attivo: apri Profilo, carica una foto (viso o figura intera) e analizza. Poi abiti, trucco e capelli useranno la stessa stagione e silhouette.';
+      }
+    }
+
 
     document.getElementById('analyzeProfileBtn').addEventListener('click', async () => {
       const statusEl = document.getElementById('profileStatus');
       const fileInput = document.getElementById('profilePhotoInput');
       const file = fileInput.files[0];
       if (!file) {
-        setStatus(statusEl, 'Seleziona una foto a figura intera.', 'err');
+        setStatus(statusEl, 'Seleziona una foto (viso o figura intera).', 'err');
         return;
       }
 
       const btn = document.getElementById('analyzeProfileBtn');
       btn.disabled = true;
-      setStatus(statusEl, 'Analisi della silhouette e dei colori in corso...');
+      const fitPref = document.getElementById('fitPrefSelect')?.value || 'regular';
+      const bodySelect = document.getElementById('bodyShapeSelect');
+      const bodyFromUser = bodySelect && bodySelect.value && bodySelect.value !== 'auto' ? bodySelect.value : null;
+      const height = document.getElementById('heightInput')?.value || '';
+      const notes = document.getElementById('notesInput')?.value || '';
+      const preferLocal = true; // local-first: regole interne prima di tutto
 
       try {
-        const dataUrl = await fileToResizedDataUrl(file, 900, 0.8);
-        const height = document.getElementById('heightInput').value || 'non specificata';
-        const fitPref = document.getElementById('fitPrefSelect').value;
-        const notes = document.getElementById('notesInput').value || 'nessuna';
+        setStatus(statusEl, 'Analisi locale in corso (volto + postura)...');
+        const dataUrl = await fileToResizedDataUrl(file, 960, 0.88);
+
+        let localProfile = null;
+        let faceOk = false;
+        let bodyOk = false;
+        let faceAnalysis = null;
+        let bodyAnalysis = null;
+
+        try {
+          const img = await new Promise((resolve, reject) => {
+            const i = new Image();
+            i.onload = () => resolve(i);
+            i.onerror = reject;
+            i.src = dataUrl;
+          });
+          const canvas = document.createElement('canvas');
+          canvas.width = img.naturalWidth || img.width;
+          canvas.height = img.naturalHeight || img.height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0);
+          const Eng = window.StylistaMakeupEngine;
+
+          // 1a) Volto
+          if (Eng && Eng.detect && Eng.analyze) {
+            try {
+              const det = await Eng.detect(canvas, msg => setStatus(statusEl, msg || 'Rilevamento volto...'));
+              if (det && det.landmarks && det.landmarks.length >= 468) {
+                const pts = Eng.toPixels ? Eng.toPixels(det.landmarks, canvas.width, canvas.height) : det.landmarks;
+                faceAnalysis = Eng.analyze(canvas, pts);
+                faceOk = true;
+                setStatus(statusEl, 'Volto ok · stagione ' + (faceAnalysis.season || '') + ' · forma ' + (faceAnalysis.shape || '') + '. Cerco postura…');
+              }
+            } catch (faceErr) {
+              console.warn('Analisi locale volto non riuscita:', faceErr);
+            }
+          }
+
+          // 1b) Corpo con MediaPipe Pose
+          if (Eng && Eng.detectPose && Eng.analyzeBody) {
+            try {
+              const poseDet = await Eng.detectPose(canvas, msg => setStatus(statusEl, msg || 'Rilevamento postura…'));
+              if (poseDet && poseDet.landmarks) {
+                bodyAnalysis = Eng.analyzeBody(poseDet.landmarks, canvas.width, canvas.height);
+                if (bodyAnalysis && bodyAnalysis.body_shape) {
+                  bodyOk = true;
+                  setStatus(statusEl, 'Postura ok · silhouette ' + bodyAnalysis.body_shape + ' (conf. ' + Math.round((bodyAnalysis.confidence || 0) * 100) + '%)');
+                }
+              }
+            } catch (poseErr) {
+              console.warn('Analisi Pose non riuscita:', poseErr);
+            }
+          }
+
+          if (Eng && Eng.buildLocalProfile && (faceOk || bodyOk || bodyFromUser)) {
+            localProfile = Eng.buildLocalProfile(faceAnalysis, {
+              body_shape: bodyFromUser || (bodyAnalysis && bodyAnalysis.body_shape) || 'non_definita',
+              body: bodyAnalysis,
+              fit_preference: fitPref
+            });
+          }
+        } catch (localErr) {
+          console.warn('Pipeline locale non riuscita:', localErr);
+        }
+
+        // 2) Se abbiamo abbastanza dati locali e non forziamo AI, salva
+        const forceAi = document.getElementById('profileForceAi')?.checked;
+        const localEnough = localProfile && (faceOk || bodyOk || bodyFromUser);
+        if (localEnough && !forceAi) {
+          if (height) localProfile.summary += ' Altezza dichiarata: ' + height + ' cm.';
+          if (notes) localProfile.summary += ' Note: ' + notes + '.';
+          state.profile = localProfile;
+          localStorage.setItem(LS_KEYS.PROFILE, JSON.stringify(localProfile));
+          renderProfile();
+          const bodyLabel = bodyFromUser
+            ? bodyFromUser + ' (scelta da te)'
+            : (bodyOk ? (bodyAnalysis.body_shape + ' via Pose') : 'non classificata');
+          setStatus(statusEl,
+            'Profilo salvato in locale · volto: ' + (faceOk ? 'sì' : 'no') +
+            ' · corpo: ' + bodyLabel +
+            ' · armocromia: ' + (localProfile.color_season || '—') + '.', 'ok');
+          return;
+        }
+
+        // 3) Fallback / arricchimento AI solo se necessario o richiesto
+        setStatus(statusEl, localEnough
+          ? 'Arricchimento con AI (richiesto o dati locali incompleti)...'
+          : 'Dati locali insufficienti: analisi AI…');
 
         const schema = {
           type: 'OBJECT',
@@ -2426,28 +2552,49 @@ Restituisci JSON con "missing_items_note" e "outfits" (max 2 elementi, ciascuno 
           required: ['body_shape', 'color_season', 'fit_preference', 'summary', 'styling_rules']
         };
 
-        const prompt = `Analizza questa foto a figura intera per creare un profilo di consulenza abbigliamento pratico e diretto.
-Altezza: ${height} cm. Vestibilità preferita: ${fitPref}. Note: ${notes}.
-Restituisci un oggetto JSON con:
-- body_shape (es. triangolo_inverso, triangolo, rettangolo, ovale, clessidra)
-- color_season (es. autunno_profondo, inverno_freddo, primavera_calda, estate_morbida)
+        const seasonHint = localProfile ? localProfile.color_season : '';
+        const prompt = `Analizza questa foto per un profilo di consulenza stile.
+Altezza: ${height || 'non specificata'} cm. Vestibilità preferita: ${fitPref}. Note: ${notes || 'nessuna'}.
+${seasonHint ? 'Stagione armocromia già stimata localmente: ' + seasonHint + ' (rispettala se coerente).' : ''}
+Restituisci JSON con:
+- body_shape (clessidra, triangolo, triangolo_inverso, rettangolo, ovale, mela)
+- color_season (primavera, estate, autunno, inverno — usa solo queste quattro)
 - fit_preference
-- summary (sintesi oggettiva in 2 frasi)
-- styling_rules (array di 3-4 regole concrete su tagli, volumi e colori).`;
+- summary (2 frasi oggettive)
+- styling_rules (3-5 regole concrete su tagli, volumi e colori vicino al viso).`;
 
-        const { profile: profileData, usedFallback, preSynthesisSummary } = await analyzeProfileWithFreeCollab({
+        const { profile: aiProfile, usedFallback, preSynthesisSummary } = await analyzeProfileWithFreeCollab({
           prompt,
           dataUrl,
           responseSchema: schema,
           fallbackFitPref: fitPref,
           onProgress: (msg) => setStatus(statusEl, msg)
         });
+
+        // Unisci: prioritizza metriche locali (volto + Pose) se presenti
+        let profileData = aiProfile;
+        if (localProfile) {
+          profileData = {
+            ...aiProfile,
+            color_season: localProfile.color_season || aiProfile.color_season,
+            face: localProfile.face,
+            body: localProfile.body || undefined,
+            body_shape: bodyFromUser || (localProfile.body && localProfile.body.body_shape) || aiProfile.body_shape || localProfile.body_shape,
+            styling_rules: [
+              ...(localProfile.styling_rules || []).slice(0, 5),
+              ...(aiProfile.styling_rules || []).slice(0, 3)
+            ].slice(0, 10),
+            summary: (localProfile.summary || '') + ' ' + (aiProfile.summary || ''),
+            profileSource: 'Locale (volto/Pose) + AI (' + (aiProfile.profileSource || 'AI') + ')'
+          };
+        }
+
         state.profile = profileData;
         localStorage.setItem(LS_KEYS.PROFILE, JSON.stringify(profileData));
         renderProfile();
         const extra = usedFallback ? ' (con qualche errore parziale gestito)' : '';
         const preBlock = preSynthesisSummary ? `\nRisposte pre-sintesi:\n${preSynthesisSummary}` : '';
-        setStatus(statusEl, `Profilo fisico salvato · ${profileData.profileSource || 'AI'}${extra}.${preBlock}`, 'ok');
+        setStatus(statusEl, `Profilo salvato · ${profileData.profileSource || 'AI'}${extra}.${preBlock}`, 'ok');
       } catch (err) {
         setStatus(statusEl, 'Errore: ' + err.message, 'err');
       } finally {
@@ -3448,19 +3595,76 @@ Restituisci un JSON con:
       }
     });
 
-    document.getElementById('generateOutfitBtn').addEventListener('click', async () => {
+    
+    /** Outfit locali dal filo unico (armocromia + silhouette + occasione), senza AI. */
+    function buildLocalOutfits(eligible, occasion, weather) {
+      const thread = (window.stylistaGetThread && window.stylistaGetThread({ occasion: occasion || '' })) || {};
+      const score = (it) => (thread.scoreItem ? thread.scoreItem(it) : 0.5);
+      const byCat = (c) => eligible.filter(it => {
+        const cat = (window.stylistaInferCategory && window.stylistaInferCategory(String(it.sub_category || ''))) || it.category;
+        return cat === c || it.category === c;
+      }).slice().sort((a, b) => score(b) - score(a));
+      const tops = byCat('top');
+      const bottoms = byCat('bottom');
+      const shoes = byCat('shoes');
+      const full = byCat('full_body');
+      const outer = byCat('outerwear');
+      const outfits = [];
+      const used = new Set();
+      const push = (items, title, why) => {
+        const ids = items.filter(Boolean).map(i => i.id);
+        if (ids.length < 1) return;
+        const key = ids.slice().sort().join('|');
+        if (used.has(key)) return;
+        used.add(key);
+        const avg = items.filter(Boolean).reduce((s, it) => s + score(it), 0) / items.filter(Boolean).length;
+        outfits.push({
+          title: title,
+          item_ids: ids,
+          rationale: why,
+          layering_and_shift_note: (thread.summaryLine && thread.summaryLine()) || '',
+          score: Math.round(avg * 100) / 100,
+          source: 'Filo locale (armocromia + dress code)'
+        });
+      };
+      if (full[0]) push([full[0], shoes[0]], 'Look unico', 'Monopezzo prioritario per occasione e palette.');
+      if (full[1]) push([full[1], shoes[1] || shoes[0]], 'Alternativa monopezzo', 'Seconda scelta monopezzo sul filo colore.');
+      for (let i = 0; i < Math.min(3, tops.length); i++) {
+        for (let j = 0; j < Math.min(3, bottoms.length); j++) {
+          if (outfits.length >= 4) break;
+          const sh = shoes[i % Math.max(1, shoes.length)] || shoes[0];
+          const ot = outer[0] && score(outer[0]) > 0.55 ? outer[0] : null;
+          push([tops[i], bottoms[j], sh, ot].filter(Boolean),
+            'Coordinato ' + (outfits.length + 1),
+            'Abbinamento locale: colori e formalità allineati al filo di stile.');
+        }
+      }
+      outfits.sort((a, b) => (b.score || 0) - (a.score || 0));
+      return {
+        outfits: outfits.slice(0, 2),
+        summary: 'Proposte locali dal filo unico' + (thread.seasonLabel ? ' · ' + thread.seasonLabel : '') + (thread.body_shape ? ' · ' + thread.body_shape : ''),
+        source: 'local'
+      };
+    }
+
+    function aiReadySilent() {
+      const box = document.getElementById('allowAiTransfer');
+      if (box && !box.checked) {
+        const denied = localStorage.getItem(LS_KEYS.AI_CONSENT) === '0';
+        const hasKeys = Boolean(state.apiKey || state.openRouterKey || state.groqKey || state.aiProxyToken || (typeof hasProxy === 'function' && hasProxy()));
+        if (!denied && hasKeys) {
+          box.checked = true;
+          try { localStorage.setItem(LS_KEYS.AI_CONSENT, '1'); } catch (e) {}
+        }
+      }
+      return !!(box && box.checked) && navigator.onLine !== false && Boolean(
+        state.apiKey || state.openRouterKey || state.groqKey || state.aiProxyToken || (typeof hasProxy === 'function' && hasProxy())
+      );
+    }
+
+document.getElementById('generateOutfitBtn').addEventListener('click', async () => {
       if(state.weatherSnapshot){try{applyWeatherWindow();}catch(e){setStatus(document.getElementById('outfitStatus'),e.message,'err');return;}}
       const statusEl = document.getElementById('outfitStatus');
-      const hasAnyAi = Boolean(
-        hasProxy() ||
-        (apiKeyInput.value.trim() || state.apiKey) ||
-        (openRouterKeyInput.value.trim() || state.openRouterKey) ||
-        (groqKeyInput.value.trim() || state.groqKey)
-      );
-      if (!hasAnyAi) {
-        setStatus(statusEl, 'Inserisci almeno una chiave API (OpenRouter, Groq o Gemini).', 'err');
-        return;
-      }
       if (!state.wardrobe.length) {
         setStatus(statusEl, 'Aggiungi prima almeno 2-3 capi nella scheda Armadio.', 'err');
         return;
@@ -3492,6 +3696,26 @@ Restituisci un JSON con:
       setStatus(statusEl, 'Elaborazione abbinamenti in corso...');
 
       try {
+        // 1) Proposte locali immediate (filo unico)
+        const localPack = buildLocalOutfits(eligibleWardrobe, occasion, weather);
+        if (localPack.outfits && localPack.outfits.length) {
+          const ctxLocal = { occasion, weather, upcomingWeather };
+          state.lastGeneratedOutfits = localPack.outfits;
+          state.lastOutfitContext = ctxLocal;
+          renderGeneratedOutfits(localPack.outfits, ctxLocal);
+          setStatus(statusEl, localPack.summary + ' (' + localPack.outfits.length + ' outfit).', 'ok');
+        }
+
+        // 2) AI automatica e silenziosa se pronta (niente permessi extra)
+        if (!aiReadySilent()) {
+          if (!(localPack.outfits && localPack.outfits.length)) {
+            setStatus(statusEl, 'Nessun abbinamento locale sufficiente. Configura le chiavi AI una volta nelle Impostazioni: poi interverrà da sola.', 'err');
+          }
+          return;
+        }
+
+        setStatus(statusEl, (localPack.outfits && localPack.outfits.length ? 'Raffinamento automatico AI…' : 'Generazione AI in corso…'));
+
         const compactWardrobe = window.stylistaFormalFilter(eligibleWardrobe, window.stylistaOccasionLevel(occasion)).map(({ imageDataUrl, imageId, ...rest }) => rest);
         const schema = {
           type: 'OBJECT',
@@ -3574,13 +3798,31 @@ ${window.stylistaShoppingPrompt ? window.stylistaShoppingPrompt(occasion) : ''}
     });
 
 
-    document.getElementById('allowAiTransfer').checked = false;
+    // Consenso AI: persistente e automatico se ci sono chiavi (nessun permesso extra a ogni azione)
+    (function initAiConsent() {
+      const box = document.getElementById('allowAiTransfer');
+      if (!box) return;
+      const stored = localStorage.getItem(LS_KEYS.AI_CONSENT);
+      const hasKeys = Boolean(state.apiKey || state.openRouterKey || state.groqKey || state.aiProxyToken || hasProxy());
+      if (stored === '1' || (stored !== '0' && hasKeys)) {
+        box.checked = true;
+        try { localStorage.setItem(LS_KEYS.AI_CONSENT, '1'); } catch (e) {}
+      } else if (stored === '0') {
+        box.checked = false;
+      } else {
+        box.checked = hasKeys;
+      }
+      box.addEventListener('change', () => {
+        try { localStorage.setItem(LS_KEYS.AI_CONSENT, box.checked ? '1' : '0'); } catch (e) {}
+      });
+    })();
     document.getElementById('forgetKeysBtn').addEventListener('click', () => {
       [LS_KEYS.API_KEY, LS_KEYS.OPENROUTER_KEY, LS_KEYS.GROQ_KEY].forEach(k => localStorage.removeItem(k));
       state.apiKey = state.openRouterKey = state.groqKey = '';
       state.aiProxyToken = ''; try { localStorage.removeItem('stylista_proxy_token'); if (window.StylistaSecure) window.StylistaSecure.disableBiometric(); } catch (e) {}
       apiKeyInput.value = openRouterKeyInput.value = groqKeyInput.value = '';
       document.getElementById('allowAiTransfer').checked = false;
+      try { localStorage.setItem(LS_KEYS.AI_CONSENT, '0'); } catch (e) {}
       updateKeyStatusSummary();
       document.getElementById('privacyStatus').textContent = 'Chiavi rimosse dal browser. Le chiavi non sono state revocate presso i fornitori.';
     });
@@ -4702,7 +4944,7 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
       document.getElementById('uiConnectionBadge').textContent=!navigator.onLine?'Offline · archivio locale disponibile':configured.length?configured.length+' fornitori configurati · '+configured.join(' + '):'Configura le AI per iniziare';
       renderConnectionHealth();
     }
-    document.getElementById('connectionCancel').addEventListener('click',()=>{aiCancelGeneration++;for(const controller of aiControllers)controller.abort();while(aiWaiting.length)aiWaiting.shift()();document.getElementById('allowAiTransfer').checked=false;renderConnectionHealth();});
+    document.getElementById('connectionCancel').addEventListener('click',()=>{aiCancelGeneration++;for(const controller of aiControllers)controller.abort();while(aiWaiting.length)aiWaiting.shift()();document.getElementById('allowAiTransfer').checked=false;try{localStorage.setItem(LS_KEYS.AI_CONSENT,'0');}catch(e){}renderConnectionHealth();});
     document.getElementById('uiConnectionSetup').addEventListener('click',()=>navigateToScreen('settings'));
     [apiKeyInput,groqKeyInput,openRouterKeyInput].forEach(input=>input.addEventListener('input',refreshConnectionBadge));
     window.addEventListener('online',refreshConnectionBadge);window.addEventListener('offline',refreshConnectionBadge);
@@ -4864,53 +5106,65 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
       return {evento:document.getElementById('makeupEvent').value.trim().slice(0,180),outfit:items,profilo:prof?{forma:prof.body_shape,armocromia:prof.color_season,preferenze:prof.fit_preference,gender:prof.gender,note:String(prof.summary||'').slice(0,300)}:null};
     }
     function suggestMakeupLook(){
-      const context=getMakeupContext(),event=context.evento.toLowerCase(),colors=context.outfit.map(item=>item.colore).join(' ').toLowerCase();
-      let palette='nude',strength='normal',reason='Una base neutra lascia spazio ai colori dell\u2019abbigliamento.';
-      if(/rosa|ros[ée]|lilla|viola|lavanda|blu|azzurr/.test(colors)){palette='rose';reason='Propongo una palette rosata come richiamo ai toni presenti nell\u2019outfit.';}
-      if(/arancion|corallo|pesca|terracotta|beige|marron|cammello|ocra/.test(colors)){palette='peach';reason='Propongo toni pesca per riprendere i colori caldi indicati nei capi.';}
-      if(/rosso|fucsia|multicolor|fantasia/.test(colors)){palette='nude';reason='L\u2019outfit ha colori decisi: propongo un trucco più discreto, senza aggiungere un altro colore dominante.';}
-      if(/ufficio|lavoro|colloquio|universit|giorno|quotidian|cerimonia.*giorno/.test(event)){strength='soft';}
-      if(/sera|elegante|gala|cocktail|festa|discoteca/.test(event)){strength='bold';if(palette==='rose'||/nero|argento|grigio/.test(colors)){palette='plum';reason='Per l\u2019occasione serale propongo toni prugna come accento, mantenendo gli altri colori coordinati.';}}
-      if(/sport|palestra|allenamento/.test(event)){palette='nude';strength='soft';reason='Propongo una simulazione molto leggera; puoi anche lasciare il viso senza effetti.';}
-      // Roadmap Fase 4: tessuti dell'outfit influenzano finish suggerito
-      try{
-        const mats=(window.StylistaSessionLook&&window.StylistaSessionLook.outfitMaterials)||[];
-        const matStr=mats.join(' ').toLowerCase();
-        if(/seta|satin|velluto|silk|shiny|luminos|metall/.test(matStr)){
-          reason+=' Tessuti lucidi rilevati: privilegio finish satinato/lucido.';
-        }else if(/lino|cotone|lana|opac|matte|denim/.test(matStr)){
-          reason+=' Tessuti opachi rilevati: privilegio finish matto/velato.';
+      const context = getMakeupContext();
+      const thread = (window.stylistaGetThread && window.stylistaGetThread({ occasion: context.evento })) || {};
+      const Eng = window.StylistaMakeupEngine;
+      const box = document.getElementById('makeupRecommendation');
+      const applyBtn = document.getElementById('makeupApplySuggestion');
+      const recipe = document.getElementById('makeupRecipe');
+      if (!box) return;
+
+      // Occasione → codice dress code semplificato
+      const ev = (context.evento || '').toLowerCase();
+      let codeId = 'smart_casual';
+      if (/sera|gala|black.?tie|elegante/.test(ev)) codeId = 'cocktail';
+      else if (/ufficio|lavoro|business|colloquio/.test(ev)) codeId = 'business_casual';
+      else if (/sport|palestra|allenamento/.test(ev)) codeId = 'sport';
+      else if (/cerimonia|matrimonio|cocktail/.test(ev)) codeId = 'cocktail';
+      else if (/casual|quotidiano|giorno/.test(ev)) codeId = 'casual';
+
+      const season = thread.season || (context.profilo && context.profilo.armocromia) || 'autunno';
+      let rec = null;
+      if (Eng && Eng.recommend) {
+        rec = Eng.recommend(
+          { season: season, undertone: (thread.face && thread.face.undertone) || null },
+          { codeId: codeId, season: season, evening: /sera|gala|cocktail|festa/.test(ev) }
+        );
+      }
+
+      const sc = Eng && Eng.SEASON_COLORS ? Eng.SEASON_COLORS[season] : null;
+      const rules = (thread.styling_rules || []).slice(0, 3);
+      let html = '';
+      if (rec) {
+        const look = rec.look || {};
+        html += '<p><strong>' + (rec.label || 'Look') + '</strong> · ' + (thread.seasonLabel || season) + '</p>';
+        html += '<p class="sub">' + (rec.reason || '') + '</p>';
+        if (sc && sc.makeupNote) html += '<p class="sub">' + sc.makeupNote + '</p>';
+        if (rules.length) html += '<ul class="sub">' + rules.map(r => '<li>' + r + '</li>').join('') + '</ul>';
+        makeupCurrentSuggestion = { look: look, season: season, thread: thread.summaryLine && thread.summaryLine() };
+        if (applyBtn) applyBtn.disabled = false;
+        if (recipe) {
+          recipe.hidden = false;
+          recipe.innerHTML = '<h4>Ricetta dal filo unico</h4><ul class="mk-recipe-list">' +
+            '<li>Stagione: <b>' + (thread.seasonLabel || season) + '</b></li>' +
+            (thread.body_shape ? '<li>Silhouette: <b>' + thread.body_shape + '</b></li>' : '') +
+            (thread.metals ? '<li>Metalli: ' + thread.metals + '</li>' : '') +
+            (look.lips ? '<li>Labbra: ' + (look.lips.color || '') + '</li>' : '') +
+            (look.shadow ? '<li>Occhi: ' + (look.shadow.color || '') + '</li>' : '') +
+            (look.blush ? '<li>Blush: ' + (look.blush.color || '') + '</li>' : '') +
+            '</ul>';
         }
-        if(window.StylistaSessionLook){
-          window.StylistaSessionLook.occasion=context.evento||'';
-          window.StylistaSessionLook.outfitColors=context.outfit.map(o=>o.colore).filter(Boolean);
-          window.StylistaSessionLook.makeupPalette=palette;
-          window.StylistaSessionLook.makeupStrength=strength;
-        }
-      }catch(e){}
-      const names={nude:'Nude',rose:'Rosé',peach:'Pesca',plum:'Prugna'};
-      makeupCurrentSuggestion={palette,strength,reason};
-      const box=document.getElementById('makeupRecommendation');box.replaceChildren();
-      const title=document.createElement('h3');title.textContent=names[palette]+' · '+(strength==='soft'?'delicato':strength==='bold'?'più intenso':'equilibrato');box.append(title);
-      const description=document.createElement('p');description.textContent=reason+' È una proposta di stile, non una regola: puoi cambiare ogni colore.';box.append(description);
-      // Elenco colori e finish della palette consigliata
-      const PALC={nude:{lips:'#c9857a',blush:'#f0a48a',shadow:'#e2c9a0',fin:'Morbida'},rose:{lips:'#e0788f',blush:'#e98aa0',shadow:'#d8a38e',fin:'Satinata'},peach:{lips:'#e99a80',blush:'#f0a48a',shadow:'#e2c9a0',fin:'Lucida'},plum:{lips:'#6b2a50',blush:'#b9708b',shadow:'#6a3f5c',fin:'Opaca'}};
-      const pc=PALC[palette]||PALC.nude;
-      const ul=document.createElement('ul');ul.className='mk-notes';ul.innerHTML='<li><b>Labbra</b> · '+pc.lips+' · finish '+pc.fin+'</li><li><b>Blush</b> · '+pc.blush+'</li><li><b>Ombretto</b> · '+pc.shadow+'</li>';
-      const h4=document.createElement('h4');h4.textContent='Colori e materiali usati';
-      box.append(h4,ul);
-      if(!context.outfit.length){const note=document.createElement('p');note.className='sub';note.textContent='Nessun capo selezionato: il consiglio usa soltanto l\u2019occasione.';box.append(note);}
-      if(context.outfit.some(item=>!item.disponibile)){const note=document.createElement('p');note.className='sub';note.textContent='L\u2019outfit include capi non disponibili oggi.';box.append(note);}
-      document.getElementById('makeupApplySuggestion').disabled=false;
-      // Mostra subito la scheda ricetta (Fase 4)
-      try{
-        if(window.StylistaSessionLook){
-          const recipe=(function(){
-            // defer to wardrobe-extras builder if present via event
-            document.dispatchEvent(new CustomEvent('stylista:makeup-suggested',{detail:{palette,strength,reason}}));
-          })();
-        }
-      }catch(e){}
+      } else {
+        // fallback minimale se motore non pronto
+        html = '<p class="sub">Imposta il profilo (foto) per legare trucco, abiti e capelli allo stesso filo. Occasione: ' +
+          (context.evento || 'non indicata') + '.</p>';
+        makeupCurrentSuggestion = null;
+        if (applyBtn) applyBtn.disabled = true;
+      }
+      box.innerHTML = html;
+      try {
+        document.dispatchEvent(new CustomEvent('stylista:makeup-suggested', { detail: { season, codeId, thread } }));
+      } catch (e) {}
     }
 document.getElementById('makeupRefreshOutfits').addEventListener('click',()=>refreshMakeupOutfits());
     document.getElementById('makeupSuggest').addEventListener('click',suggestMakeupLook);
@@ -5037,7 +5291,7 @@ document.getElementById('makeupRefreshOutfits').addEventListener('click',()=>ref
     function goGuideStep(){navigateToScreen(guideSteps[guideState.step].screen);refreshGuide();}
     function startGuide(authorize){
       document.getElementById('welcomeGuide').close();
-      guideMode=authorize?'ai':'local';document.getElementById('allowAiTransfer').checked=authorize;
+      guideMode=authorize?'ai':'local';document.getElementById('allowAiTransfer').checked=authorize;try{localStorage.setItem(LS_KEYS.AI_CONSENT,authorize?'1':'0');}catch(e){}
       // A guide visit never grants or changes permissions for browser camera or GPS.
       guideState.active=true;guideState.done=false;saveGuide();goGuideStep();
     }
@@ -5131,6 +5385,14 @@ document.getElementById('makeupRefreshOutfits').addEventListener('click',()=>ref
       try{const saved=JSON.parse(localStorage.getItem(K)||'{}');ids.forEach(id=>{const el=document.getElementById(id);if(el&&typeof saved[id]==='string'&&saved[id]&&!el.value){el.value=saved[id];el.dispatchEvent(new Event('change',{bubbles:true}));}});}catch(e){}
       ids.forEach(id=>{const el=document.getElementById(id);if(!el)return;['input','change'].forEach(ev=>el.addEventListener(ev,()=>{try{const o=JSON.parse(localStorage.getItem(K)||'{}');o[id]=el.value;localStorage.setItem(K,JSON.stringify(o));}catch(e){}}));});
     })();
+    
+    ['homeOccasionInput','occasionInput','makeupEvent'].forEach(id=>{
+      const el=document.getElementById(id);
+      if(el) el.addEventListener('change',()=>{ try{ renderThreadCard(); }catch(e){} });
+      if(el) el.addEventListener('input',()=>{ try{ renderThreadCard(); }catch(e){} });
+    });
+
+    try { renderProfile(); renderThreadCard(); } catch (e) {}
     document.dispatchEvent(new Event('stylista:api-ready'));
     migrateThumbs();
     })();
