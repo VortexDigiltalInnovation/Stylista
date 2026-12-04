@@ -547,6 +547,7 @@ html[data-shopping="on"] .shopping-toggle{border-top-color:var(--gold-line)}
 }
 
 /* Selected look / swatch / item — thick border + glow + check */
+.mk-look.on{border-color:var(--gold-line)!important;box-shadow:0 0 0 2px var(--gold-line);background:color-mix(in srgb,var(--gold-line) 12%,var(--surface));}
 .mk-look.on,
 .mk-look[aria-pressed="true"],
 .mk-swatch.on,
@@ -771,3 +772,8 @@ button.secondary,.secondary{padding:.65rem 1rem}
 .sub{margin:.25rem 0}
 p.sub+button,p.sub+.card-actions{margin-top:.35rem}
 .makeup-suggestion,.weather-note,.profile-note,.human-note{margin:6px 0;padding:8px 10px}
+
+/* Ricetta colori e materiali del look */
+.mk-recipe-box{margin:.6rem 0 1rem;padding:.75rem .9rem;border:1px solid var(--hair);border-radius:12px;background:var(--surface)}
+.mk-recipe-box h4{margin:0 0 .4rem;font-size:.92rem;font-weight:600}
+.mk-recipe-list{margin:0}

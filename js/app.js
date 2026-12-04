@@ -4011,7 +4011,7 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
         bottom:{label:'Inferiore',y:[.48,.92],w:.58,en:'lower-body garment (trousers, jeans or skirt)'},
         full:{label:'Corpo intero',y:[.16,.92],w:.66,en:'all visible garments of the outfit'}
       };
-      const MAT_GROUPS=[['all','Tutti'],['naturali','Naturali'],['sofisticati','Sofisticati'],['casual','Casual'],['pelle','Pelle e finiture']];
+      const MAT_GROUPS=[['all','Tutti'],['caldo','CALDO'],['naturali','Naturale'],['sofisticati','Sofisticato'],['casual','Casual'],['pelle','Pelle']];
       // id, etichetta, famiglia, colore base, colore secondario, trama, descrizione per l'AI, tono naturale
       const MATS=[
         ['cotone','Cotone','naturali','#efe9dd','#cdc3b0','weave','crisp cotton poplin with a clean matte finish','natural off-white'],
@@ -4033,7 +4033,16 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
         ['camoscio','Camoscio','pelle','#a77a4f','#cd9d6e','pile','suede with a soft napped matte surface','tan'],
         ['vernice','Vernice','pelle','#16120f','#8b857e','sheen','high-gloss patent leather with mirror-like highlights','black'],
         ['metallico','Metallizzato','pelle','#b9b3a6','#fff7da','sheen','metallic lamé with a liquid silver-gold shine','champagne silver'],
-        ['paillettes','Paillettes','pelle','#3a3f6b','#dfe3ff','sequin','all-over sequins that catch the light and sparkle','midnight blue']
+        ['paillettes','Paillettes','pelle','#3a3f6b','#dfe3ff','sequin','all-over sequins that catch the light and sparkle','midnight blue'],
+        ['paillettes_oro','Paillettes Oro','sofisticati','#c9a227','#fff3b0','sequin','dense gold sequins with strong specular sparkle','rich gold'],
+        ['paillettes_rosa','Paillettes Rosa','sofisticati','#c96b8a','#ffd6e5','sequin','pink sequins with soft romantic sparkle','rose gold pink'],
+        ['seta_metallica','Seta Metallica','sofisticati','#e8e4dc','#ffffff','sheen','metallic silk with liquid silver highlights and fluid drape','metallic ivory'],
+        ['piume','Piume Rosa','sofisticati','#e8b4c4','#fff0f5','pile','soft feather-like texture with airy volume','dusty rose'],
+        ['cotone_nero','Cotone Nero','casual','#1a1a1a','#3a3a3a','weave','matte black cotton poplin','true black'],
+        ['lino_beige','Lino Beige','naturali','#d4c4a8','#b8a88a','linen','natural beige linen with visible texture','sand beige'],
+        ['lana_menta','Lana Verde Menta','caldo','#7a9e8e','#a8c4b5','wool','soft mint green wool with brushed surface','mint green'],
+        ['seta_rossa','Seta Rossa','sofisticati','#8b1a2b','#d44a5e','sheen','deep red silk with liquid drape and soft sheen','ruby red'],
+        ['velluto_verde','Velluto Verde','sofisticati','#1a3d32','#3d7a65','pile','deep green velvet with dense light-shifting pile','emerald']
       ].map(a=>({id:a[0],label:a[1],group:a[2],base:a[3],alt:a[4],kind:a[5],en:a[6],tone:a[7]}));
       const S={zone:'top',tab:'wardrobe',macro:'all',matGroup:'all',mat:null,sel:[],versions:[],idx:0,consent:false,controller:null,uploading:false,history:[],counter:0};
       const thumbCache=new Map(), macroCache=new WeakMap(), swatchCache=new Map();
@@ -4052,13 +4061,27 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
         macroCache.set(it,m);return m;
       }
       function slotOf(it){
-        const m=macroKey(it),inf=window.stylistaInferCategory&&window.stylistaInferCategory(String(it.sub_category||'')+' '+String(it.category||''));
+        const m=macroKey(it);
+        const txt=String(it.sub_category||'')+' '+String(it.category||'')+' '+String(it.sub_family||'');
+        const inf=window.stylistaInferCategory&&window.stylistaInferCategory(txt);
+        // Full-body first (completi, abiti, tute, smoking...)
         if(m==='sets'||inf==='full_body')return 'full';
+        // Macro ufficiali
         if(m==='top'||m==='knit')return 'top';
         if(m==='outer')return 'outer';
         if(m==='bottom')return 'bottom';
         if(m==='shoes')return 'shoes';
         if(m==='acc'||inf==='hat')return 'acc';
+        if(m==='base')return 'base';
+        // Fallback euristico sul testo se la macro manca o è ambigua
+        const t=txt.toLowerCase();
+        if(/(abito|vestito|dress|gown|completo|smoking|tuxedo|tuta|jumpsuit|salopette|overall)/.test(t))return 'full';
+        if(/(giacca|giubbott|cappott|blazer|trench|piumin|parka|bomber|cape|mantella)/.test(t))return 'outer';
+        if(/(pantalon|jeans|gonna|skirt|shorts|bermuda|leggings|jogger|chino)/.test(t))return 'bottom';
+        if(/(scarp|sneaker|stival|boot|sandali|mocassin|decolt|tacco|ciabatt)/.test(t))return 'shoes';
+        if(/(cappell|berrett|sciarpa|cintura|borsa|zaino|guant|occhiali|cravatta|foulard)/.test(t))return 'acc';
+        if(/(intimo|boxer|reggiseno|calzin|calze|collant|termic|body)/.test(t))return 'base';
+        if(/(maglia|maglion|cardigan|felpa|hoodie|camicia|t-shirt|polo|top|canott|blusa)/.test(t))return 'top';
         return 'base';
       }
       const zoneOfSlot=s=>s==='top'||s==='outer'?'top':s==='bottom'||s==='shoes'?'bottom':s==='full'?'full':null;
@@ -4160,7 +4183,7 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
       window.addEventListener('resize',()=>{if(document.body.dataset.screen==='fitting')placeFx();});
       $('stPrev').addEventListener('click',()=>{if(S.idx>0){S.idx--;render();}});
       $('stNext').addEventListener('click',()=>{if(S.idx<S.versions.length-1){S.idx++;render();}});
-      root.querySelectorAll('.st-zones button').forEach(b=>b.addEventListener('click',()=>{S.zone=b.dataset.zone;render();}));
+      root.querySelectorAll('.st-zones button').forEach(b=>b.addEventListener('click',()=>{S.zone=b.dataset.zone;render();status('Zona impostata manualmente: '+zoneLabel(S.zone)+'. Puoi comunque selezionare un capo per il riconoscimento automatico.');}));
       function setTab(t){
         S.tab=t;
         root.querySelectorAll('.st-tabs button').forEach(b=>{const on=b.dataset.tab===t;b.classList.toggle('on',on);b.setAttribute('aria-selected',String(on));});
@@ -4170,20 +4193,43 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
       }
       root.querySelectorAll('.st-tabs button').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.tab)));
 
-      // ---------- Selezione capi ----------
+      // ---------- Selezione capi + riconoscimento automatico zona corpo ----------
       const PRIORITY={full:0,top:1,bottom:2,outer:3,shoes:4,acc:5,base:6};
+      // Determina automaticamente la zona del corpo (top/bottom/full) dal tipo di capo.
+      // Priorità: full-body > combinazione top+bottom > singolo primary slot > lascia la zona corrente.
+      function autoZoneFromSelection(preferredSlot){
+        const slots=S.sel.map(slotOf);
+        if(slots.includes('full')||(preferredSlot==='full')){S.zone='full';return 'full';}
+        const hasTop=slots.some(s=>s==='top'||s==='outer')||preferredSlot==='top'||preferredSlot==='outer';
+        const hasBottom=slots.some(s=>s==='bottom'||s==='shoes')||preferredSlot==='bottom'||preferredSlot==='shoes';
+        if(hasTop&&hasBottom){S.zone='full';return 'full';}
+        if(hasTop){S.zone='top';return 'top';}
+        if(hasBottom){S.zone='bottom';return 'bottom';}
+        if(preferredSlot){const z=zoneOfSlot(preferredSlot);if(z){S.zone=z;return z;}}
+        return S.zone;
+      }
+      function zoneLabel(z){return (ZONES[z]&&ZONES[z].label)||z||'';}
       function toggleItem(it){
         const id=String(it.id),i=S.sel.findIndex(x=>String(x.id)===id);
+        let justAdded=null;
         if(i>=0){S.sel.splice(i,1);}
         else{
           const s=slotOf(it);
-          S.sel=S.sel.filter(x=>{const t=slotOf(x);if(s==='acc')return true;if(t===s)return false;if(s==='full'&&(t==='top'||t==='bottom'))return false;if((s==='top'||s==='bottom')&&t==='full')return false;return true;});
+          S.sel=S.sel.filter(x=>{const t=slotOf(x);if(s==='acc')return true;if(t===s)return false;if(s==='full'&&(t==='top'||t==='bottom'||t==='outer'))return false;if((s==='top'||s==='bottom'||s==='outer')&&t==='full')return false;return true;});
           if(s==='acc'&&S.sel.filter(x=>slotOf(x)==='acc').length>=3){const k=S.sel.findIndex(x=>slotOf(x)==='acc');S.sel.splice(k,1);}
           S.sel.push(it);
-          const z=zoneOfSlot(s);if(z)S.zone=z;
+          justAdded=s;
         }
+        const prevZone=S.zone;
+        const newZone=autoZoneFromSelection(justAdded);
         renderGrid(true);renderTray();render();
-        status(S.sel.length?S.sel.length+(S.sel.length===1?' capo':' capi')+' in prova'+(S.mat?' con '+S.mat.label:'')+'. Premi Genera AI per vederli su di te.':'Nessun capo selezionato.');
+        let msg=S.sel.length?S.sel.length+(S.sel.length===1?' capo':' capi')+' in prova'+(S.mat?' con '+S.mat.label:'')+'. Premi Genera AI per vederli su di te.':'Nessun capo selezionato.';
+        if(justAdded&&newZone&&newZone!==prevZone){
+          msg='Riconosciuto automaticamente come «'+itemName(it)+'» → zona '+zoneLabel(newZone)+'. '+msg;
+        }else if(justAdded&&newZone){
+          msg='Zona corpo: '+zoneLabel(newZone)+' (riconosciuta dal tipo di capo). '+msg;
+        }
+        status(msg);
       }
       function renderTray(){
         const tray=$('stTray');tray.replaceChildren();
@@ -4252,7 +4298,7 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
           const c=el('button','st-ai-card');c.type='button';c.setAttribute('aria-label','Prova '+o.title);
           const th=el('span','st-ai-th');o.items.slice(0,3).forEach(it=>{const im=el('img');im.alt='';itemUrl(it).then(u=>{if(u)im.src=u;});th.append(im);});
           c.append(th,el('span','st-ai-t',o.title),el('span','st-ai-go',o.items.length+(o.items.length===1?' capo':' capi')+' · Prova'));
-          c.addEventListener('click',()=>{S.sel=[];o.items.forEach(it=>{const s=slotOf(it);S.sel=S.sel.filter(x=>slotOf(x)!==s||s==='acc');S.sel.push(it);});const z=zoneOfSlot(slotOf(o.items[0]));if(z&&o.items.length===1)S.zone=z;else S.zone='full';renderGrid();renderTray();render();status('Outfit scelto: '+o.items.map(itemName).join(', ')+'. Premi Genera AI per vederlo su di te.');});
+          c.addEventListener('click',()=>{S.sel=[];o.items.forEach(it=>{const s=slotOf(it);S.sel=S.sel.filter(x=>slotOf(x)!==s||s==='acc');S.sel.push(it);});const z=autoZoneFromSelection(o.items.length===1?slotOf(o.items[0]):'full');renderGrid();renderTray();render();status('Outfit scelto: '+o.items.map(itemName).join(', ')+' → zona '+zoneLabel(z)+' (auto). Premi Genera AI per vederlo su di te.');});
           row.append(c);
         });
         box.append(row);
@@ -4264,14 +4310,14 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
         MAT_GROUPS.forEach(([k,l])=>{const b=el('button','st-chip-f'+(S.matGroup===k?' on':''),null);b.type='button';b.setAttribute('aria-pressed',String(S.matGroup===k));b.append(el('span','',l));b.addEventListener('click',()=>{S.matGroup=k;renderMaterials();});chips.append(b);});
         const box=$('stSwatches');box.replaceChildren();
         const none=el('button','st-sw st-sw-none'+(!S.mat?' on':''));none.type='button';none.setAttribute('aria-pressed',String(!S.mat));none.append(el('span','st-sw-img'),el('span','st-sw-l','Nessuno'));
-        none.addEventListener('click',()=>{S.mat=null;renderMaterials();renderTray();render();$('stMatHint').textContent='Scegli un materiale: l\u2019anteprima indica la zona. Genera AI lo applica al capo vero.';});box.append(none);
+        none.addEventListener('click',()=>{S.mat=null;renderMaterials();renderTray();render();$('stMatHint').textContent='Scegli un materiale: la zona corpo viene riconosciuta automaticamente dal tipo di capo selezionato. Genera AI lo applica al capo vero.';});box.append(none);
         MATS.filter(m=>S.matGroup==='all'||m.group===S.matGroup).forEach(m=>{
           const on=S.mat&&S.mat.id===m.id;
           const b=el('button','st-sw'+(on?' on':''));b.type='button';b.setAttribute('aria-pressed',String(!!on));b.setAttribute('aria-label',m.label);
           const im=el('span','st-sw-img');im.style.backgroundImage='url('+swatchUrl(m,96)+')';
           b.append(im,el('span','st-sw-l',m.label));
           if(on){const ck=el('i','st-check');ck.append(svgI('<path d="M20 6 9 17l-5-5"/>'));b.append(ck);}
-          b.addEventListener('click',()=>{S.mat=m;renderMaterials();renderTray();render();$('stMatHint').textContent=m.label+' su «'+ZONES[S.zone].label+'»: anteprima indicativa. Genera AI applica il materiale al capo vero, mantenendone il taglio.';status('Materiale scelto: '+m.label+'. Cambia zona sopra se serve, poi Genera AI.');try{if(window.StylistaSessionLook){const arr=window.StylistaSessionLook.outfitMaterials||[];if(!arr.includes(m.label))arr.push(m.label);window.StylistaSessionLook.outfitMaterials=arr.slice(-6);}}catch(e){}});
+          b.addEventListener('click',()=>{S.mat=m;const z=autoZoneFromSelection();renderMaterials();renderTray();render();$('stMatHint').textContent=m.label+' su «'+zoneLabel(S.zone)+'»: anteprima indicativa (zona riconosciuta dal capo selezionato). Genera AI applica il materiale al capo vero, mantenendone il taglio.';status('Materiale scelto: '+m.label+' → zona '+zoneLabel(S.zone)+' (auto dal tipo di capo). Premi Genera AI.');try{if(window.StylistaSessionLook){const arr=window.StylistaSessionLook.outfitMaterials||[];if(!arr.includes(m.label))arr.push(m.label);window.StylistaSessionLook.outfitMaterials=arr.slice(-6);}}catch(e){}});
           box.append(b);
         });
       }
@@ -4449,9 +4495,9 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
         navigateToScreen('fitting');
         const items=(Array.isArray(ids)?ids:[]).map(byId).filter(Boolean);
         S.sel=[];items.forEach(it=>{const s=slotOf(it);S.sel=S.sel.filter(x=>slotOf(x)!==s||s==='acc');S.sel.push(it);});
-        if(items.length)S.zone='full';
+        const z=autoZoneFromSelection(items.length===1?slotOf(items[0]):'full');
         setTab('wardrobe');refresh();
-        status(!cur()?'Outfit scelto'+(items.length?' ('+items.map(itemName).join(', ')+')':'')+'. Carica la tua foto per vederlo su di te.':'Outfit scelto. Premi Genera AI per vederlo su di te.');
+        status(!cur()?'Outfit scelto'+(items.length?' ('+items.map(itemName).join(', ')+')':'')+' → zona '+zoneLabel(z)+' (auto). Carica la tua foto per vederlo su di te.':'Outfit scelto → zona '+zoneLabel(z)+' (auto). Premi Genera AI per vederlo su di te.');
       };
       loadHistory();renderChips();renderGrid();renderAi();renderMaterials();render();
     })();
@@ -4823,6 +4869,12 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
       const box=document.getElementById('makeupRecommendation');box.replaceChildren();
       const title=document.createElement('h3');title.textContent=names[palette]+' · '+(strength==='soft'?'delicato':strength==='bold'?'più intenso':'equilibrato');box.append(title);
       const description=document.createElement('p');description.textContent=reason+' È una proposta di stile, non una regola: puoi cambiare ogni colore.';box.append(description);
+      // Elenco colori e finish della palette consigliata
+      const PALC={nude:{lips:'#c9857a',blush:'#f0a48a',shadow:'#e2c9a0',fin:'Morbida'},rose:{lips:'#e0788f',blush:'#e98aa0',shadow:'#d8a38e',fin:'Satinata'},peach:{lips:'#e99a80',blush:'#f0a48a',shadow:'#e2c9a0',fin:'Lucida'},plum:{lips:'#6b2a50',blush:'#b9708b',shadow:'#6a3f5c',fin:'Opaca'}};
+      const pc=PALC[palette]||PALC.nude;
+      const ul=document.createElement('ul');ul.className='mk-notes';ul.innerHTML='<li><b>Labbra</b> · '+pc.lips+' · finish '+pc.fin+'</li><li><b>Blush</b> · '+pc.blush+'</li><li><b>Ombretto</b> · '+pc.shadow+'</li>';
+      const h4=document.createElement('h4');h4.textContent='Colori e materiali usati';
+      box.append(h4,ul);
       if(!context.outfit.length){const note=document.createElement('p');note.className='sub';note.textContent='Nessun capo selezionato: il consiglio usa soltanto l\u2019occasione.';box.append(note);}
       if(context.outfit.some(item=>!item.disponibile)){const note=document.createElement('p');note.className='sub';note.textContent='L\u2019outfit include capi non disponibili oggi.';box.append(note);}
       document.getElementById('makeupApplySuggestion').disabled=false;

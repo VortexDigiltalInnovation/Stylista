@@ -35,9 +35,20 @@
   const svg = (n, s) => '<svg viewBox="0 0 24 24" width="' + (s || 20) + '" height="' + (s || 20) + '" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[n] || '') + '</svg>';
 
   const CATS = [
-    { id: 'look', name: 'Look' }, { id: 'base', name: 'Base' }, { id: 'concealer', name: 'Correttore' }, { id: 'contour', name: 'Contorno' }, { id: 'highlight', name: 'In evidenza' },
-    { id: 'blush', name: 'Blush' }, { id: 'lips', name: 'Labbra' }, { id: 'shadow', name: 'Ombretto' }, { id: 'liner', name: 'Matita occhi' }, { id: 'lashes', name: 'Ciglia' },
-    { id: 'brows', name: 'Sopracciglia' }, { id: 'eyeColor', name: 'Colore occhi' }, { id: 'transfer', name: 'Trasferimento' }, { id: 'paint', name: 'Pittura' },
+    { id: 'look', name: 'Look' },
+    { id: 'lips', name: 'Lucidalabbra' },
+    { id: 'lashes', name: 'Ciglia' },
+    { id: 'liner', name: 'Matita per occhi' },
+    { id: 'brows', name: 'Sopracciglia' },
+    { id: 'shadow', name: 'Ombretto' },
+    { id: 'eyeColor', name: 'Colore occhi' },
+    { id: 'blush', name: 'Rossore' },
+    { id: 'base', name: 'Base' },
+    { id: 'concealer', name: 'Correttore' },
+    { id: 'contour', name: 'Contorno' },
+    { id: 'highlight', name: 'In Evidenza' },
+    { id: 'transfer', name: 'Trasferimento AI' },
+    { id: 'paint', name: 'Pittura su viso' },
     { id: 'hair', name: 'Capelli' }
   ];
   const SWKEY = { contour: 'contour', highlight: 'highlight', blush: 'blush', liner: 'liner', brows: 'brows', eyeColor: 'eyeColor' };
@@ -57,7 +68,7 @@
   const NEUTRAL_ADAPT = { k: 1, hl: 1, cb: 1, blushAngle: 1, blushWide: 1, shape: 'ovale', note: [] };
   const S = { src: null, prev: null, pts: null, ptsP: null, an: null, engine: '', W: 0, H: 0, k: 1, look: E.defaultLook(), strength: 1, adjust: {}, cat: 'look', undo: [], redo: [], autoAdapt: true,
     showOrig: false, hold: false, split: false, splitPos: 0.5, adjusting: false, selGroup: 'lips', collapsed: false, eraser: false, brush: { size: 0.025, soft: 0.4 }, ref: null, pendingLook: null, busy: false, q: '',
-    hair: { mode: 'mine', tab: 'nuovo', selectedId: null, color: '#4a2f20', amt: 45, variant: 0 } };
+    hair: { mode: 'mine', tab: 'nuovo', selectedId: null, color: '#4a2f20', amt: 45, variant: 0 }, activeLookId: null };
   const snap = () => JSON.stringify({ look: S.look, strength: S.strength, adjust: S.adjust, hair: S.hair });
   const restore = j => { const o = JSON.parse(j); S.look = o.look; S.strength = o.strength; S.adjust = o.adjust || {}; if (o.hair) S.hair = o.hair; };
   const scaledLook = () => { const l = U.clone(S.look), k = S.strength; for (const key of Object.keys(l)) if (l[key] && typeof l[key].amt === 'number') l[key].amt = clamp(l[key].amt * k, 0, 100); return l; };
@@ -323,6 +334,19 @@
     if (cat === 'hair') return renderHair(box);
     const title = CATS.find(c => c.id === cat).name;
     box.appendChild(row('mk-ctl-head', el('b', '', esc(title)), el('span', 'sub', esc(HINT[cat] || ''))));
+    // Stili matita (modello) e ciglia — selezione persistente
+    if (cat === 'liner' && E.LINER_STYLES) {
+      const styles = Object.keys(E.LINER_STYLES).map(k => [k, E.LINER_STYLES[k].name]);
+      if (!L.style) L.style = 'classic';
+      box.appendChild(pills(styles, L.style, id => { change(() => { L.style = id; ensureAmt('liner'); }); renderControls(); }, 'mk-pills mk-styles'));
+      box.appendChild(el('p', 'sub', 'Modello: ' + (E.LINER_STYLES[L.style] || {}).name));
+    }
+    if (cat === 'lashes' && E.LASH_STYLES) {
+      const styles = Object.keys(E.LASH_STYLES).map(k => [k, E.LASH_STYLES[k].name]);
+      if (!L.style) L.style = 'natural';
+      box.appendChild(pills(styles, L.style, id => { change(() => { L.style = id; ensureAmt('lashes'); }); renderControls(); }, 'mk-pills mk-styles'));
+      box.appendChild(el('p', 'sub', 'Stile ciglia: ' + (E.LASH_STYLES[L.style] || {}).name));
+    }
     if (cat === 'lips' || cat === 'shadow') {
       box.appendChild(pills(Object.keys(E.FINISH).map(k => [k, E.FINISH[k].name]), L.finish, id => { change(() => { L.finish = id; ensureAmt(cat); }); renderControls(); }, 'mk-pills mk-finish'));
       box.appendChild(pills([['solid', 'Un colore'], ['two', '2 colori'], ['gradient', 'Sfumatura']], L.mode, id => { change(() => { L.mode = id; ensureAmt(cat); }); renderControls(); }, 'mk-pills mk-modes'));
@@ -364,40 +388,51 @@
   ];
   const HAIR_PRESETS = {
     nuovo: [
-      { id: 'n1', name: 'Bob classico', desc: 'Linea netta al mento' },
-      { id: 'n2', name: 'Lob moderno', desc: 'Sulle spalle, soft' },
-      { id: 'n3', name: 'Pixie', desc: 'Corto strutturato' },
-      { id: 'n4', name: 'Lunghezza media', desc: 'Versatile e naturale' }
+      { id: 'n1', name: 'Lob Moderno Mosso', desc: 'Sulle spalle, soft wave' },
+      { id: 'n2', name: 'Caschetto Corto', desc: 'Linea netta al mento' },
+      { id: 'n3', name: 'Lunghi e Dritti', desc: 'Stick-straight lucido' },
+      { id: 'n4', name: 'Bob viola nebbia', desc: 'Bob con tinta creativa' },
+      { id: 'n5', name: 'Biondi lunghi mossi', desc: 'Lunghezza e movimento' },
+      { id: 'n6', name: 'Chignon alto', desc: 'Raccolto elegante' },
+      { id: 'n7', name: 'Scuri a Strati a C', desc: 'Layers a C' },
+      { id: 'n8', name: 'Balayage miele', desc: 'Riflessi caldi' }
     ],
     caldo: [
       { id: 'c1', name: 'Castano dorato', desc: 'Riflessi caldi' },
       { id: 'c2', name: 'Rame soft', desc: 'Rosso naturale' },
       { id: 'c3', name: 'Caramello', desc: 'Balayage caldo' },
-      { id: 'c4', name: 'Miele', desc: 'Biondo caldo luminoso' }
+      { id: 'c4', name: 'Miele', desc: 'Biondo caldo luminoso' },
+      { id: 'c5', name: 'Cioccolato', desc: 'Castano intenso' },
+      { id: 'c6', name: 'Ramato intenso', desc: 'Rame acceso' }
     ],
     stili: [
       { id: 's1', name: 'Raccolto alto', desc: 'Coda o bun alto' },
       { id: 's2', name: 'Onde morbide', desc: 'Beach waves' },
       { id: 's3', name: 'Liscio setoso', desc: 'Stick-straight' },
-      { id: 's4', name: 'Treccia laterale', desc: 'Romantica' }
+      { id: 's4', name: 'Treccia laterale', desc: 'Romantica' },
+      { id: 's5', name: 'Mezzo raccolto', desc: 'Soft half-up' },
+      { id: 's6', name: 'Pixie strutturato', desc: 'Corto definito' }
     ],
     bang: [
       { id: 'b1', name: 'Frangia dritta', desc: 'Curtain-free' },
       { id: 'b2', name: 'Curtain bangs', desc: 'A tendina' },
       { id: 'b3', name: 'Frangia a spazzola', desc: 'Voluminosa' },
-      { id: 'b4', name: 'Baby bangs', desc: 'Molto corta' }
+      { id: 'b4', name: 'Baby bangs', desc: 'Molto corta' },
+      { id: 'b5', name: 'Frangia laterale', desc: 'Side-swept' }
     ],
     ondulati: [
       { id: 'o1', name: 'Onde larghe', desc: 'Hollywood waves' },
       { id: 'o2', name: 'Ricci definiti', desc: 'Curl pattern chiaro' },
       { id: 'o3', name: 'Wave naturale', desc: 'Texture soft' },
-      { id: 'o4', name: 'Shag ondulato', desc: 'Layers e movimento' }
+      { id: 'o4', name: 'Shag ondulato', desc: 'Layers e movimento' },
+      { id: 'o5', name: 'Beach waves', desc: 'Sale e vento' }
     ],
     volume: [
       { id: 'v1', name: 'Volume radici', desc: 'Lift alla radice' },
       { id: 'v2', name: 'Full body', desc: 'Corpo su tutta la chioma' },
       { id: 'v3', name: 'Pony volume', desc: 'Coda alta volumizzata' },
-      { id: 'v4', name: 'Blowout', desc: 'Brushing salon-like' }
+      { id: 'v4', name: 'Blowout', desc: 'Brushing salon-like' },
+      { id: 'v5', name: 'Volume retro', desc: 'Anni 60 soft' }
     ]
   };
   const HAIR_COLORS = [
@@ -538,11 +573,21 @@
   function renderLooks(box) {
     const rec = E.recommend(S.an, Object.assign({ season: seasonNow() }, currentCode()));
     const strip = el('div', 'mk-looks');
-    const card = (name, mood, dots, fn, extra) => { const b = el('button', 'mk-look' + (extra ? ' ' + extra : ''), '<span class="mk-look-dots">' + dots + '</span><b>' + esc(name) + '</b><small>' + esc(mood) + '</small>'); b.type = 'button'; b.addEventListener('click', fn); return b; };
-    strip.appendChild(card('Consigliato per te', rec.label, lookDots(rec.look), () => { applyLook(rec.look, 1); toast('Look consigliato applicato.'); }, 'is-rec'));
-    E.LOOKS.forEach(l => strip.appendChild(card(l.name, l.mood, lookDots(l.look), () => applyLook(l.look, 1))));
-    box.appendChild(row('mk-ctl-head', el('b', '', 'Look completi'), el('span', 'sub', 'Un tocco imposta colori, intensità e finish di occhi, guance e labbra. Il cursore regola la forza dell\u2019intero look.')));
+    const card = (id, name, mood, dots, fn, extra) => {
+      const isOn = S.activeLookId === id;
+      const b = el('button', 'mk-look' + (extra ? ' ' + extra : '') + (isOn ? ' on' : ''), '<span class="mk-look-dots">' + dots + '</span><b>' + esc(name) + '</b><small>' + esc(mood) + '</small>');
+      b.type = 'button'; b.setAttribute('aria-pressed', isOn ? 'true' : 'false');
+      b.addEventListener('click', () => { S.activeLookId = id; fn(); renderControls(); });
+      return b;
+    };
+    strip.appendChild(card('rec', 'Consigliato per te', rec.label, lookDots(rec.look), () => { applyLook(rec.look, 1); toast('Look consigliato applicato. Colori e finish elencati nel riepilogo.'); }, 'is-rec'));
+    E.LOOKS.forEach(l => strip.appendChild(card(l.id, l.name, l.mood, lookDots(l.look), () => applyLook(l.look, 1))));
+    box.appendChild(row('mk-ctl-head', el('b', '', 'Look completi'), el('span', 'sub', 'Un tocco imposta colori, intensità e finish di occhi, guance e labbra. Il cursore regola la forza dell\u2019intero look. La selezione resta evidenziata.')));
     box.appendChild(strip);
+    // Elenco colori e materiali del look attivo / consigliato
+    const activeLook = (S.activeLookId === 'rec' ? rec.look : (E.LOOKS.find(x => x.id === S.activeLookId) || {}).look) || rec.look;
+    const recipe = buildRecipeList(activeLook || S.look);
+    box.appendChild(el('div', 'mk-recipe-box', '<h4>Colori e materiali usati</h4>' + recipe));
     box.appendChild(el('p', 'sub mk-rec-reason', esc(rec.reason)));
     const saved = loadSaved();
     if (saved.length) {
@@ -659,16 +704,32 @@
 
   /* --- Riepilogo e aiuto --- */
   function sheet(html) { const s = $('mkSheet'); if (!html || (s.dataset.open === html)) { s.hidden = true; s.dataset.open = ''; return; } s.hidden = false; s.dataset.open = html; s.innerHTML = '<button type="button" class="mk-sheet-close" aria-label="Chiudi">×</button>' + html; s.querySelector('.mk-sheet-close').addEventListener('click', () => { s.hidden = true; s.dataset.open = ''; }); }
+  
+  function buildRecipeList(look) {
+    if (!look) look = S.look;
+    const l = look;
+    const lines = [];
+    const fin = (k) => (E.FINISH[k] && E.FINISH[k].name) || k || '';
+    const hx = (c) => hexName(c) || c || '';
+    if (l.base && l.base.amt > 0) lines.push('<li><b>Base</b> · ' + hx(l.base.tone || l.base.color) + ' · ' + Math.round(l.base.amt) + '%</li>');
+    if (l.concealer && l.concealer.amt > 0) lines.push('<li><b>Correttore</b> · ' + Math.round(l.concealer.amt) + '%</li>');
+    if (l.contour && l.contour.amt > 0) lines.push('<li><b>Contorno</b> · ' + hx(l.contour.color) + ' · ' + Math.round(l.contour.amt) + '%</li>');
+    if (l.highlight && l.highlight.amt > 0) lines.push('<li><b>In evidenza</b> · ' + hx(l.highlight.color) + ' · ' + Math.round(l.highlight.amt) + '%</li>');
+    if (l.blush && l.blush.amt > 0) lines.push('<li><b>Blush</b> · ' + hx(l.blush.color) + ' · ' + Math.round(l.blush.amt) + '%</li>');
+    if (l.lips && l.lips.amt > 0) lines.push('<li><b>Labbra</b> · ' + hx(l.lips.color) + (l.lips.mode !== 'solid' ? ' + ' + hx(l.lips.color2) : '') + ' · finish ' + fin(l.lips.finish) + ' · ' + Math.round(l.lips.amt) + '%</li>');
+    if (l.shadow && l.shadow.amt > 0) lines.push('<li><b>Ombretto</b> · ' + hx(l.shadow.color) + (l.shadow.mode !== 'solid' ? ' + ' + hx(l.shadow.color2) : '') + ' · finish ' + fin(l.shadow.finish) + ' · ' + Math.round(l.shadow.amt) + '%</li>');
+    if (l.liner && l.liner.amt > 0) lines.push('<li><b>Matita occhi</b> · ' + hx(l.liner.color) + ' · ' + Math.round(l.liner.amt) + '%</li>');
+    if (l.lashes && l.lashes.amt > 0) lines.push('<li><b>Ciglia</b> · ' + Math.round(l.lashes.amt) + '%</li>');
+    if (l.brows && l.brows.amt > 0) lines.push('<li><b>Sopracciglia</b> · ' + hx(l.brows.color) + ' · ' + Math.round(l.brows.amt) + '%</li>');
+    if (l.eyeColor && l.eyeColor.amt > 0) lines.push('<li><b>Colore occhi</b> · ' + hx(l.eyeColor.color) + ' · ' + Math.round(l.eyeColor.amt) + '%</li>');
+    return lines.length ? '<ul class="mk-notes mk-recipe-list">' + lines.join('') + '</ul>' : '<p class="sub">Nessun prodotto attivo.</p>';
+  }
+
   function summaryHtml() {
-    const l = scaledLook(), lines = [];
-    const add = (name, o, extra) => { if (o && o.amt > 0) lines.push('<li><b>' + name + '</b> · ' + Math.round(o.amt) + '%' + (extra ? ' · ' + extra : '') + '</li>'); };
-    add('Base', l.base, E.SW.base.find(x => x[0] === l.base.tone)[1]); add('Correttore', l.concealer); add('Contorno', l.contour, hexName(l.contour.color)); add('In evidenza', l.highlight, hexName(l.highlight.color)); add('Blush', l.blush, hexName(l.blush.color));
-    add('Labbra', l.lips, hexName(l.lips.color) + (l.lips.mode !== 'solid' ? ' + ' + hexName(l.lips.color2) : '') + ', ' + E.FINISH[l.lips.finish].name);
-    add('Ombretto', l.shadow, hexName(l.shadow.color) + (l.shadow.mode !== 'solid' ? ' + ' + hexName(l.shadow.color2) : '') + ', ' + E.FINISH[l.shadow.finish].name);
-    add('Matita occhi', l.liner, hexName(l.liner.color)); add('Ciglia', l.lashes); add('Sopracciglia', l.brows, hexName(l.brows.color)); add('Colore occhi', l.eyeColor, hexName(l.eyeColor.color));
-    if (l.paint.strokes.length) lines.push('<li><b>Pittura</b> · ' + l.paint.strokes.length + ' tratti</li>');
+    const l = scaledLook();
     const c = currentCode();
-    return '<h4>Riepilogo del look</h4>' + (lines.length ? '<ul class="mk-notes">' + lines.join('') + '</ul>' : '<p class="sub">Nessun prodotto applicato.</p>') +
+    return '<h4>Colori e materiali usati</h4>' + buildRecipeList(l) +
+      (l.paint && l.paint.strokes && l.paint.strokes.length ? '<p class="sub">Pittura: ' + l.paint.strokes.length + ' tratti</p>' : '') +
       '<p class="sub">Forza del look ' + Math.round(S.strength * 100) + '% · adattamento ' + (S.autoAdapt ? 'attivo' : 'disattivato') + (S.an ? ' (' + S.an.shape + ', contrasto ' + S.an.contrastLevel + ')' : '') + '.</p>' + (c.label ? '<p class="sub">Occasione indicata: ' + esc(c.label) + '.</p>' : '');
   }
   const HELP_HTML = '<h4>Come si usa</h4><ul class="mk-notes"><li><b>Look</b>: un tocco applica un trucco completo; il cursore verticale ne regola la forza.</li><li><b>Categorie</b>: scegli un distretto in basso, poi colore, finish e intensità.</li><li><b>Prima</b>: tocca il cerchio per vedere l\u2019originale, tienilo premuto per confrontare al volo, oppure usa il confronto diviso.</li><li><b>Annulla/Ripeti</b>: tornano indietro anche di più modifiche.</li><li><b>Ritocca i punti</b>: sposta labbra, occhi e sopracciglia se il rilevamento è impreciso.</li><li><b>Salva</b>: esporta la foto in PNG alla massima definizione.</li></ul>';

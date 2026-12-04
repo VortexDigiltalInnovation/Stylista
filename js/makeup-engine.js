@@ -216,8 +216,23 @@
     base: { amt: 0, tone: 'naturale' }, concealer: { amt: 0 }, contour: { amt: 0, color: '#9a6b50' }, highlight: { amt: 0, color: '#f3dcc0' }, blush: { amt: 0, color: '#e98aa0' },
     lips: { amt: 0, color: '#c26b7a', color2: '#e8695a', mode: 'solid', finish: 'satin' },
     shadow: { amt: 0, color: '#a97c50', color2: '#5b3a2e', mode: 'solid', finish: 'matte' },
-    liner: { amt: 0, color: '#15110f' }, lashes: { amt: 0 }, brows: { amt: 0, color: '#4a2f20' }, eyeColor: { amt: 0, color: '#4f7d4a' }, paint: { strokes: [] }
+    liner: { amt: 0, color: '#15110f', style: 'classic' }, lashes: { amt: 0, style: 'natural' }, brows: { amt: 0, color: '#4a2f20' }, eyeColor: { amt: 0, color: '#4f7d4a' }, paint: { strokes: [] }
   });
+  // Stili matita e ciglia (usati dallo Studio)
+  const LINER_STYLES = {
+    classic: { name: 'Classica', wing: 0.35, thick: 1 },
+    thin: { name: 'Sottile', wing: 0.15, thick: 0.7 },
+    winged: { name: 'Codina', wing: 0.85, thick: 1.05 },
+    thick: { name: 'Spessa', wing: 0.4, thick: 1.45 },
+    smoky: { name: 'Smoky', wing: 0.25, thick: 1.2 }
+  };
+  const LASH_STYLES = {
+    natural: { name: 'Naturali', dens: 1, len: 1 },
+    volume: { name: 'Volume', dens: 1.4, len: 1.1 },
+    long: { name: 'Allungate', dens: 1.05, len: 1.45 },
+    dramatic: { name: 'Drammatiche', dens: 1.55, len: 1.35 },
+    doll: { name: 'Bambola', dens: 1.25, len: 1.55 }
+  };
   const L = (o) => { const l = defaultLook(); for (const k of Object.keys(o)) l[k] = Object.assign({}, l[k], o[k]); return l; };
   const LOOKS = [
     { id: 'naturale', name: 'Naturale', mood: 'Giorno, luce soft', look: L({ base: { amt: 35 }, concealer: { amt: 30 }, contour: { amt: 15 }, highlight: { amt: 25 }, blush: { amt: 35, color: '#f0a48a' }, lips: { amt: 45, color: '#c9857a', finish: 'sheer' }, shadow: { amt: 30, color: '#e2c9a0', finish: 'sheer' }, lashes: { amt: 35 }, brows: { amt: 40 } }) },
@@ -411,12 +426,13 @@
     }
     /* 8. Matita per occhi: tratto sulla rima ciliare superiore + codina, linea inferiore leggera */
     if (amt(look.liner) > 0) {
-      const a = amt(look.liner), col = look.liner.color;
+      const stL = (LINER_STYLES[look.liner.style] || LINER_STYLES.classic);
+      const a = amt(look.liner) * (stL.thick || 1), col = look.liner.color, wingMul = stL.wing || 0.35;
       product('multiply', 0.8 * a, fw * 0.0035, null, c => {
         c.strokeStyle = col; c.lineCap = 'round'; c.lineJoin = 'round';
         eyes.forEach(e => {
           const n = e.U.length, o = e.U[0], d = norm2(sub(o, e.U[2])), up = norm2(sub(e.B[0], e.U[0])), wing = fw * 0.075 * a;
-          const tip = add(add(o, mul(d, wing)), mul(up, wing * 0.38));
+          const tip = add(add(o, mul(d, wing * (wingMul / 0.35))), mul(up, wing * 0.38 * (wingMul / 0.35)));
           c.lineWidth = fw * (0.008 + 0.012 * a); smoothPath(c, [tip, o].concat(e.U.slice(1)), false); c.stroke();
           c.lineWidth = fw * 0.005; c.globalAlpha = 0.5 * a; smoothPath(c, e.Lw.slice(0, 7), false); c.stroke(); c.globalAlpha = 1;
         });
@@ -424,7 +440,8 @@
     }
     /* 9. Ciglia: rima più piena + ciuffetti irregolari, ricurvi verso l'esterno */
     if (amt(look.lashes) > 0) {
-      const a = amt(look.lashes), col = '#120d0c', r = rng(11), rot = (v, an) => ({ x: v.x * Math.cos(an) - v.y * Math.sin(an), y: v.x * Math.sin(an) + v.y * Math.cos(an) });
+      const stS = (LASH_STYLES[look.lashes.style] || LASH_STYLES.natural);
+      const a = amt(look.lashes) * (stS.dens || 1), lenMul = stS.len || 1, col = '#120d0c', r = rng(11), rot = (v, an) => ({ x: v.x * Math.cos(an) - v.y * Math.sin(an), y: v.x * Math.sin(an) + v.y * Math.cos(an) });
       product('multiply', 0.7 * a, fw * 0.0016, null, c => {
         c.strokeStyle = col; c.lineCap = 'round';
         eyes.forEach(e => {
@@ -549,5 +566,5 @@
     return best;
   }
 
-  window.StylistaMakeupEngine = { IDX, GROUPS, SW, FINISH, LOOKS, SEASON_COLORS, HAS_FILTER, defaultLook, recommend, detect, toPixels, applyAdjust, analyze, render, extractLook, snapToPalette, baseTone, util: { hexRgb, rgbHex, lum, mix, clone, dist, lerp, centroid, clamp } };
+  window.StylistaMakeupEngine = { IDX, GROUPS, SW, FINISH, LOOKS, LINER_STYLES, LASH_STYLES, SEASON_COLORS, HAS_FILTER, defaultLook, recommend, detect, toPixels, applyAdjust, analyze, render, extractLook, snapToPalette, baseTone, util: { hexRgb, rgbHex, lum, mix, clone, dist, lerp, centroid, clamp } };
 })();
