@@ -5,8 +5,9 @@
   const LOG = [
     { v: '3.9.0', date: '5 dicembre 2026', items: [
       'Nuova voce Aggiornamenti nel Profilo, con pulizia della cache in un tocco (i tuoi dati restano al sicuro).',
-      'Trucco ora ha una scheda tutta sua nella barra in basso e un accesso rapido da Oggi.',
-      'Colori del trucco indicati con il nome tecnico (es. Rosa antico, Bordeaux, Champagne) al posto delle percentuali.',
+      'Trucco e Prova capi sono ora due sezioni separate, ciascuna con la sua scheda nella barra in basso; Trucco ha anche un accesso rapido da Oggi.',
+      'Rimosso lo Specchio live (fotocamera in tempo reale): il trucco si prova su una tua foto.',
+      'Colori del trucco indicati con il nome tecnico (es. Rosa antico, Bordeaux, Champagne) al posto delle percentuali, nelle ricette e nelle palette.',
       'Schermata Trucco ottimizzata per smartphone: la foto è subito in alto e i pulsanti sono più grandi.'
     ] }
   ];

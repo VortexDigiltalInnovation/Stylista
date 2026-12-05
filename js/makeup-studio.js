@@ -117,9 +117,6 @@
     const adviser = panel.querySelector('.makeup-adviser, .makeup-match-card, #makeupEvent') ;
     const anchor = adviser ? (adviser.closest('.card') || adviser) : null;
     if (anchor) anchor.insertAdjacentElement('afterend', sec); else panel.appendChild(sec);
-    // lo specchio live resta disponibile, in coda e ripiegato
-    const consent = $('makeupConsent');
-    if (consent) { const liveCard = consent.closest('.card'); if (liveCard && !liveCard.closest('details.mk-live-wrap')) { const d = el('details', 'mk-live-wrap'); d.appendChild(el('summary', '', 'Specchio live (sperimentale)')); liveCard.replaceWith(d); d.appendChild(liveCard); } }
     wire();
     buildCatbar();
   }

@@ -5496,7 +5496,7 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
     }
 document.getElementById('makeupRefreshOutfits').addEventListener('click',()=>refreshMakeupOutfits());
     document.getElementById('makeupSuggest').addEventListener('click',suggestMakeupLook);
-    document.getElementById('makeupApplySuggestion').addEventListener('click',()=>{if(!makeupCurrentSuggestion)return;document.dispatchEvent(new CustomEvent('wardrobe:makeup-look',{detail:makeupCurrentSuggestion}));document.getElementById('makeupStatus').textContent='Palette applicata ai controlli. Avvia lo specchio per provarla; la fotocamera non viene accesa automaticamente.';});
+    document.getElementById('makeupApplySuggestion').addEventListener('click',()=>{if(!makeupCurrentSuggestion)return;document.dispatchEvent(new CustomEvent('wardrobe:makeup-look',{detail:makeupCurrentSuggestion}));});
     for(const id of ['makeupEvent','makeupOutfit'])document.getElementById(id).addEventListener('change',()=>{makeupCurrentSuggestion=null;document.getElementById('makeupApplySuggestion').disabled=true;});
     document.addEventListener('wardrobe:navigate',event=>{if(event.detail.screen==='makeup')refreshMakeupOutfits();});
     document.getElementById('makeupAskAi').addEventListener('click',async()=>{

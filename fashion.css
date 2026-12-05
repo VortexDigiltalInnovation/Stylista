@@ -357,8 +357,6 @@ html[data-shopping="on"] .shopping-toggle{border-top-color:var(--gold-line)}
 .mk-metric b{text-align:right;font-weight:500}
 .mk-analysis-actions{margin:.7rem 0 .2rem}
 .mk-engine{font-size:.7rem;letter-spacing:.06em}
-.mk-live-wrap{margin-top:1rem;border-top:1px solid var(--hair);padding-top:.8rem}
-.mk-live-wrap>summary{font-size:.62rem;font-weight:500;letter-spacing:.2em;text-transform:uppercase;cursor:pointer;color:var(--muted)}
 *.mk-sw,*.mk-vs-knob,*.mk-before,*.mk-before canvas,*.mk-handle,.mk-look-dots i{border-radius:50%!important}
 .mk-look-dots i{border-radius:50%!important}
 

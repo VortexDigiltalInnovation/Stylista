@@ -60,23 +60,5 @@
   }
   window.StylistaColorName = colorName;
 
-  /* Specchio live: accanto a ogni selettore colore compare il nome tecnico, sempre aggiornato. */
-  const IDS = ['makeupLip', 'makeupLipliner', 'makeupBlush', 'makeupEye', 'makeupLiner', 'makeupBrow', 'makeupHighlight', 'makeupGloss', 'makeupContour', 'makeupFoundation'];
-  function attach() {
-    const outs = [];
-    IDS.forEach(id => {
-      const input = document.getElementById(id);
-      if (!input) return;
-      const o = document.createElement('output');
-      o.className = 'mk-cname'; o.setAttribute('for', id);
-      input.insertAdjacentElement('afterend', o);
-      outs.push([input, o]);
-    });
-    const refresh = () => outs.forEach(([i, o]) => { const n = colorName(i.value); if (o.textContent !== n) o.textContent = n; });
-    outs.forEach(([i]) => i.addEventListener('input', refresh));
-    refresh();
-    setInterval(() => { if (!document.hidden && document.body.dataset.screen === 'makeup') refresh(); }, 400);
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', attach); else attach();
   window.StylistaColorTable = TABLE;
 })();
