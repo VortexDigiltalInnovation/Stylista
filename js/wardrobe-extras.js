@@ -678,10 +678,16 @@
     if (prodBox) prodBox.hidden = true;
     swBox.replaceChildren();
     (recipe.swatches || []).forEach(hex => {
+      const nm = (window.StylistaColorName && window.StylistaColorName(hex)) || '';
+      const chip = document.createElement('span');
+      chip.className = 'mk-chip';
       const i = document.createElement('i');
       i.style.background = hex;
-      i.title = hex;
-      swBox.appendChild(i);
+      i.title = nm;
+      const lab = document.createElement('small');
+      lab.textContent = nm;
+      chip.append(i, lab);
+      swBox.appendChild(chip);
     });
     list.replaceChildren();
     const head = document.createElement('li');

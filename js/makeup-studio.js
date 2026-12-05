@@ -71,7 +71,7 @@
     eyeColor: 'Colora l\u2019iride mantenendo pupilla e riflessi naturali della luce.', paint: 'Disegna sul viso: il tratto resta dentro il contorno e si annulla con Annulla.',
     hair: 'Scegli stile → colore opzionale → Applica AI.'
   };
-  const hexName = hex => { for (const k of Object.keys(E.SW)) for (const s of E.SW[k]) if (s[1] && s[1].toLowerCase() === String(hex).toLowerCase()) return s[0]; return hex; };
+  const hexName = hex => { for (const k of Object.keys(E.SW)) for (const s of E.SW[k]) if (s[1] && s[1].toLowerCase() === String(hex).toLowerCase()) return s[0]; return (window.StylistaColorName && window.StylistaColorName(hex)) || hex; };
 
   /* ---------- Stato ---------- */
   const NEUTRAL_ADAPT = { k: 1, hl: 1, cb: 1, blushAngle: 1, blushWide: 1, shape: 'ovale', note: [] };
@@ -896,7 +896,7 @@
     box.appendChild(lab);
     if (!S.ref) return;
     const r = S.ref, sw = el('div', 'mk-sw-row'); sw.appendChild(el('span', 'mk-sw-label', 'Stimati'));
-    [['lips', 'Labbra'], ['blush', 'Guance'], ['shadow', 'Palpebre'], ['brows', 'Sopracciglia']].forEach(([k, n]) => { if (r.colors[k]) sw.appendChild(swatch(r.colors[k].hex, n + ' ' + r.colors[k].amt + '%', false, () => { }, 'satin')); });
+    [['lips', 'Labbra'], ['blush', 'Guance'], ['shadow', 'Palpebre'], ['brows', 'Sopracciglia']].forEach(([k, n]) => { if (r.colors[k]) sw.appendChild(swatch(r.colors[k].hex, n + ' · ' + hexName(r.colors[k].hex), false, () => { }, 'satin')); });
     box.appendChild(sw);
     const w = el('label', 'mk-range', '<span>Intensità del trasferimento</span>'); const i = el('input'); i.type = 'range'; i.min = 0; i.max = 100; i.value = r.k; const v = el('b', '', r.k + '%'); i.addEventListener('input', () => { r.k = +i.value; v.textContent = r.k + '%'; }); w.appendChild(i); w.appendChild(v); box.appendChild(w);
     const ck = el('label', 'checkbox-row mk-check', '<input type="checkbox" ' + (r.snap ? 'checked' : '') + '><span>Riapplica le regole armocromiche (colori della tua stagione: ' + esc(seasonNow()) + ')</span>');
@@ -974,17 +974,18 @@
     const lines = [];
     const fin = (k) => (E.FINISH[k] && E.FINISH[k].name) || k || '';
     const hx = (c) => hexName(c) || c || '';
-    if (l.base && l.base.amt > 0) lines.push('<li><b>Base</b> · ' + hx(l.base.tone || l.base.color) + ' · ' + Math.round(l.base.amt) + '%</li>');
-    if (l.concealer && l.concealer.amt > 0) lines.push('<li><b>Correttore</b> · ' + Math.round(l.concealer.amt) + '%</li>');
-    if (l.contour && l.contour.amt > 0) lines.push('<li><b>Contorno</b> · ' + hx(l.contour.color) + ' · ' + Math.round(l.contour.amt) + '%</li>');
-    if (l.highlight && l.highlight.amt > 0) lines.push('<li><b>In evidenza</b> · ' + hx(l.highlight.color) + ' · ' + Math.round(l.highlight.amt) + '%</li>');
-    if (l.blush && l.blush.amt > 0) lines.push('<li><b>Blush</b> · ' + hx(l.blush.color) + ' · ' + Math.round(l.blush.amt) + '%</li>');
-    if (l.lips && l.lips.amt > 0) lines.push('<li><b>Labbra</b> · ' + hx(l.lips.color) + (l.lips.mode !== 'solid' ? ' + ' + hx(l.lips.color2) : '') + ' · finish ' + fin(l.lips.finish) + ' · ' + Math.round(l.lips.amt) + '%</li>');
-    if (l.shadow && l.shadow.amt > 0) lines.push('<li><b>Ombretto</b> · ' + hx(l.shadow.color) + (l.shadow.mode !== 'solid' ? ' + ' + hx(l.shadow.color2) : '') + ' · finish ' + fin(l.shadow.finish) + ' · ' + Math.round(l.shadow.amt) + '%</li>');
-    if (l.liner && l.liner.amt > 0) lines.push('<li><b>Matita occhi</b> · ' + hx(l.liner.color) + ' · ' + Math.round(l.liner.amt) + '%</li>');
-    if (l.lashes && l.lashes.amt > 0) lines.push('<li><b>Ciglia</b> · ' + Math.round(l.lashes.amt) + '%</li>');
-    if (l.brows && l.brows.amt > 0) lines.push('<li><b>Sopracciglia</b> · ' + hx(l.brows.color) + ' · ' + Math.round(l.brows.amt) + '%</li>');
-    if (l.eyeColor && l.eyeColor.amt > 0) lines.push('<li><b>Colore occhi</b> · ' + hx(l.eyeColor.color) + ' · ' + Math.round(l.eyeColor.amt) + '%</li>');
+    const lv = (a) => a >= 66 ? 'intenso' : a >= 34 ? 'medio' : 'leggero';
+    if (l.base && l.base.amt > 0) lines.push('<li><b>Base</b> · ' + hx(l.base.tone || l.base.color) + '</li>');
+    if (l.concealer && l.concealer.amt > 0) lines.push('<li><b>Correttore</b> · ' + lv(l.concealer.amt) + '</li>');
+    if (l.contour && l.contour.amt > 0) lines.push('<li><b>Contorno</b> · ' + hx(l.contour.color) + '</li>');
+    if (l.highlight && l.highlight.amt > 0) lines.push('<li><b>In evidenza</b> · ' + hx(l.highlight.color) + '</li>');
+    if (l.blush && l.blush.amt > 0) lines.push('<li><b>Blush</b> · ' + hx(l.blush.color) + '</li>');
+    if (l.lips && l.lips.amt > 0) lines.push('<li><b>Labbra</b> · ' + hx(l.lips.color) + (l.lips.mode !== 'solid' ? ' + ' + hx(l.lips.color2) : '') + ' · finish ' + fin(l.lips.finish) + '</li>');
+    if (l.shadow && l.shadow.amt > 0) lines.push('<li><b>Ombretto</b> · ' + hx(l.shadow.color) + (l.shadow.mode !== 'solid' ? ' + ' + hx(l.shadow.color2) : '') + ' · finish ' + fin(l.shadow.finish) + '</li>');
+    if (l.liner && l.liner.amt > 0) lines.push('<li><b>Matita occhi</b> · ' + hx(l.liner.color) + '</li>');
+    if (l.lashes && l.lashes.amt > 0) lines.push('<li><b>Ciglia</b> · ' + lv(l.lashes.amt) + '</li>');
+    if (l.brows && l.brows.amt > 0) lines.push('<li><b>Sopracciglia</b> · ' + hx(l.brows.color) + '</li>');
+    if (l.eyeColor && l.eyeColor.amt > 0) lines.push('<li><b>Colore occhi</b> · ' + hx(l.eyeColor.color) + '</li>');
     return lines.length ? '<ul class="mk-notes mk-recipe-list">' + lines.join('') + '</ul>' : '<p class="sub">Nessun prodotto attivo.</p>';
   }
 

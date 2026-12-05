@@ -3223,17 +3223,23 @@ Non includere scatole, grucce vuote o sfondi generici se non contengono un capo 
     function selectedWeatherHours() {return forecastHorizonSelect.value==='6'?6:12;}
     function buildWeatherAdvice(slots) {
       const finite=key=>slots.map(s=>s[key]).filter(Number.isFinite);
-      const feels=finite('feels'),rain=finite('precipProb'),wind=finite('wind'),gust=finite('gust');
+      const feels=finite('feels'),temps=finite('temp'),rain=finite('precipProb'),wind=finite('wind'),gust=finite('gust');
       const tips=[];
-      if(feels.length) {
-        const low=Math.min(...feels),high=Math.max(...feels);
-        if(low<8)tips.push('Valuta strati caldi e un capospalla; adatta il consiglio alla tua sensibilità al freddo.');
-        else if(low<16)tips.push('Prevedi uno strato aggiuntivo rimovibile, come maglia o giacca.');
-        else if(high>=26)tips.push('Preferisci capi leggeri e traspiranti, secondo il tuo comfort.');
-        else tips.push('Valuta capi di peso medio o leggero, secondo il tuo comfort.');
-        if(high-low>=5)tips.push('La temperatura percepita varia: privilegia strati facili da togliere.');
+      const sample=feels.length?feels:(temps.length?temps:[]);
+      if(sample.length) {
+        const low=Math.min(...sample),high=Math.max(...sample);
+        const avg=sample.reduce((a,b)=>a+b,0)/sample.length;
+        const thermalFn=(window.StylistaDressCode&&window.StylistaDressCode.thermalForTemp)||(t=>t>28?1:t>22?2:t>15?3:t>5?4:5);
+        const level=thermalFn(avg);
+        const thermalLabel=(window.StylistaStandards&&window.StylistaStandards.THERMAL&&window.StylistaStandards.THERMAL[level])||('livello '+level+'/5');
+        tips.push('Livello termico consigliato: '+level+'/5 ('+thermalLabel+'), percezione media ~'+Math.round(avg)+'°C.');
+        if(low<8)tips.push('Freddo: strati caldi (mid-layer + capospalla), evita mezze maniche, bermuda e sandali.');
+        else if(low<16)tips.push('Fresco: prevedi uno strato aggiuntivo rimovibile (maglia, cardigan o giacca leggera).');
+        else if(high>=26)tips.push('Caldo: capi leggeri e traspiranti (warmth 1-2), evita piumini e cappotti pesanti.');
+        else tips.push('Mite: peso medio o leggero, con possibilità di uno strato extra se la sera raffresca.');
+        if(high-low>=5)tips.push('Oscillazione di '+Math.round(high-low)+'°C: privilegia strati facili da togliere o aggiungere.');
       }
-      if(rain.length&&Math.max(...rain)>=40)tips.push('Possibilità di pioggia: considera uno strato impermeabile e calzature adatte.');
+      if(rain.length&&Math.max(...rain)>=35)tips.push('Pioggia possibile (fino al '+Math.round(Math.max(...rain))+'%): impermeabile/trench e scarpe chiuse.');
       if((wind.length&&Math.max(...wind)>=25)||(gust.length&&Math.max(...gust)>=40))tips.push('Vento previsto: valuta uno strato antivento.');
       return tips.join('\n');
     }
@@ -3580,14 +3586,18 @@ Non includere scatole, grucce vuote o sfondi generici se non contengono un capo 
         }
 
         const compactWardrobe = window.stylistaFormalFilter(state.wardrobe, window.stylistaOccasionLevel(occasion)).map(({ imageDataUrl, imageId, ...rest }) => rest);
+        const wxCtx = parseWeatherContext(weather, upcomingWeather);
         const prompt = `Recupera e ricostruisci automaticamente il contesto meteo/occasione e proponi 2 outfit completi basandoti ESCLUSIVAMENTE sui capi dell'armadio.
 Occasione inserita: "${occasion}".
 Meteo attuale rilevato: "${weather || 'non disponibile'}".
 Evoluzione prossime ${horizonHours}h rilevata: "${upcomingWeather || 'non disponibile'}".
-Profilo fisico (vincolo esplicito): ${state.profile ? JSON.stringify(state.profile) : 'non impostato'}.\nPersona dichiarata: ${state.profile && state.profile.gender ? state.profile.gender : 'non specificata'} (usa come preferenza dichiarata per tagli, colori e tipologie di capo).
+Contesto meteo strutturato: ${JSON.stringify({ avgFeels: wxCtx.avgFeels, thermal: wxCtx.thermal, rain: wxCtx.rain, windy: wxCtx.windy, maxPrecip: wxCtx.maxPrecip, maxWind: wxCtx.maxWind, source: wxCtx.source })}.
+Profilo fisico (vincolo esplicito): ${state.profile ? JSON.stringify(state.profile) : 'non impostato'}.
+Persona dichiarata: ${state.profile && state.profile.gender ? state.profile.gender : 'non specificata'} (usa come preferenza dichiarata per tagli, colori e tipologie di capo).
 Armadio disponibile (JSON): ${JSON.stringify(compactWardrobe)}.
 
-Se meteo attuale o evoluzione ore mancano, deduci una stima realistica per l'occasione e l'armadio disponibile (es. temperatura mite/mezza stagione), indicandola chiaramente.
+Se meteo attuale o evoluzione ore mancano, deduci una stima realistica per l'occasione e l'armadio disponibile (es. temperatura mite/mezza stagione), indicandola chiaramente in inferred_weather.
+Meteo e warmth_level (1 >28°C, 2 22-28°C, 3 15-22°C, 4 5-15°C, 5 <5°C): allinea i capi al livello termico; con freddo evita mezze maniche/bermuda/sandali e aggiungi outerwear; con caldo evita piumini; con pioggia preferisci impermeabile e scarpe chiuse. In layering_and_shift_note spiega gli strati e i cambi nelle prossime ${horizonHours}h.
 Regole sport: per sport, allenamento, palestra o corsa usa tuta (full_body sportivo), felpa, jogger, leggings, t-shirt e sneaker; mai smoking, camicie, blazer o scarpe eleganti.
 ${window.stylistaDressCodePrompt ? window.stylistaDressCodePrompt(occasion) : ''}
 ${window.stylistaShoppingPrompt ? window.stylistaShoppingPrompt(occasion) : ''}
@@ -3639,53 +3649,245 @@ Restituisci un JSON con:
 
     
     /** Outfit locali dal filo unico (armocromia + silhouette + occasione), senza AI. */
-    function buildLocalOutfits(eligible, occasion, weather) {
+    function parseWeatherContext(weatherText, upcomingText) {
+      const ctx = {
+        avgFeels: null, minFeels: null, maxFeels: null,
+        maxPrecip: null, maxWind: null, maxGust: null,
+        thermal: null, cold: false, warm: false, hot: false, rain: false, windy: false,
+        source: 'none'
+      };
+      const snap = state.weatherSnapshot;
+      if (snap && Array.isArray(snap.slots) && snap.slots.length) {
+        const now = Date.now() / 1000;
+        const hours = (typeof selectedWeatherHours === 'function' ? selectedWeatherHours() : 12) || 12;
+        let slots = snap.slots.filter(s => s.timestamp > now && s.timestamp <= now + hours * 3600);
+        if (!slots.length) slots = snap.slots.slice(0, Math.min(12, snap.slots.length));
+        const feels = slots.map(s => (Number.isFinite(s.feels) ? s.feels : s.temp)).filter(Number.isFinite);
+        const precip = slots.map(s => s.precipProb).filter(Number.isFinite);
+        const wind = slots.map(s => s.wind).filter(Number.isFinite);
+        const gust = slots.map(s => s.gust).filter(Number.isFinite);
+        if (feels.length) {
+          ctx.avgFeels = Math.round(feels.reduce((a, b) => a + b, 0) / feels.length);
+          ctx.minFeels = Math.round(Math.min(...feels));
+          ctx.maxFeels = Math.round(Math.max(...feels));
+        }
+        if (snap.current && Number.isFinite(snap.current.feels || snap.current.temp)) {
+          const cur = Number.isFinite(snap.current.feels) ? snap.current.feels : snap.current.temp;
+          if (ctx.avgFeels == null) ctx.avgFeels = Math.round(cur);
+          else ctx.avgFeels = Math.round((ctx.avgFeels + cur) / 2);
+        }
+        ctx.maxPrecip = precip.length ? Math.round(Math.max(...precip)) : null;
+        ctx.maxWind = wind.length ? Math.round(Math.max(...wind)) : null;
+        ctx.maxGust = gust.length ? Math.round(Math.max(...gust)) : null;
+        ctx.source = 'open-meteo';
+      } else {
+        const blob = String(weatherText || '') + ' ' + String(upcomingText || '');
+        const temps = [...blob.matchAll(/(-?\d{1,2})\s*°\s*C/gi)].map(m => Number(m[1])).filter(Number.isFinite);
+        if (temps.length) {
+          ctx.avgFeels = Math.round(temps.reduce((a, b) => a + b, 0) / temps.length);
+          ctx.minFeels = Math.min(...temps);
+          ctx.maxFeels = Math.max(...temps);
+          ctx.source = 'text';
+        }
+        const precipM = blob.match(/pioggia[^\d]*(\d{1,3})\s*%/i) || blob.match(/precip[^\d]*(\d{1,3})\s*%/i);
+        if (precipM) ctx.maxPrecip = Number(precipM[1]);
+        const windM = blob.match(/vento[^\d]*(\d{1,3})\s*km/i);
+        if (windM) ctx.maxWind = Number(windM[1]);
+        if (/freddo|gelid|inverno|neve|brina/i.test(blob) && ctx.avgFeels == null) ctx.avgFeels = 5;
+        if (/caldo|afa|sole forte|estate/i.test(blob) && ctx.avgFeels == null) ctx.avgFeels = 28;
+        if (/mite|mezzastagione|mezz[ao] stagione/i.test(blob) && ctx.avgFeels == null) ctx.avgFeels = 18;
+      }
+      if (ctx.avgFeels != null) {
+        const thermalFn = (window.StylistaDressCode && window.StylistaDressCode.thermalForTemp) || (t => t > 28 ? 1 : t > 22 ? 2 : t > 15 ? 3 : t > 5 ? 4 : 5);
+        ctx.thermal = thermalFn(ctx.avgFeels);
+        ctx.cold = ctx.avgFeels < 12;
+        ctx.warm = ctx.avgFeels >= 20 && ctx.avgFeels < 26;
+        ctx.hot = ctx.avgFeels >= 26;
+      }
+      ctx.rain = (ctx.maxPrecip != null && ctx.maxPrecip >= 35) || /pioggia|rovesci|temporale|pioviggin/i.test(String(weatherText || '') + ' ' + String(upcomingText || ''));
+      ctx.windy = (ctx.maxWind != null && ctx.maxWind >= 25) || (ctx.maxGust != null && ctx.maxGust >= 40);
+      return ctx;
+    }
+
+    function weatherLayeringNote(wx) {
+      if (!wx || wx.source === 'none') return '';
+      const bits = [];
+      if (wx.avgFeels != null) bits.push('percezione circa ' + wx.avgFeels + '°C (livello termico ' + (wx.thermal || '?') + '/5)');
+      if (wx.minFeels != null && wx.maxFeels != null && wx.maxFeels - wx.minFeels >= 4) bits.push('oscillazione ' + wx.minFeels + '–' + wx.maxFeels + '°C: preferisci strati rimovibili');
+      if (wx.rain) bits.push('pioggia possibile' + (wx.maxPrecip != null ? ' fino al ' + wx.maxPrecip + '%' : '') + ': capospalla impermeabile e scarpe chiuse');
+      if (wx.windy) bits.push('vento: valuta strato antivento');
+      if (wx.cold) bits.push('freddo: prediligi mid-layer e outerwear');
+      if (wx.hot) bits.push('caldo: tessuti leggeri e traspiranti, evita piumini/cappotti');
+      return bits.join('. ');
+    }
+
+    function buildLocalOutfits(eligible, occasion, weather, upcomingWeather) {
       const thread = (window.stylistaGetThread && window.stylistaGetThread({ occasion: occasion || '' })) || {};
-      const score = (it) => (thread.scoreItem ? thread.scoreItem(it) : 0.5);
-      const byCat = (c) => eligible.filter(it => {
-        const cat = (window.stylistaInferCategory && window.stylistaInferCategory(String(it.sub_category || ''))) || it.category;
-        return cat === c || it.category === c;
-      }).slice().sort((a, b) => score(b) - score(a));
-      const tops = byCat('top');
-      const bottoms = byCat('bottom');
-      const shoes = byCat('shoes');
-      const full = byCat('full_body');
-      const outer = byCat('outerwear');
+      const wx = parseWeatherContext(weather, upcomingWeather);
+      const det = (window.stylistaDetectDressCode && window.stylistaDetectDressCode(occasion || '')) || { floor: 1, target: 3, ceiling: 5, id: 'casual', known: false };
+      const floor = Number(det.floor) || 1;
+      const targetF = Number(det.target) || 3;
+      const ceiling = Number(det.ceiling) || 5;
+      const tLevel = wx.thermal;
+      const SHORT_RE = /(t-shirt|tshirt|maglietta|canott|mezze maniche|mezza manica|(^|[^a-z])polo([^a-z]|$)|bermuda|pantaloncin|(^|[^a-z])shorts?([^a-z]|$)|sandal|infradit|ciabatt|top corto|crop)/i;
+      const HEAVY_RE = /(piumino|cappotto|parka|montone|shearling|giaccone|trench pesante)/i;
+      const OPEN_SHOE_RE = /(sandal|infradit|ciabatt|espadrill)/i;
+      const WATER_RE = /(impermeabile|rain|k-way|antipioggia|gore-tex|trench|cerata)/i;
+      const WIND_RE = /(antivento|softshell|k-way|giacca leggera|windbreaker)/i;
+
+      const catOf = it => {
+        const inf = window.stylistaInferCategory && window.stylistaInferCategory(String(it.sub_category || ''));
+        return (inf === 'full_body' || inf === 'hat') ? inf : (it.category || '');
+      };
+      const itemFormality = it => {
+        const f = Number(it.formality);
+        if (Number.isFinite(f) && f > 0) return f;
+        const s = String(it.sub_category || '').toLowerCase();
+        if (/(smoking|tuxedo|abito da sera|gown|oxford|papillon)/.test(s)) return 5;
+        if (/(tuta|jogger|felpa|sneaker|canott|short|pantaloncin|cappellino|k-way)/.test(s)) return 1.5;
+        return 3;
+      };
+      const climateOk = it => {
+        if (!tLevel || ['accessories', 'intimo', 'hat'].includes(it.category)) return true;
+        const w = Number(it.warmth_level);
+        const s = String(it.sub_category || '').toLowerCase();
+        if (wx.rain && catOf(it) === 'shoes' && OPEN_SHOE_RE.test(s)) return false;
+        if (tLevel >= 4) {
+          if (SHORT_RE.test(s) && !(w >= 3)) return false;
+          if (Number.isFinite(w) && w > 0 && w < tLevel - 2) return false;
+        } else if (tLevel <= 2) {
+          if (HEAVY_RE.test(s) && !wx.rain) return false;
+          if (Number.isFinite(w) && w >= tLevel + 2) return false;
+        }
+        return true;
+      };
+      const formalityOk = it => {
+        if (['accessories', 'intimo', 'hat'].includes(it.category)) return true;
+        const f = itemFormality(it);
+        if (det.known && floor >= 3 && f < floor - 0.5) return false;
+        if (det.known && ceiling < 5 && f > ceiling + 0.5) return false;
+        if (det.id === 'sport' && f >= 4) return false;
+        return true;
+      };
+      const score = it => {
+        let s = thread.scoreItem ? thread.scoreItem(it) : 0.5;
+        const f = itemFormality(it);
+        const dF = Math.abs(f - targetF);
+        s *= dF <= 0.5 ? 1.5 : dF <= 1 ? 1.2 : dF <= 1.5 ? 1 : dF <= 2.5 ? 0.55 : 0.2;
+        const w = Number(it.warmth_level);
+        if (tLevel && Number.isFinite(w)) {
+          const dW = Math.abs(w - tLevel);
+          s *= dW === 0 ? 1.45 : dW === 1 ? 1.1 : dW === 2 ? 0.55 : 0.2;
+        }
+        if (wx.cold && Number.isFinite(w) && w >= 4) s *= 1.25;
+        if (wx.hot && Number.isFinite(w) && w <= 2) s *= 1.25;
+        if (wx.rain && WATER_RE.test(String(it.sub_category || '').toLowerCase())) s *= 1.4;
+        if (wx.windy && WIND_RE.test(String(it.sub_category || '').toLowerCase())) s *= 1.25;
+        if (!climateOk(it)) s *= 0.12;
+        if (!formalityOk(it)) s *= 0.15;
+        const fit = Number(it.body_suitability_score);
+        if (Number.isFinite(fit)) s *= 0.7 + 0.05 * Math.min(10, Math.max(0, fit));
+        return s;
+      };
+
+      const pool = eligible.filter(it => it.availability !== 'wash' && it.availability !== 'unavailable');
+      const base = pool.length ? pool : eligible;
+      const byCat = c => base.filter(it => catOf(it) === c || it.category === c)
+        .filter(it => climateOk(it) || ['accessories', 'intimo', 'hat'].includes(it.category))
+        .filter(formalityOk)
+        .slice().sort((a, b) => score(b) - score(a));
+
+      let tops = byCat('top');
+      let bottoms = byCat('bottom');
+      let shoes = byCat('shoes');
+      let full = byCat('full_body');
+      let outer = byCat('outerwear');
+      let hats = byCat('hat');
+      // Fallback se i filtri climatici svuotano troppe categorie
+      const fallback = c => base.filter(it => catOf(it) === c || it.category === c).slice().sort((a, b) => score(b) - score(a));
+      if (!tops.length) tops = fallback('top');
+      if (!bottoms.length) bottoms = fallback('bottom');
+      if (!shoes.length) shoes = fallback('shoes');
+      if (!full.length) full = fallback('full_body');
+      if (!outer.length) outer = fallback('outerwear');
+
+      const needOuter = wx.cold || wx.rain || wx.windy || (tLevel != null && tLevel >= 4) || ['cocktail', 'formal', 'black_tie', 'white_tie'].includes(det.id);
+      const avoidOuter = wx.hot && !wx.rain;
       const outfits = [];
       const used = new Set();
+      const layerNote = weatherLayeringNote(wx);
+      const threadLine = (thread.summaryLine && thread.summaryLine()) || '';
       const push = (items, title, why) => {
-        const ids = items.filter(Boolean).map(i => i.id);
+        const list = items.filter(Boolean);
+        const ids = list.map(i => i.id);
         if (ids.length < 1) return;
         const key = ids.slice().sort().join('|');
         if (used.has(key)) return;
         used.add(key);
-        const avg = items.filter(Boolean).reduce((s, it) => s + score(it), 0) / items.filter(Boolean).length;
+        const avg = list.reduce((s, it) => s + score(it), 0) / list.length;
+        const layers = list.map(it => it.layering_role).filter(Boolean);
+        const hasOuter = list.some(it => catOf(it) === 'outerwear' || it.category === 'outerwear');
+        let shift = [threadLine, layerNote].filter(Boolean).join(' · ');
+        if (needOuter && !hasOuter) shift = (shift ? shift + ' · ' : '') + 'Manca un capospalla ideale per questo meteo: considera uno strato extra se esci a lungo.';
+        if (avoidOuter && hasOuter) shift = (shift ? shift + ' · ' : '') + 'Capospalla leggero e rimovibile: con il caldo toglilo indoor.';
+        if (layers.includes('base') && layers.includes('mid_layer') && hasOuter) shift = (shift ? shift + ' · ' : '') + 'Layering completo: base → mid → outer.';
         outfits.push({
-          title: title,
+          title,
           item_ids: ids,
           rationale: why,
-          layering_and_shift_note: (thread.summaryLine && thread.summaryLine()) || '',
+          layering_and_shift_note: shift,
           score: Math.round(avg * 100) / 100,
-          source: 'Filo locale (armocromia + dress code)'
+          source: 'Filo locale (occasione + meteo + armocromia)'
         });
       };
-      if (full[0]) push([full[0], shoes[0]], 'Look unico', 'Monopezzo prioritario per occasione e palette.');
-      if (full[1]) push([full[1], shoes[1] || shoes[0]], 'Alternativa monopezzo', 'Seconda scelta monopezzo sul filo colore.');
-      for (let i = 0; i < Math.min(3, tops.length); i++) {
-        for (let j = 0; j < Math.min(3, bottoms.length); j++) {
-          if (outfits.length >= 4) break;
-          const sh = shoes[i % Math.max(1, shoes.length)] || shoes[0];
-          const ot = outer[0] && score(outer[0]) > 0.55 ? outer[0] : null;
-          push([tops[i], bottoms[j], sh, ot].filter(Boolean),
+
+      const pickOuter = (rank) => {
+        if (avoidOuter && !wx.rain) return null;
+        if (!needOuter && score(outer[0] || {}) < 0.7) return null;
+        const preferred = outer.filter(it => {
+          const s = String(it.sub_category || '').toLowerCase();
+          if (wx.rain && WATER_RE.test(s)) return true;
+          if (wx.windy && WIND_RE.test(s)) return true;
+          if (wx.cold) return Number(it.warmth_level) >= 3;
+          return true;
+        });
+        const list = preferred.length ? preferred : outer;
+        return list[rank] || list[0] || null;
+      };
+
+      // Full body prioritario se coerente
+      if (full[0] && formalityOk(full[0])) {
+        push([full[0], shoes[0], needOuter ? pickOuter(0) : null], 'Look unico',
+          'Monopezzo allineato a occasione' + (wx.avgFeels != null ? ' e meteo (~' + wx.avgFeels + '°C)' : '') + '.');
+      }
+      if (full[1] && formalityOk(full[1])) {
+        push([full[1], shoes[1] || shoes[0], needOuter ? pickOuter(1) : null], 'Alternativa monopezzo',
+          'Seconda scelta monopezzo su formalità e calore.');
+      }
+
+      for (let i = 0; i < Math.min(4, tops.length); i++) {
+        for (let j = 0; j < Math.min(4, bottoms.length); j++) {
+          if (outfits.length >= 6) break;
+          const sh = shoes[(i + j) % Math.max(1, shoes.length)] || shoes[0];
+          const ot = needOuter ? pickOuter((i + j) % Math.max(1, outer.length || 1)) : (outer[0] && score(outer[0]) > 0.9 ? outer[0] : null);
+          const hat = (wx.cold || wx.rain || det.id === 'sport') && hats[0] && score(hats[0]) > 0.5 ? hats[(i + j) % hats.length] : null;
+          push([tops[i], bottoms[j], sh, ot, hat].filter(Boolean),
             'Coordinato ' + (outfits.length + 1),
-            'Abbinamento locale: colori e formalità allineati al filo di stile.');
+            'Abbinamento su occasione («' + (det.label || occasion || 'quotidiano') + '»)' +
+            (tLevel ? ', livello termico ' + tLevel + '/5' : '') +
+            (wx.rain ? ', pioggia possibile' : '') + '.');
         }
       }
+
       outfits.sort((a, b) => (b.score || 0) - (a.score || 0));
+      const weatherBit = wx.avgFeels != null
+        ? ' · ~' + wx.avgFeels + '°C (termico ' + (tLevel || '?') + '/5)'
+        : (wx.rain ? ' · pioggia' : '');
       return {
         outfits: outfits.slice(0, 2),
-        summary: 'Proposte locali dal filo unico' + (thread.seasonLabel ? ' · ' + thread.seasonLabel : '') + (thread.body_shape ? ' · ' + thread.body_shape : ''),
-        source: 'local'
+        summary: 'Proposte locali occasione + meteo' + weatherBit + (thread.seasonLabel ? ' · ' + thread.seasonLabel : ''),
+        source: 'local',
+        weather: wx
       };
     }
 
@@ -3738,8 +3940,8 @@ document.getElementById('generateOutfitBtn').addEventListener('click', async () 
       setStatus(statusEl, 'Elaborazione abbinamenti in corso...');
 
       try {
-        // 1) Proposte locali immediate (filo unico)
-        const localPack = buildLocalOutfits(eligibleWardrobe, occasion, weather);
+        // 1) Proposte locali immediate (occasione + meteo + armocromia)
+        const localPack = buildLocalOutfits(eligibleWardrobe, occasion, weather, upcomingWeather);
         if (localPack.outfits && localPack.outfits.length) {
           const ctxLocal = { occasion, weather, upcomingWeather };
           state.lastGeneratedOutfits = localPack.outfits;
@@ -3793,10 +3995,22 @@ document.getElementById('generateOutfitBtn').addEventListener('click', async () 
           ? `Vincoli filtro attivi (usa SOLO capi idonei): ${filterConstraints.join(' e ')}.`
           : '';
 
+        const wxCtx = parseWeatherContext(weather, upcomingWeather);
+        const thermalGuide = 'warmth_level: 1 => >28°C, 2 => 22-28°C, 3 => 15-22°C, 4 => 5-15°C, 5 => <5°C';
+        const wxRules = [];
+        if (wxCtx.thermal) wxRules.push('Target warmth_level dei capi principali: ' + wxCtx.thermal + '/5 (±1 accettabile). Media percepita ~' + (wxCtx.avgFeels != null ? wxCtx.avgFeels + '°C' : 'n/d') + '.');
+        if (wxCtx.minFeels != null && wxCtx.maxFeels != null && wxCtx.maxFeels - wxCtx.minFeels >= 4) wxRules.push('Oscillazione termica ' + wxCtx.minFeels + '–' + wxCtx.maxFeels + '°C nelle prossime ore: costruisci layering rimovibile (base → mid_layer → outer_layer).');
+        if (wxCtx.cold) wxRules.push('Freddo: evita mezze maniche, bermuda, sandali/infradito; preferisci mid_layer e outerwear con warmth 4-5.');
+        if (wxCtx.hot) wxRules.push('Caldo: evita piumini/cappotti pesanti e warmth 4-5 salvo pioggia; prediligi tessuti leggeri e traspiranti (warmth 1-2).');
+        if (wxCtx.rain) wxRules.push('Pioggia possibile' + (wxCtx.maxPrecip != null ? ' (fino al ' + wxCtx.maxPrecip + '%)' : '') + ': includi se disponibile un outerwear impermeabile/trench/k-way e scarpe chiuse; niente sandali aperti.');
+        if (wxCtx.windy) wxRules.push('Vento' + (wxCtx.maxWind != null ? ' fino a ' + wxCtx.maxWind + ' km/h' : '') + ': valuta strato antivento.');
+        if (!wxRules.length) wxRules.push('Meteo non strutturato: stima il warmth_level da descrizione testuale e spiega le ipotesi in layering_and_shift_note.');
+
         const prompt = `Sei un consulente di stile pratico. Crea 2 proposte di outfit distinte usando ESCLUSIVAMENTE gli item_id presenti nell'armadio fornito.
 Occasione: ${occasion}
 Meteo attuale: ${weather}
 Evoluzione prossime ${horizonHours} ore: ${upcomingWeather}
+Contesto meteo strutturato: ${JSON.stringify({ avgFeels: wxCtx.avgFeels, minFeels: wxCtx.minFeels, maxFeels: wxCtx.maxFeels, thermal: wxCtx.thermal, rain: wxCtx.rain, windy: wxCtx.windy, maxPrecip: wxCtx.maxPrecip, maxWind: wxCtx.maxWind, source: wxCtx.source })}
 ${filterRuleText}
 Profilo fisico: ${state.profile ? JSON.stringify(state.profile) : 'non impostato'}.
 Armadio disponibile (JSON): ${JSON.stringify(compactWardrobe)}.
@@ -3809,9 +4023,9 @@ ${window.stylistaDressCodePrompt ? window.stylistaDressCodePrompt(occasion) : ''
 ${window.stylistaShoppingPrompt ? window.stylistaShoppingPrompt(occasion) : ''}
 - Coerenza di formalità: rispetta il campo formality di ogni capo. Per sera, cerimonia, eventi eleganti e lavoro NON proporre mai pantaloncini, bermuda, canotte, costumi, infradito/ciabatte, tute sportive né capi con formality 1-2; usa capi con formality 4-5. Se nell'armadio c'è uno smoking, un completo o un abito (full_body con formality alta), proponilo come base con scarpe eleganti. Se mancano capi adatti, dichiaralo in missing_items_note invece di forzare un capo casual.
 - Per sport, allenamento, palestra o corsa usa capi sportivi e comodi (tuta, felpa, jogger, leggings, t-shirt, sneaker, running). Se c'è una tuta (full_body sportiva) proponila come base, con scarpe da ginnastica. NON proporre smoking, camicie, blazer, abiti o scarpe eleganti.
+- METEO E LAYERING (obbligatorio): ${thermalGuide}. ${wxRules.join(' ')} In layering_and_shift_note spiega come gestire temperatura, pioggia/vento e eventuali cambi nelle prossime ${horizonHours} ore (cosa togliere indoor, cosa aggiungere se piove).
 - Cappelli (category hat): se nell'armadio c'è un cappello coerente con occasione, formalità, colori e meteo, almeno UNA delle due proposte deve includerlo (mai due cappelli nello stesso outfit). Cappello caldo (warmth alto) per il freddo, leggero per il sole; cappello elegante solo per occasioni eleganti, cappellino sportivo per sport e casual.
-- Se manca un pezzo ideale (es. scarpe o capospalla adatto), proponi la miglior combinazione con i capi disponibili e segnalalo in missing_items_note.
-- Considera sia il meteo attuale sia l'evoluzione delle prossime ${horizonHours} ore, spiegando in layering_and_shift_note come gestire strati o cambi durante la giornata.
+- Se manca un pezzo ideale (es. scarpe o capospalla adatto al meteo), proponi la miglior combinazione con i capi disponibili e segnalalo in missing_items_note.
 - Rispondi in italiano con tono diretto e concreto.
 - Codici di abbigliamento (Guida Codici Uomo/Donna): mappa l'occasione al codice (casual, smart casual, business casual, cocktail/semi-formal, formal, black tie, white tie). White Tie e Black Tie solo dopo le 18:00. Black Tie: smoking uomo, abito lungo donna. Formal: abito scuro con cravatta uomo, tailleur/abito midi donna. Cocktail: abito sartoriale o completo elegante; tuta elegante ammessa donna. Business Casual: spezzato uomo, blusa/pantalone sartoriale/gonna midi donna, niente denim uomo. Smart Casual: capi curati, niente sportivi/usurati, jeans scuri ammessi uomo.
 - Galateo: matrimoni - niente bianco/avorio/champagne invitati, niente nero totale di giorno; cerimonie religiose - coprire spalle/scollature, evitare orli sopra ginocchio; funerali - colori scuri, linee sobrie; coerenza formalità tra capi.
@@ -4005,7 +4219,7 @@ ${window.stylistaShoppingPrompt ? window.stylistaShoppingPrompt(occasion) : ''}
       const eligible=state.wardrobe.filter(i=>i.availability!=='wash'&&i.availability!=='unavailable');
       if(eligible.length){
         try{
-          const pack=buildLocalOutfits(eligible,question,'');
+          const pack=buildLocalOutfits(eligible,question,document.getElementById('weatherInput')?.value||'',upcomingWeatherInput?.value||'');
           const name=id=>{const it=state.wardrobe.find(x=>x.id===id);return it?(it.sub_category||it.category)+(it.primary_color?' '+it.primary_color:''):id;};
           if(pack.outfits&&pack.outfits.length){lines.push('');lines.push('Dal tuo armadio:');pack.outfits.forEach(o=>lines.push('• '+o.title+': '+o.item_ids.map(name).join(' + ')));}
         }catch(e){}

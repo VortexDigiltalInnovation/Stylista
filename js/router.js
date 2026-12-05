@@ -2,9 +2,9 @@
   'use strict';
   document.body.dataset.persona=(function(){try{return localStorage.getItem('stylista_persona')||'';}catch(e){return '';}})();
   /* Schermate: 4 schede in basso (Oggi, Armadio, Studio, Profilo) + due pagine di servizio (Stylista, Prima di comprare). */
-  const titles={home:'Oggi',wardrobe:'Armadio',fitting:'Studio',makeup:'Studio · Trucco',profile:'Profilo',stylist:'Stylista',shopping:'Prima di comprare'};
+  const titles={home:'Oggi',wardrobe:'Armadio',fitting:'Studio',makeup:'Studio · Trucco',profile:'Profilo',stylist:'Stylista',shopping:'Prima di comprare',updates:'Aggiornamenti'};
   const alias={outfit:'home',settings:'profile'};                 // vecchi percorsi: non esistono più sezioni doppie
-  const tabOf={home:'home',stylist:'home',wardrobe:'wardrobe',shopping:'wardrobe',fitting:'fitting',makeup:'fitting',profile:'profile'};
+  const tabOf={home:'home',stylist:'home',wardrobe:'wardrobe',shopping:'wardrobe',fitting:'fitting',makeup:'makeup',profile:'profile',updates:'profile'};
   function go(screen,update=true){
     screen=String(screen||'home').replace(/^panel-/, '');
     if(alias[screen])screen=alias[screen];

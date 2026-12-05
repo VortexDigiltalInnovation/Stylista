@@ -1,0 +1,84 @@
+/* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
+(function () {
+  'use strict';
+  const VERSION = '3.9.0';
+  const LOG = [
+    { v: '3.9.0', date: '5 dicembre 2026', items: [
+      'Nuova voce Aggiornamenti nel Profilo, con pulizia della cache in un tocco (i tuoi dati restano al sicuro).',
+      'Trucco ora ha una scheda tutta sua nella barra in basso e un accesso rapido da Oggi.',
+      'Colori del trucco indicati con il nome tecnico (es. Rosa antico, Bordeaux, Champagne) al posto delle percentuali.',
+      'Schermata Trucco ottimizzata per smartphone: la foto è subito in alto e i pulsanti sono più grandi.'
+    ] }
+  ];
+  const $ = id => document.getElementById(id);
+  const isOurCache = n => /^(stylista-|wardrobe-shell-)/.test(n);
+  const isVendor = n => n === 'stylista-vendor-v1';
+  let latest = null;
+
+  function fmt(bytes) { return bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(bytes / 1024)) + ' KB'; }
+  function setPill(text, kind) { const p = $('updPill'); if (p) { p.textContent = text; p.dataset.kind = kind || ''; } }
+  function markNew(on) { const d = $('updatesDot'); if (d) d.hidden = !on; const s = $('updatesRowSub'); if (s) s.textContent = on ? 'Nuova versione disponibile' : 'Versione ' + VERSION + ' · pulizia cache'; }
+
+  function renderLog() {
+    const box = $('updLog'); if (!box) return;
+    box.innerHTML = LOG.map(e => '<article class="upd-entry"><h4>Versione ' + e.v + ' <small>' + e.date + '</small></h4><ul>' + e.items.map(i => '<li>' + i + '</li>').join('') + '</ul></article>').join('');
+  }
+
+  async function usage() {
+    const el = $('updUsage'); if (!el) return;
+    try {
+      let total = 0;
+      for (const n of await caches.keys()) {
+        if (!isOurCache(n)) continue;
+        const c = await caches.open(n);
+        for (const r of await c.keys()) { const res = await c.match(r); if (res) { const l = +res.headers.get('content-length'); total += l || (await res.clone().blob()).size; } }
+      }
+      el.textContent = 'Cache dell’app su questo dispositivo: ' + fmt(total) + '.';
+    } catch (e) { el.textContent = 'Spazio usato non disponibile su questo browser.'; }
+  }
+
+  async function check(silent) {
+    const status = $('updStatus');
+    if (!navigator.onLine) { if (!silent && status) status.textContent = 'Sei offline: controlla di nuovo quando sei connesso.'; return; }
+    if (!silent) { setPill('Controllo…'); status.textContent = 'Controllo in corso…'; }
+    try {
+      const res = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
+      latest = (await res.json()).version;
+      try { const reg = await navigator.serviceWorker?.getRegistration(); reg && reg.update().catch(() => {}); } catch (e) {}
+      const newer = latest && latest !== VERSION;
+      markNew(newer);
+      if (!silent) {
+        setPill(newer ? 'Disponibile ' + latest : 'Aggiornata', newer ? 'new' : 'ok');
+        status.textContent = newer ? 'È disponibile la versione ' + latest + '. «Aggiorna ora» pulisce la cache e la installa.' : 'Stai usando la versione più recente (' + VERSION + ').';
+        $('updApply').hidden = !newer;
+      }
+    } catch (e) { if (!silent) { setPill('Errore', 'err'); status.textContent = 'Impossibile controllare ora. Riprova tra poco.'; } }
+  }
+
+  async function clearAndReload(includeVendor) {
+    const st = $('updClearStatus'), btns = [$('updClear'), $('updApply')];
+    if (!navigator.onLine) { st.textContent = 'Serve la connessione: senza rete l’app non potrebbe riscaricare i suoi file.'; return; }
+    if (!window.confirm('Pulire la cache e riavviare l’app? I tuoi dati non vengono cancellati.')) return;
+    btns.forEach(b => b && (b.disabled = true));
+    st.textContent = 'Pulizia in corso…';
+    try {
+      for (const n of await caches.keys()) if (isOurCache(n) && (includeVendor || !isVendor(n))) await caches.delete(n);
+      for (const r of (await navigator.serviceWorker?.getRegistrations?.()) || []) await r.unregister();
+      st.textContent = 'Fatto. Riavvio…';
+      setTimeout(() => { location.replace(location.pathname + '?fresh=' + Date.now() + '#panel-updates'); }, 400);
+    } catch (e) { st.textContent = 'Pulizia non riuscita: ' + (e && e.message || e); btns.forEach(b => b && (b.disabled = false)); }
+  }
+
+  function init() {
+    if (!$('panel-updates')) return;
+    $('updCurrent').textContent = VERSION;
+    renderLog();
+    $('updCheck').addEventListener('click', () => check(false));
+    $('updApply').addEventListener('click', () => clearAndReload(false));
+    $('updClear').addEventListener('click', () => clearAndReload($('updClearVendor').checked));
+    document.addEventListener('wardrobe:navigate', e => { if (e.detail.screen === 'updates') { usage(); setPill(latest && latest !== VERSION ? 'Disponibile ' + latest : 'Versione ' + VERSION); } });
+    if (/[?&]fresh=/.test(location.search)) { try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {} const st = $('updClearStatus'); if (st) st.textContent = 'Cache pulita: l’app è stata riscaricata.'; }
+    setTimeout(() => check(true), 3000);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
