@@ -276,10 +276,12 @@ html[data-shopping="on"] .shopping-toggle{border-top-color:var(--gold-line)}
 .mk-ic[aria-pressed="true"]{background:var(--text);color:var(--bg);border-color:var(--text)}
 .mk-ic:disabled{opacity:.3}
 .mk-save{min-height:42px!important;padding:0 1.4rem!important}
-.mk-stage{position:relative;margin:0 auto;background:#0c0b0a;overflow:hidden;touch-action:pan-y;border:1px solid var(--hair)}
-.mk-stage canvas#mkCanvas,.mk-stage canvas#mkOrigOverlay{position:absolute;inset:0;width:100%;height:100%;display:block}
+.mk-stage{position:relative;margin:0 auto;background:#0c0b0a;overflow:hidden;touch-action:none;border:1px solid var(--hair)}
+.mk-stage canvas#mkCanvas,.mk-stage canvas#mkOrigOverlay{position:absolute;inset:0;width:100%;height:100%;display:block;will-change:transform}
 .mk-stage.painting canvas#mkCanvas,.mk-handles{touch-action:none}
 .mk-stage.painting canvas#mkCanvas{cursor:crosshair}
+.mk-stage.zoomed{cursor:grab}
+.mk-stage.zoomed:active{cursor:grabbing}
 .mk-before{position:absolute;left:12px;bottom:12px;width:66px;height:66px;padding:0!important;min-height:0!important;border:2px solid #fff;background:#000;overflow:hidden;cursor:pointer;touch-action:none;box-shadow:0 6px 18px rgba(0,0,0,.5)}
 .mk-before canvas{width:100%;height:100%;display:block}
 .mk-before span{position:absolute;left:0;right:0;bottom:0;font-size:.5rem;letter-spacing:.2em;text-transform:uppercase;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.7));padding:8px 0 3px;text-align:center}

@@ -77,7 +77,8 @@
   const NEUTRAL_ADAPT = { k: 1, hl: 1, cb: 1, blushAngle: 1, blushWide: 1, shape: 'ovale', note: [] };
   const S = { src: null, prev: null, pts: null, ptsP: null, an: null, engine: '', W: 0, H: 0, k: 1, look: E.defaultLook(), strength: 1, adjust: {}, cat: 'look', sub: 'base', undo: [], redo: [], autoAdapt: true,
     showOrig: false, hold: false, split: false, splitPos: 0.5, adjusting: false, selGroup: 'lips', collapsed: false, eraser: false, brush: { size: 0.025, soft: 0.4 }, ref: null, pendingLook: null, busy: false, q: '',
-    hair: { mode: 'mine', tab: 'stili', selectedId: null, color: '#4a2f20', amt: 60, variant: 0 }, activeLookId: null };
+    hair: { mode: 'mine', tab: 'stili', selectedId: null, color: '#4a2f20', amt: 60, variant: 0 }, activeLookId: null,
+    zoom: 1, panX: 0, panY: 0 };
   const snap = () => JSON.stringify({ look: S.look, strength: S.strength, adjust: S.adjust, hair: S.hair });
   const restore = j => { const o = JSON.parse(j); S.look = o.look; S.strength = o.strength; S.adjust = o.adjust || {}; if (o.hair) S.hair = o.hair; };
   const scaledLook = () => { const l = U.clone(S.look), k = S.strength; for (const key of Object.keys(l)) if (l[key] && typeof l[key].amt === 'number') l[key].amt = clamp(l[key].amt * k, 0, 100); return l; };
@@ -162,7 +163,7 @@
       const longSide = Math.max(canvas.width, canvas.height);
       if (longSide > MAX_FULL) { const k = MAX_FULL / longSide; canvas = scaledCopy(canvas, k); pts = pts.map(p => ({ x: p.x * k, y: p.y * k })); }
       const an = E.analyze(canvas, pts);
-      Object.assign(S, { src: canvas, pts, an, engine: det.engine, W: canvas.width, H: canvas.height, k: Math.min(1, MAX_PREV / Math.max(canvas.width, canvas.height)), adjust: {}, undo: [], redo: [], showOrig: false, hold: false, split: false, adjusting: false, ref: null });
+      Object.assign(S, { src: canvas, pts, an, engine: det.engine, W: canvas.width, H: canvas.height, k: Math.min(1, MAX_PREV / Math.max(canvas.width, canvas.height)), adjust: {}, undo: [], redo: [], showOrig: false, hold: false, split: false, adjusting: false, ref: null, zoom: 1, panX: 0, panY: 0, activeLookId: null });
       S.prev = scaledCopy(canvas, S.k); S.ptsP = pts.map(p => ({ x: p.x * S.k, y: p.y * S.k }));
       S.look = E.defaultLook(); S.strength = 1;
       if (S.pendingLook) { applyPending(); }
@@ -260,6 +261,48 @@
   function layoutStage() {
     const st = $('mkStage'), r = S.W / S.H; st.style.aspectRatio = S.W + ' / ' + S.H; st.style.width = 'min(100%, ' + (70 * r).toFixed(1) + 'vh)';
     $('mkCanvas').width = S.prev.width; $('mkCanvas').height = S.prev.height;
+    applyViewTransform();
+  }
+  function applyViewTransform() {
+    const z = S.zoom, x = S.panX, y = S.panY;
+    const t = 'translate(' + x + 'px,' + y + 'px) scale(' + z + ')';
+    const origin = 'center center';
+    ['mkCanvas', 'mkOrigOverlay'].forEach(id => {
+      const c = $(id); if (!c) return;
+      c.style.transform = t;
+      c.style.transformOrigin = origin;
+    });
+    const st = $('mkStage');
+    if (st) st.classList.toggle('zoomed', z > 1.01);
+  }
+  function clampPan() {
+    if (S.zoom <= 1) { S.panX = 0; S.panY = 0; return; }
+    const st = $('mkStage'); if (!st) return;
+    const r = st.getBoundingClientRect();
+    const maxX = (r.width * (S.zoom - 1)) / 2;
+    const maxY = (r.height * (S.zoom - 1)) / 2;
+    S.panX = clamp(S.panX, -maxX, maxX);
+    S.panY = clamp(S.panY, -maxY, maxY);
+  }
+  function setZoom(z, cx, cy) {
+    const st = $('mkStage'); if (!st) return;
+    const r = st.getBoundingClientRect();
+    const prev = S.zoom;
+    z = clamp(z, 1, 4);
+    if (cx == null) cx = r.width / 2;
+    if (cy == null) cy = r.height / 2;
+    // keep the point under the finger stable
+    const ox = (cx - r.width / 2 - S.panX) / prev;
+    const oy = (cy - r.height / 2 - S.panY) / prev;
+    S.zoom = z;
+    S.panX = cx - r.width / 2 - ox * z;
+    S.panY = cy - r.height / 2 - oy * z;
+    clampPan();
+    applyViewTransform();
+  }
+  function resetZoom() {
+    S.zoom = 1; S.panX = 0; S.panY = 0;
+    applyViewTransform();
   }
   function drawBefore() {
     const c = $('mkBefore'), x = c.getContext('2d'), p = S.pts, xs = [p[234].x, p[454].x], ys = [p[10].y, p[152].y];
@@ -299,22 +342,28 @@
   }
 
   /* ---------- Cursore verticale di intensità ---------- */
-  const hasSlider = () => { const t = resolveTool(S.cat); return !['transfer', 'hair', 'look'].includes(t); };
+  const hasSlider = () => { const t = resolveTool(S.cat); return !['transfer', 'hair'].includes(t); };
   function getVal() {
-    if (S.cat === 'look') return clamp(S.strength / 1.5 * 100, 0, 100);
-    if (S.cat === 'paint') return clamp((S.brush.alpha == null ? 0.9 : S.brush.alpha) * 100, 5, 100);
-    const o = S.look[S.cat]; return o ? o.amt : 0;
+    const t = resolveTool(S.cat);
+    if (t === 'look' || S.cat === 'look') return clamp(S.strength / 1.5 * 100, 0, 100);
+    if (t === 'paint') return clamp((S.brush.alpha == null ? 0.9 : S.brush.alpha) * 100, 5, 100);
+    const o = S.look[t]; return o ? o.amt : 0;
   }
   function setVal(v) {
     v = clamp(Math.round(v), 0, 100);
-    if (S.cat === 'look') S.strength = +(v / 100 * 1.5).toFixed(2);
-    else if (S.cat === 'paint') S.brush.alpha = Math.max(0.05, v / 100);
-    else if (S.look[S.cat]) S.look[S.cat].amt = v;
+    const t = resolveTool(S.cat);
+    if (t === 'look' || S.cat === 'look') S.strength = +(v / 100 * 1.5).toFixed(2);
+    else if (t === 'paint') S.brush.alpha = Math.max(0.05, v / 100);
+    else if (S.look[t]) S.look[t].amt = v;
   }
   function paintSlider() {
     const vs = $('mkVs'); vs.hidden = !hasSlider(); if (vs.hidden) return;
-    const v = getVal(); vs.setAttribute('aria-valuenow', Math.round(v)); vs.querySelector('.mk-vs-fill').style.height = v + '%'; vs.querySelector('.mk-vs-knob').style.bottom = v + '%';
-    $('mkVsVal').textContent = S.cat === 'look' ? Math.round(S.strength * 100) + '%' : Math.round(v);
+    const v = getVal();
+    const t = resolveTool(S.cat);
+    vs.setAttribute('aria-valuenow', Math.round(v));
+    vs.querySelector('.mk-vs-fill').style.height = v + '%';
+    vs.querySelector('.mk-vs-knob').style.bottom = v + '%';
+    $('mkVsVal').textContent = (t === 'look' || S.cat === 'look') ? Math.round(S.strength * 100) + '%' : Math.round(v);
   }
   function wireSlider() {
     const vs = $('mkVs'); let active = false;
@@ -810,7 +859,7 @@
       saved.forEach(x => { const b = card(x.id || x.name, x.name, new Date(x.date).toLocaleDateString('it-IT'), lookDots(x.look), () => { S.activeLookId = x.id || x.name; applyLook(x.look, x.strength); }); const d = el('span', 'mk-look-del', '×'); d.setAttribute('role', 'button'); d.setAttribute('aria-label', 'Elimina ' + x.name); d.addEventListener('click', ev => { ev.stopPropagation(); storeSaved(loadSaved().filter(y => y.id !== x.id)); renderControls(); }); b.appendChild(d); s2.appendChild(b); });
       box.appendChild(s2);
     }
-    const clear = el('button', 'secondary mk-small', 'Azzera tutto il trucco'); clear.type = 'button'; clear.addEventListener('click', () => { change(() => { S.look = E.defaultLook(); S.strength = 1; }); renderControls(); }); box.appendChild(clear);
+    const clear = el('button', 'secondary mk-small', 'Togli tutto il trucco'); clear.type = 'button'; clear.addEventListener('click', () => { change(() => { S.look = E.defaultLook(); S.strength = 1; S.activeLookId = null; S.adjust = {}; if (S.look.paint) S.look.paint.strokes = []; }); renderControls(); paintSlider(); toast('Tutti i trucchi rimossi, anche i consigliati.'); }); box.appendChild(clear);
   }
 
   /* --- Pittura su viso --- */
@@ -946,7 +995,7 @@
       (l.paint && l.paint.strokes && l.paint.strokes.length ? '<p class="sub">Pittura: ' + l.paint.strokes.length + ' tratti</p>' : '') +
       '<p class="sub">Forza del look ' + Math.round(S.strength * 100) + '% · adattamento ' + (S.autoAdapt ? 'attivo' : 'disattivato') + (S.an ? ' (' + S.an.shape + ', contrasto ' + S.an.contrastLevel + ')' : '') + '.</p>' + (c.label ? '<p class="sub">Occasione indicata: ' + esc(c.label) + '.</p>' : '');
   }
-  const HELP_HTML = '<h4>Come si usa</h4><ul class="mk-notes"><li><b>Look</b>: un tocco applica un trucco completo; il cursore verticale ne regola la forza.</li><li><b>Categorie</b>: scegli un distretto in basso, poi colore, finish e intensità.</li><li><b>Prima</b>: tocca il cerchio per vedere l\u2019originale, tienilo premuto per confrontare al volo, oppure usa il confronto diviso.</li><li><b>Annulla/Ripeti</b>: tornano indietro anche di più modifiche.</li><li><b>Ritocca i punti</b>: sposta labbra, occhi e sopracciglia se il rilevamento è impreciso.</li><li><b>Salva</b>: esporta la foto in PNG alla massima definizione.</li></ul>';
+  const HELP_HTML = '<h4>Come si usa</h4><ul class="mk-notes"><li><b>Look</b>: un tocco applica un trucco completo; il cursore verticale ne regola la forza.</li><li><b>Categorie</b>: scegli un distretto in basso, poi colore, finish e intensità (cursore verticale).</li><li><b>Zoom</b>: pizzica con due dita o doppio tocco sulla foto per ingrandire e vedere meglio il trucco; trascina per spostarti, doppio tocco di nuovo per tornare a 1×.</li><li><b>Prima</b>: tocca il cerchio per vedere l\u2019originale, tienilo premuto per confrontare al volo, oppure usa il confronto diviso.</li><li><b>Togli tutto</b>: nel pannello Look, «Togli tutto il trucco» rimuove anche i look consigliati.</li><li><b>Annulla/Ripeti</b>: tornano indietro anche di più modifiche.</li><li><b>Ritocca i punti</b>: sposta labbra, occhi e sopracciglia se il rilevamento è impreciso.</li><li><b>Salva</b>: esporta la foto in PNG alla massima definizione.</li></ul>';
 
   /* ---------- Collegamenti ---------- */
   function wire() {
@@ -968,7 +1017,106 @@
     // divisore del confronto
     const sp = $('mkSplit'); let drag = false; const mv = ev => { const r = $('mkStage').getBoundingClientRect(); S.splitPos = clamp((ev.clientX - r.left) / r.width, 0.03, 0.97); applySplit(); };
     sp.addEventListener('pointerdown', ev => { drag = true; sp.setPointerCapture(ev.pointerId); ev.preventDefault(); }); sp.addEventListener('pointermove', ev => { if (drag) mv(ev); }); sp.addEventListener('pointerup', () => { drag = false; }); sp.addEventListener('pointercancel', () => { drag = false; });
-    wireSlider(); wirePaint();
+    wireSlider(); wirePaint(); wireZoom();
+  }
+
+  function wireZoom() {
+    const st = $('mkStage');
+    if (!st || st._zoomWired) return;
+    st._zoomWired = true;
+    let pointers = new Map();
+    let lastDist = 0, lastMid = null, lastTap = 0, lastTapX = 0, lastTapY = 0;
+    let panning = false, lastPan = null;
+
+    const getMid = () => {
+      const pts = [...pointers.values()];
+      if (pts.length < 2) return null;
+      return { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+    };
+    const getDist = () => {
+      const pts = [...pointers.values()];
+      if (pts.length < 2) return 0;
+      return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    };
+
+    st.addEventListener('pointerdown', ev => {
+      if (ev.target.closest('.mk-vs, .mk-before, .mk-split, .mk-handles')) return;
+      if (S.adjusting || resolveTool(S.cat) === 'paint') return;
+      pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      try { st.setPointerCapture(ev.pointerId); } catch (e) {}
+      if (pointers.size === 2) {
+        lastDist = getDist();
+        lastMid = getMid();
+        panning = false;
+        lastPan = null;
+      } else if (pointers.size === 1 && S.zoom > 1.01) {
+        panning = true;
+        lastPan = { x: ev.clientX, y: ev.clientY };
+      }
+    });
+
+    st.addEventListener('pointermove', ev => {
+      if (!pointers.has(ev.pointerId)) return;
+      const prevPt = pointers.get(ev.pointerId);
+      pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      if (pointers.size === 2) {
+        const d = getDist(), mid = getMid();
+        if (lastDist > 0 && d > 0) {
+          const factor = d / lastDist;
+          const r = st.getBoundingClientRect();
+          setZoom(S.zoom * factor, mid.x - r.left, mid.y - r.top);
+        }
+        lastDist = d;
+        lastMid = mid;
+        ev.preventDefault();
+      } else if (panning && pointers.size === 1 && S.zoom > 1.01 && lastPan) {
+        S.panX += ev.clientX - lastPan.x;
+        S.panY += ev.clientY - lastPan.y;
+        lastPan = { x: ev.clientX, y: ev.clientY };
+        clampPan();
+        applyViewTransform();
+        ev.preventDefault();
+      }
+    });
+
+    const endPtr = ev => {
+      pointers.delete(ev.pointerId);
+      if (pointers.size < 2) { lastDist = 0; lastMid = null; }
+      if (pointers.size === 0) { panning = false; lastPan = null; }
+      else if (pointers.size === 1 && S.zoom > 1.01) {
+        panning = true;
+        const p = [...pointers.values()][0];
+        lastPan = { x: p.x, y: p.y };
+      }
+    };
+    st.addEventListener('pointerup', endPtr);
+    st.addEventListener('pointercancel', endPtr);
+
+    // Double-tap to zoom 2x / reset
+    st.addEventListener('pointerup', ev => {
+      if (ev.target.closest('.mk-vs, .mk-before, .mk-split, .mk-handles')) return;
+      if (S.adjusting || resolveTool(S.cat) === 'paint') return;
+      if (pointers.size > 0) return;
+      const now = Date.now();
+      const r = st.getBoundingClientRect();
+      const x = ev.clientX - r.left, y = ev.clientY - r.top;
+      if (now - lastTap < 320 && Math.hypot(x - lastTapX, y - lastTapY) < 40) {
+        if (S.zoom > 1.2) resetZoom();
+        else setZoom(2.2, x, y);
+        lastTap = 0;
+      } else {
+        lastTap = now; lastTapX = x; lastTapY = y;
+      }
+    });
+
+    // Mouse wheel zoom (desktop)
+    st.addEventListener('wheel', ev => {
+      if (S.adjusting || resolveTool(S.cat) === 'paint') return;
+      ev.preventDefault();
+      const r = st.getBoundingClientRect();
+      const factor = ev.deltaY < 0 ? 1.12 : 0.9;
+      setZoom(S.zoom * factor, ev.clientX - r.left, ev.clientY - r.top);
+    }, { passive: false });
   }
 
   /* ---------- Proposta dal consulente "Trucco per il tuo look" ---------- */
