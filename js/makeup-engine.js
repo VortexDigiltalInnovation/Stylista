@@ -443,55 +443,43 @@
   /* ---------- Colori e look ---------- */
   const SW = {
     lips: [
-      ['Nude rosato', '#c9857a'], ['Nude caramello', '#b97a62'], ['Nude beige', '#d2a88a'], ['Nude freddo', '#c9a09a'],
-      ['Rosa antico', '#c26b7a'], ['Rosa', '#e0788f'], ['Rosa Barbie', '#e85a9a'], ['Rosa mlbb', '#d48a90'],
-      ['Corallo', '#e8695a'], ['Pesca', '#e99a80'], ['Arancio', '#e2663a'], ['Terracotta lip', '#c45a40'],
-      ['Rosso classico', '#c8202f'], ['Rosso ciliegia', '#b5122e'], ['Rosso matte', '#9e1520'], ['Rosso sangue', '#8a0a18'],
-      ['Bordeaux', '#7a1730'], ['Burgundy', '#5c0a22'], ['Prugna', '#6b2a50'], ['Malva', '#a65d7e'],
-      ['Fucsia', '#d1307f'], ['Marrone', '#7a4034'], ['Cioccolato lip', '#5a3028'], ['Berry deep', '#6a1838'],
-      ['Nude peach', '#e0a890'], ['Soft mauve', '#b88090'], ['Wine', '#5a1228'], ['Brick', '#a04030']
+      ['Nude', '#c9857a'], ['Nude beige', '#d2a88a'], ['Rosa antico', '#c26b7a'],
+      ['Rosa', '#e0788f'], ['Corallo', '#e8695a'], ['Pesca', '#e99a80'],
+      ['Rosso classico', '#c8202f'], ['Rosso matte', '#9e1520'], ['Bordeaux', '#7a1730'],
+      ['Prugna', '#6b2a50'], ['Fucsia', '#d1307f'], ['Marrone', '#7a4034']
     ],
     blush: [
-      ['Pesca', '#f0a48a'], ['Corallo', '#ec7c6a'], ['Rosa', '#e98aa0'], ['Rosa antico', '#cf8497'],
-      ['Albicocca', '#e9a06a'], ['Malva', '#b9708b'], ['Terracotta', '#c4684a'], ['Berry', '#a8476a'],
-      ['Nude', '#d4a090'], ['Hot pink', '#e04080'], ['Bronzo soft', '#c48860'], ['Plum', '#9a5070'],
-      ['Peach soft', '#f5b8a0'], ['Rose gold', '#e0a0a8'], ['Dusty rose', '#c89098'], ['Apricot', '#f0b080']
+      ['Pesca', '#f0a48a'], ['Corallo', '#ec7c6a'], ['Rosa', '#e98aa0'],
+      ['Rosa antico', '#cf8497'], ['Terracotta', '#c4684a'], ['Berry', '#a8476a'],
+      ['Nude', '#d4a090'], ['Bronzo soft', '#c48860']
     ],
     shadow: [
-      ['Champagne', '#e2c9a0'], ['Oro rosa', '#d8a38e'], ['Bronzo', '#a97c50'], ['Taupe', '#8a7566'],
-      ['Cioccolato', '#5b3a2e'], ['Prugna', '#6a3f5c'], ['Blu notte', '#2d3a66'], ['Smeraldo', '#21675a'],
-      ['Oliva', '#6b6b3a'], ['Grigio fumo', '#55545c'], ['Viola', '#7a4fa0'], ['Rame', '#b5693c'],
-      ['Oro liquido', '#d4a850'], ['Rosa soft eye', '#e0b0b8'], ['Verde militare', '#4a5a3a'], ['Blu royal', '#2a4a8a'],
-      ['Burgundy eye', '#6a2a38'], ['Champagne freddo', '#d8d0c0'], ['Moka', '#6a4a38'], ['Lavanda', '#9a80b0'],
-      ['Teal', '#2a6a6a'], ['Copper shimmer', '#c07040']
+      ['Champagne', '#e2c9a0'], ['Oro rosa', '#d8a38e'], ['Bronzo', '#a97c50'],
+      ['Taupe', '#8a7566'], ['Cioccolato', '#5b3a2e'], ['Prugna', '#6a3f5c'],
+      ['Blu notte', '#2d3a66'], ['Smeraldo', '#21675a'], ['Grigio fumo', '#55545c'],
+      ['Viola', '#7a4fa0'], ['Rame', '#b5693c'], ['Oliva', '#6b6b3a']
     ],
     liner: [
-      ['Nero', '#15110f'], ['Marrone scuro', '#3a2418'], ['Marrone', '#5a3a28'], ['Grigio', '#4a4a50'],
-      ['Blu notte', '#1b2447'], ['Verde', '#1f3a2e'], ['Prugna liner', '#4a2030'], ['Bronzo liner', '#6a4028'],
-      ['Grigio soft', '#6a6a70'], ['Navy', '#1a2a4a']
+      ['Nero', '#15110f'], ['Marrone', '#5a3a28'], ['Grigio', '#4a4a50'],
+      ['Blu notte', '#1b2447'], ['Verde', '#1f3a2e']
     ],
     brows: [
-      ['Biondo', '#9a7a54'], ['Castano chiaro', '#6e4a30'], ['Castano', '#4a2f20'], ['Nero', '#1d1512'],
-      ['Rosso', '#7a3b22'], ['Grigio', '#6a6a6e'], ['Ash brown', '#5a4a40'], ['Soft black', '#2a2220'],
-      ['Golden brown', '#7a5a38'], ['Taupe brow', '#6a5a50']
+      ['Biondo', '#9a7a54'], ['Castano chiaro', '#6e4a30'], ['Castano', '#4a2f20'],
+      ['Nero', '#1d1512'], ['Rosso', '#7a3b22'], ['Grigio', '#6a6a6e']
     ],
     contour: [
-      ['Sabbia', '#a8806a'], ['Nocciola', '#9a6b50'], ['Cacao', '#7a4d3a'], ['Taupe freddo', '#6e5a52'],
-      ['Warm contour', '#8a6048'], ['Cool contour', '#6a5a58'], ['Deep contour', '#5a3a2a']
+      ['Sabbia', '#a8806a'], ['Nocciola', '#9a6b50'], ['Cacao', '#7a4d3a'], ['Taupe', '#6e5a52']
     ],
     highlight: [
-      ['Champagne', '#f3dcc0'], ['Oro', '#f0d19a'], ['Perla', '#f4efe8'], ['Rosa', '#f6d2d2'],
-      ['Bronzo', '#e8bf95'], ['Ice', '#e8f0f4'], ['Rose gold hl', '#f0c8c0'], ['Soft gold', '#ecd8a8']
+      ['Champagne', '#f3dcc0'], ['Oro', '#f0d19a'], ['Perla', '#f4efe8'], ['Rosa', '#f6d2d2']
     ],
     eyeColor: [
-      ['Marrone', '#6b4226'], ['Nocciola', '#8a6a2f'], ['Verde', '#4f7d4a'], ['Blu', '#4a78b0'],
-      ['Azzurro', '#7fb2d6'], ['Grigio', '#7b8794'], ['Viola', '#7a5aa6'], ['Ambra', '#b9772f'],
-      ['Verde oliva', '#6a7a40'], ['Blu ghiaccio', '#a0c0d8'], ['Miele', '#b89040']
+      ['Marrone', '#6b4226'], ['Nocciola', '#8a6a2f'], ['Verde', '#4f7d4a'],
+      ['Blu', '#4a78b0'], ['Azzurro', '#7fb2d6'], ['Grigio', '#7b8794'], ['Ambra', '#b9772f']
     ],
     paint: [
-      ['Bianco', '#ffffff'], ['Nero', '#111111'], ['Rosso', '#e02727'], ['Rosa neon', '#ff3fa4'],
-      ['Blu', '#2b6ff2'], ['Verde', '#23b26b'], ['Oro', '#d4af37'], ['Argento', '#c0c0c0'],
-      ['Viola', '#8a3ffc'], ['Giallo', '#ffd21f'], ['Arancio', '#ff6a20'], ['Turchese', '#20c0c0']
+      ['Bianco', '#ffffff'], ['Nero', '#111111'], ['Rosso', '#e02727'], ['Rosa', '#ff3fa4'],
+      ['Blu', '#2b6ff2'], ['Verde', '#23b26b'], ['Oro', '#d4af37'], ['Viola', '#8a3ffc']
     ],
     base: [['naturale', 'Naturale'], ['chiaro', 'Più chiaro'], ['caldo', 'Più caldo'], ['rosato', 'Rosato'], ['dorato', 'Dorato'], ['profondo', 'Più profondo']]
   };

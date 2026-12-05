@@ -36,20 +36,20 @@
 
   const CATS = [
     { id: 'look', name: 'Look' },
-    { id: 'lips', name: 'Rossetto' },
-    { id: 'lashes', name: 'Ciglia' },
-    { id: 'liner', name: 'Matita per occhi' },
-    { id: 'brows', name: 'Sopracciglia' },
-    { id: 'shadow', name: 'Ombretto' },
-    { id: 'eyeColor', name: 'Colore occhi' },
-    { id: 'blush', name: 'Rossore' },
     { id: 'base', name: 'Base' },
     { id: 'concealer', name: 'Correttore' },
     { id: 'contour', name: 'Contorno' },
-    { id: 'highlight', name: 'In Evidenza' },
-    { id: 'transfer', name: 'Trasferimento AI' },
-    { id: 'paint', name: 'Pittura su viso' },
-    { id: 'hair', name: 'Capelli' }
+    { id: 'highlight', name: 'Luce' },
+    { id: 'blush', name: 'Rossore' },
+    { id: 'shadow', name: 'Ombretto' },
+    { id: 'liner', name: 'Matita' },
+    { id: 'lashes', name: 'Ciglia' },
+    { id: 'brows', name: 'Sopracciglia' },
+    { id: 'eyeColor', name: 'Iride' },
+    { id: 'lips', name: 'Labbra' },
+    { id: 'hair', name: 'Capelli' },
+    { id: 'transfer', name: 'Da foto' },
+    { id: 'paint', name: 'Disegno' }
   ];
   const SWKEY = { contour: 'contour', highlight: 'highlight', blush: 'blush', liner: 'liner', brows: 'brows', eyeColor: 'eyeColor' };
   const DEFAULT_AMT = { base: 40, concealer: 40, contour: 30, highlight: 35, blush: 40, lips: 55, shadow: 50, liner: 50, lashes: 50, brows: 45, eyeColor: 60 };
@@ -60,7 +60,7 @@
     lashes: 'Rima più piena e ciuffetti irregolari che si curvano verso l\u2019esterno.', brows: 'Riempimento e peli diagonali, più intensi verso la coda.',
     lips: 'Pigmento in modalità colore con riflesso separato in screen: scegli finish e colore.', shadow: 'Gradiente dall\u2019angolo esterno verso l\u2019interno; con 2 colori la palpebra e la piega hanno tinte diverse.',
     eyeColor: 'Colora l\u2019iride mantenendo pupilla e riflessi naturali della luce.', paint: 'Disegna sul viso: il tratto resta dentro il contorno e si annulla con Annulla.',
-    hair: 'Scegli una tinta professionale (copre volume, laterali e riflessi, non solo un alone). Poi scegli uno stile. Per cambiare davvero taglio e lunghezza usa «Applica taglio AI».'
+    hair: '1) Scegli un taglio · 2) Eventuale tinta · 3) Applica taglio AI per il risultato fotorealistico.'
   };
   const hexName = hex => { for (const k of Object.keys(E.SW)) for (const s of E.SW[k]) if (s[1] && s[1].toLowerCase() === String(hex).toLowerCase()) return s[0]; return hex; };
 
@@ -68,7 +68,7 @@
   const NEUTRAL_ADAPT = { k: 1, hl: 1, cb: 1, blushAngle: 1, blushWide: 1, shape: 'ovale', note: [] };
   const S = { src: null, prev: null, pts: null, ptsP: null, an: null, engine: '', W: 0, H: 0, k: 1, look: E.defaultLook(), strength: 1, adjust: {}, cat: 'look', undo: [], redo: [], autoAdapt: true,
     showOrig: false, hold: false, split: false, splitPos: 0.5, adjusting: false, selGroup: 'lips', collapsed: false, eraser: false, brush: { size: 0.025, soft: 0.4 }, ref: null, pendingLook: null, busy: false, q: '',
-    hair: { mode: 'mine', tab: 'nuovo', selectedId: null, color: '#4a2f20', amt: 60, variant: 0 }, activeLookId: null };
+    hair: { mode: 'mine', tab: 'taglio', selectedId: null, color: '#4a2f20', amt: 60, variant: 0 }, activeLookId: null };
   const snap = () => JSON.stringify({ look: S.look, strength: S.strength, adjust: S.adjust, hair: S.hair });
   const restore = j => { const o = JSON.parse(j); S.look = o.look; S.strength = o.strength; S.adjust = o.adjust || {}; if (o.hair) S.hair = o.hair; };
   const scaledLook = () => { const l = U.clone(S.look), k = S.strength; for (const key of Object.keys(l)) if (l[key] && typeof l[key].amt === 'number') l[key].amt = clamp(l[key].amt * k, 0, 100); return l; };
@@ -451,103 +451,43 @@
 
   /* --- STILE CAPELLI (Roadmap Fase 3 §15) --- */
   const HAIR_TABS = [
-    { id: 'nuovo', label: 'Nuovo' },
-    { id: 'caldo', label: 'CALDO' },
-    { id: 'stili', label: 'Stili' },
-    { id: 'bang', label: 'Bang' },
-    { id: 'ondulati', label: 'Ondulati' },
-    { id: 'volume', label: 'Volume' }
+    { id: 'taglio', label: 'Taglio' },
+    { id: 'colore', label: 'Colore' },
+    { id: 'raccolto', label: 'Raccolto' }
   ];
   const HAIR_PRESETS = {
-    nuovo: [
-      { id: 'n1', name: 'Lob Moderno Mosso', desc: 'Sulle spalle, soft wave', color: '#5c3a24' },
-      { id: 'n2', name: 'Caschetto Corto', desc: 'Linea netta al mento', color: '#3b2418' },
-      { id: 'n3', name: 'Lunghi e Dritti', desc: 'Stick-straight lucido', color: '#5c3a24' },
-      { id: 'n4', name: 'Bob viola nebbia', desc: 'Bob con tinta creativa', color: '#5a3a6a' },
-      { id: 'n5', name: 'Biondi lunghi mossi', desc: 'Lunghezza e movimento', color: '#d4b06a' },
-      { id: 'n6', name: 'Chignon alto', desc: 'Raccolto elegante', color: '#3b2418' },
-      { id: 'n7', name: 'Scuri a Strati a C', desc: 'Layers a C', color: '#1a1210' },
-      { id: 'n8', name: 'Balayage miele', desc: 'Riflessi caldi', color: '#b08950' },
-      { id: 'n9', name: 'Shag moderno', desc: 'Strati mossi leggeri', color: '#5c3a24' },
-      { id: 'n10', name: 'Wolf cut', desc: 'Mullet contemporaneo', color: '#3b2418' },
-      { id: 'n11', name: 'Curtain long', desc: 'Lunghi con tendina', color: '#8a5a34' },
-      { id: 'n12', name: 'Platino ice', desc: 'Biondo ghiaccio', color: '#dfe4e8' }
+    taglio: [
+      { id: 't1', name: 'Lunghi lisci', desc: 'Setosi e ordinati', color: null },
+      { id: 't2', name: 'Lob mosso', desc: 'Sulle spalle, soft wave', color: null },
+      { id: 't3', name: 'Bob classico', desc: 'Al mento, linea netta', color: null },
+      { id: 't4', name: 'Caschetto', desc: 'Corto e definito', color: null },
+      { id: 't5', name: 'Strati lunghi', desc: 'Layers con movimento', color: null },
+      { id: 't6', name: 'Pixie', desc: 'Corto strutturato', color: null }
     ],
-    caldo: [
-      { id: 'c1', name: 'Castano dorato', desc: 'Riflessi caldi', color: '#9a6a38' },
-      { id: 'c2', name: 'Rame soft', desc: 'Rosso naturale', color: '#a84a28' },
-      { id: 'c3', name: 'Caramello', desc: 'Balayage caldo', color: '#b07840' },
-      { id: 'c4', name: 'Miele', desc: 'Biondo caldo luminoso', color: '#d4b06a' },
-      { id: 'c5', name: 'Cioccolato', desc: 'Castano intenso', color: '#3b2418' },
-      { id: 'c6', name: 'Ramato intenso', desc: 'Rame acceso', color: '#c45a30' },
-      { id: 'c7', name: 'Mogano caldo', desc: 'Rosso-marrone ricco', color: '#6a2a22' },
-      { id: 'c8', name: 'Biondo champagne', desc: 'Luminoso e caldo', color: '#e6d4b8' },
-      { id: 'c9', name: 'Espresso dorato', desc: 'Scuro con riflessi', color: '#2e1c14' },
-      { id: 'c10', name: 'Rame rame', desc: 'Copper brillante', color: '#b03a20' }
+    colore: [
+      { id: 'c1', name: 'Castano naturale', desc: 'Tono medio caldo', color: '#5c3a24' },
+      { id: 'c2', name: 'Castano scuro', desc: 'Espresso', color: '#3b2418' },
+      { id: 'c3', name: 'Biondo miele', desc: 'Caldo luminoso', color: '#d4b06a' },
+      { id: 'c4', name: 'Biondo platino', desc: 'Chiaro freddo', color: '#e8d9b5' },
+      { id: 'c5', name: 'Rame', desc: 'Rosso naturale', color: '#c45a30' },
+      { id: 'c6', name: 'Nero soft', desc: 'Scuro intenso', color: '#1a1210' }
     ],
-    stili: [
-      { id: 's1', name: 'Raccolto alto', desc: 'Coda o bun alto', color: null },
-      { id: 's2', name: 'Onde morbide', desc: 'Beach waves', color: null },
-      { id: 's3', name: 'Liscio setoso', desc: 'Stick-straight', color: null },
-      { id: 's4', name: 'Treccia laterale', desc: 'Romantica', color: null },
-      { id: 's5', name: 'Mezzo raccolto', desc: 'Soft half-up', color: null },
-      { id: 's6', name: 'Pixie strutturato', desc: 'Corto definito', color: null },
-      { id: 's7', name: 'Chignon basso', desc: 'Elegante e soft', color: null },
-      { id: 's8', name: 'Coda bassa', desc: 'Sleek ponytail', color: null },
-      { id: 's9', name: 'Treccia a corona', desc: 'Halo braid', color: null },
-      { id: 's10', name: 'Space buns', desc: 'Due bun laterali', color: null },
-      { id: 's11', name: 'Messy bun', desc: 'Raccolto disordinato', color: null },
-      { id: 's12', name: 'Wet look', desc: 'Bagnato lucido', color: null }
-    ],
-    bang: [
-      { id: 'b1', name: 'Frangia dritta', desc: 'Curtain-free', color: null },
-      { id: 'b2', name: 'Curtain bangs', desc: 'A tendina', color: null },
-      { id: 'b3', name: 'Frangia a spazzola', desc: 'Voluminosa', color: null },
-      { id: 'b4', name: 'Baby bangs', desc: 'Molto corta', color: null },
-      { id: 'b5', name: 'Frangia laterale', desc: 'Side-swept', color: null },
-      { id: 'b6', name: 'Wispy bangs', desc: 'Sottili e soft', color: null },
-      { id: 'b7', name: 'Frangia a tendina lunga', desc: 'Face-framing', color: null },
-      { id: 'b8', name: 'Micro bangs', desc: 'Ultra corta', color: null }
-    ],
-    ondulati: [
-      { id: 'o1', name: 'Onde da spiaggia', desc: 'Beach waves naturali', color: null },
-      { id: 'o2', name: 'Onde hollywood', desc: 'Vintage glamour', color: null },
-      { id: 'o3', name: 'Ricci definiti', desc: 'Curl pattern chiaro', color: null },
-      { id: 'o4', name: 'Onde a S', desc: 'Soft S-waves', color: null },
-      { id: 'o5', name: 'Bouclé soft', desc: 'Ricci morbidi', color: null },
-      { id: 'o6', name: 'Onde bagnate', desc: 'Wet waves', color: null },
-      { id: 'o7', name: 'Loose curls', desc: 'Ricci larghi', color: null },
-      { id: 'o8', name: 'Spiral curls', desc: 'Ricci a spirale', color: null }
-    ],
-    volume: [
-      { id: 'v1', name: 'Volume root', desc: 'Radici sollevate', color: null },
-      { id: 'v2', name: 'Blowout', desc: 'Asciugatura volumizzante', color: null },
-      { id: 'v3', name: 'Big curls', desc: 'Ricci voluminosi', color: null },
-      { id: 'v4', name: 'Teased crown', desc: 'Chignon con volume', color: null },
-      { id: 'v5', name: 'Layered volume', desc: 'Strati volumizzanti', color: null },
-      { id: 'v6', name: 'Farrah waves', desc: 'Onde anni 70', color: null },
-      { id: 'v7', name: 'Body wave', desc: 'Onda corpo', color: null },
-      { id: 'v8', name: 'Volume laterale', desc: 'Side volume', color: null }
+    raccolto: [
+      { id: 'r1', name: 'Coda alta', desc: 'Ponytail alto', color: null },
+      { id: 'r2', name: 'Chignon basso', desc: 'Elegante e soft', color: null },
+      { id: 'r3', name: 'Mezzo raccolto', desc: 'Half-up', color: null },
+      { id: 'r4', name: 'Onde spiaggia', desc: 'Beach waves', color: null },
+      { id: 'r5', name: 'Treccia laterale', desc: 'Romantica', color: null },
+      { id: 'r6', name: 'Wet look', desc: 'Bagnato lucido', color: null }
     ]
   };
   const HAIR_COLORS = [
-    // Naturali scuri e castani
-    ['Nero intenso', '#1a1210'], ['Nero soft', '#2a1e1a'], ['Castano espresso', '#2e1c14'],
-    ['Castano scuro', '#3b2418'], ['Castano medio', '#5c3a24'], ['Castano chiaro', '#8a5a34'],
-    ['Castano dorato', '#9a6a38'], ['Castano cenere', '#6b5344'], ['Castano cioccolato', '#4a2e20'],
-    // Biondi
-    ['Caramello', '#b07840'], ['Biondo scuro', '#b08950'], ['Biondo miele', '#d4b06a'],
-    ['Biondo dorato', '#e0c070'], ['Biondo sabbia', '#c9b07a'], ['Biondo platino', '#e8d9b5'],
-    ['Biondo cenere', '#c8c0b0'], ['Biondo ghiaccio', '#dfe4e8'], ['Biondo champagne', '#e6d4b8'],
-    // Rame e rossi
-    ['Rame soft', '#a84a28'], ['Rame intenso', '#c45a30'], ['Rosso ciliegia', '#7a2a1c'],
-    ['Rosso rame', '#b03a20'], ['Mogano', '#6a2a22'], ['Bordeaux hair', '#5a1a28'],
-    // Grigi e fashion
-    ['Grigio argento', '#7a7a7e'], ['Grigio perla', '#a8a8b0'], ['Grigio fumo', '#5a5a60'],
-    ['Rosa soft', '#c9959a'], ['Rosa pastello', '#e0b0b8'], ['Viola nebbia', '#5a3a6a'],
-    ['Viola lavanda', '#7a5a8a'], ['Blu petrolio', '#2a4050'], ['Blu elettrico', '#1a3a6a'],
-    ['Verde menta', '#4a7a68'], ['Verde smeraldo', '#2a5a48'], ['Balayage miele', '#c9a060'],
-    ['Balayage platino', '#ddd5c8'], ['Ombré scuro-biondo', '#8a6a40']
+    ['Nero', '#1a1210'], ['Castano scuro', '#3b2418'], ['Castano', '#5c3a24'],
+    ['Castano chiaro', '#8a5a34'], ['Castano dorato', '#9a6a38'], ['Caramello', '#b07840'],
+    ['Biondo scuro', '#b08950'], ['Biondo miele', '#d4b06a'], ['Biondo platino', '#e8d9b5'],
+    ['Biondo cenere', '#c8c0b0'], ['Rame', '#c45a30'], ['Rosso', '#7a2a1c'],
+    ['Mogano', '#6a2a22'], ['Grigio', '#7a7a7e'], ['Rosa soft', '#c9959a'],
+    ['Viola', '#5a3a6a']
   ];
 
 
@@ -697,20 +637,10 @@
   }
 
   function renderHair(box) {
-    const H = S.hair || (S.hair = { mode: 'mine', tab: 'nuovo', selectedId: null, color: '#4a2f20', amt: 60, variant: 0 });
-    box.appendChild(row('mk-ctl-head', el('b', '', 'Stile capelli'), el('span', 'sub', esc(HINT.hair || ''))));
+    const H = S.hair || (S.hair = { mode: 'mine', tab: 'taglio', selectedId: null, color: '#4a2f20', amt: 60, variant: 0 });
+    box.appendChild(row('mk-ctl-head', el('b', '', 'Capelli'), el('span', 'sub', esc(HINT.hair || ''))));
 
-    // Switch Mio colore | Tinta
-    const modeRow = el('div', 'mk-pills mk-hair-mode');
-    [['mine', 'Mio colore'], ['tinta', 'Tinta']].forEach(([id, label]) => {
-      const b = el('button', 'mk-pill' + (H.mode === id ? ' on' : ''), label);
-      b.type = 'button'; b.setAttribute('aria-pressed', H.mode === id ? 'true' : 'false');
-      b.addEventListener('click', () => { H.mode = id; renderControls(); schedule(); });
-      modeRow.appendChild(b);
-    });
-    box.appendChild(modeRow);
-
-    // Tabs
+    // 1) Taglio / Colore / Raccolto
     const tabRow = el('div', 'mk-pills mk-hair-tabs');
     HAIR_TABS.forEach(t => {
       const b = el('button', 'mk-pill' + (H.tab === t.id ? ' on' : ''), t.label);
@@ -720,40 +650,7 @@
     });
     box.appendChild(tabRow);
 
-    // Color swatches when Tinta — priorità ai colori della stagione armocromia (filo conduttore)
-    if (H.mode === 'tinta') {
-      const season = (S.analysis && S.analysis.season) || (window.StylistaDressCode && window.StylistaDressCode.seasonOf && window.StylistaDressCode.seasonOf(S)) || null;
-      const seasonList = (season && window.StylistaMakeupEngine && window.StylistaMakeupEngine.seasonHairColors)
-        ? window.StylistaMakeupEngine.seasonHairColors(season) : [];
-      const r = el('div', 'mk-sw-row');
-      r.appendChild(el('span', 'mk-sw-label', season ? ('Tinta · ' + (season.charAt(0).toUpperCase() + season.slice(1))) : 'Tinta'));
-      // Prima i colori stagione (consigliati), poi il resto
-      const seen = new Set();
-      const ordered = [];
-      seasonList.forEach(([n, h]) => { const k = h.toLowerCase(); if (!seen.has(k)) { seen.add(k); ordered.push([n + ' ★', h, true]); } });
-      HAIR_COLORS.forEach(([n, h]) => { const k = h.toLowerCase(); if (!seen.has(k)) { seen.add(k); ordered.push([n, h, false]); } });
-      ordered.forEach(([n, h, recommended]) => {
-        const sw = swatch(h, n, (H.color || '').toLowerCase() === h.toLowerCase(), () => {
-          H.color = h; H.selectedId = H.selectedId || 'color';
-          renderControls(); schedule();
-        }, 'matte');
-        if (recommended) sw.classList.add('mk-sw-rec');
-        r.appendChild(sw);
-      });
-      box.appendChild(r);
-      if (seasonList.length) {
-        const tip = el('p', 'mk-hint', '★ = consigliati dalla tua stagione armocromia (' + season + '). Gli altri restano disponibili.');
-        box.appendChild(tip);
-      }
-      // Intensity
-      const w = el('label', 'mk-range', '<span>Intensità tinta</span>');
-      const i = el('input'); i.type = 'range'; i.min = 10; i.max = 90; i.value = H.amt;
-      const v = el('b', '', H.amt + '%');
-      i.addEventListener('input', () => { H.amt = +i.value; v.textContent = H.amt + '%'; schedule(); });
-      w.appendChild(i); w.appendChild(v); box.appendChild(w);
-    }
-
-    // Preset cards for current tab
+    // 2) Stili della scheda
     const presets = HAIR_PRESETS[H.tab] || [];
     const strip = el('div', 'mk-looks mk-hair-presets');
     presets.forEach(p => {
@@ -765,67 +662,63 @@
       card.addEventListener('click', () => {
         H.selectedId = p.id;
         H.variant = 0;
-        if (H.mode !== 'tinta') H.mode = 'tinta';
-        // Se lo stile ha un colore associato (es. Biondi lunghi mossi → biondo), applicalo
         if (p.color) {
           H.color = p.color;
-          H.amt = Math.max(H.amt || 45, 70);
-        } else if (!H.color) {
-          H.color = HAIR_COLORS[2][1];
+          H.mode = 'tinta';
+          H.amt = Math.max(H.amt || 60, 65);
         }
         const tintName = (HAIR_COLORS.find(x => x[1].toLowerCase() === (H.color || '').toLowerCase()) || [p.name, ''])[0];
-        status('Stile: ' + p.name + ' · Tinta: ' + tintName + '. Premi «✓ Applica taglio AI» per cambiare davvero taglio e lunghezza sulla foto.');
+        status(p.name + (p.color ? ' · ' + tintName : '') + ' — premi Applica taglio AI');
         renderControls(); schedule();
       });
       strip.appendChild(card);
     });
     box.appendChild(strip);
 
-    // Actions: Rigenera + Conferma bar
-    const actions = el('div', 'mk-hair-actions');
-    const regen = el('button', 'secondary mk-small', '↻ Rigenera variante');
-    regen.type = 'button';
-    regen.addEventListener('click', () => {
-      if (!H.selectedId && H.mode === 'mine') { status('Seleziona prima uno stile.'); return; }
-      H.variant = (H.variant || 0) + 1;
-      schedule();
-      status('Variante ' + (H.variant + 1) + ' · ' + (presets.find(p => p.id === H.selectedId) || {}).name || 'tinta');
+    // 3) Tinta (sempre disponibile, chiara)
+    const r = el('div', 'mk-sw-row');
+    r.appendChild(el('span', 'mk-sw-label', 'Tinta'));
+    HAIR_COLORS.forEach(([n, h]) => {
+      r.appendChild(swatch(h, n, (H.color || '').toLowerCase() === h.toLowerCase(), () => {
+        H.color = h; H.mode = 'tinta';
+        if (!H.selectedId) H.selectedId = 'color';
+        renderControls(); schedule();
+      }, 'matte'));
     });
-    actions.appendChild(regen);
+    box.appendChild(r);
 
-    const bar = el('div', 'mk-hair-bar');
-    const cancel = el('button', 'secondary mk-small', '✕ Annulla');
-    cancel.type = 'button';
-    cancel.addEventListener('click', () => {
-      H.selectedId = null; H.variant = 0; H.amt = 45;
-      renderControls(); schedule();
-      status('Stile capelli annullato.');
-    });
-    const ok = el('button', 'primary mk-small', '✓ Applica taglio AI');
+    const w = el('label', 'mk-range', '<span>Intensità tinta</span>');
+    const i = el('input'); i.type = 'range'; i.min = 15; i.max = 90; i.value = H.amt || 60;
+    const v = el('b', '', (H.amt || 60) + '%');
+    i.addEventListener('input', () => { H.amt = +i.value; H.mode = 'tinta'; v.textContent = H.amt + '%'; schedule(); });
+    w.appendChild(i); w.appendChild(v); box.appendChild(w);
+
+    // 4) Un solo percorso d'azione
+    const actions = el('div', 'mk-hair-actions');
+    const ok = el('button', 'primary mk-small', 'Applica taglio AI');
     ok.type = 'button';
     ok.addEventListener('click', async () => {
+      if (!H.selectedId && H.mode !== 'tinta') {
+        status('Scegli prima un taglio o una tinta.');
+        return;
+      }
       pushUndo(snap());
       try { S.look._hair = JSON.parse(JSON.stringify(H)); } catch (e) {}
-      // Tinta locale subito; taglio reale via AI
       schedule();
       await applyHaircutViaAI();
     });
-    bar.appendChild(cancel); bar.appendChild(ok);
-    actions.appendChild(bar);
-
-    // Collegamento Capelli → Studio Genera AI
-    const aiBtn = el('button', 'secondary mk-small', 'Applica taglio qui (AI)');
-    aiBtn.type = 'button';
-    aiBtn.addEventListener('click', async () => {
-      await applyHaircutViaAI();
+    const cancel = el('button', 'secondary mk-small', 'Annulla');
+    cancel.type = 'button';
+    cancel.addEventListener('click', () => {
+      H.selectedId = null; H.variant = 0; H.mode = 'mine'; H.amt = 60;
+      renderControls(); schedule();
+      status('Capelli reimpostati.');
     });
-    
-    actions.appendChild(aiBtn);
+    actions.appendChild(ok);
+    actions.appendChild(cancel);
     box.appendChild(actions);
 
-    const note = el('p', 'sub');
-    note.textContent = 'La tinta è applicata in locale su volume, laterali e riflessi (non solo alone). Per cambiare taglio e lunghezza usa «Applica taglio AI» (fotorealistico).';
-    box.appendChild(note);
+    box.appendChild(el('p', 'sub', 'La tinta si vede subito in locale. Il taglio (lunghezza e forma) richiede AI e la chiave Gemini nelle Impostazioni.'));
   }
 
   function renderLooks(box) {
@@ -840,7 +733,7 @@
     };
     strip.appendChild(card('rec', 'Consigliato per te', rec.label, lookDots(rec.look), () => { applyLook(rec.look, 1); toast('Look consigliato applicato. Colori e finish elencati nel riepilogo.'); }, 'is-rec'));
     E.LOOKS.forEach(l => strip.appendChild(card(l.id, l.name, l.mood, lookDots(l.look), () => applyLook(l.look, 1))));
-    box.appendChild(row('mk-ctl-head', el('b', '', 'Look completi'), el('span', 'sub', 'Un tocco imposta colori, intensità e finish di occhi, guance e labbra. Il cursore regola la forza dell\u2019intero look. La selezione resta evidenziata.')));
+    box.appendChild(row('mk-ctl-head', el('b', '', 'Look'), el('span', 'sub', 'Parti da un look completo. Poi ritocca Base → Occhi → Labbra → Capelli se serve.')));
     box.appendChild(strip);
     // Elenco colori e materiali del look attivo / consigliato
     const activeLook = (S.activeLookId === 'rec' ? rec.look : (E.LOOKS.find(x => x.id === S.activeLookId) || {}).look) || rec.look;
