@@ -1458,13 +1458,46 @@ async function perceptualHash(dataUrl) {
       let token=(state.aiProxyToken||'').trim();
       if(!token&&window.StylistaSecure&&window.STYLISTA_CONFIG&&proxy===window.STYLISTA_CONFIG.proxyUrl)token=await window.StylistaSecure.ensureToken();
       if(token)headers['X-Stylista-Token']=token;
+      const uid=stylistaUserId();if(uid)headers['X-Stylista-User']=uid;
       let res;
       const reqInit={method:'POST',headers,body:JSON.stringify({provider,...payload})};
       try{res=signal?await fetch(proxy,{...reqInit,signal}):await aiFetch(proxy,{...reqInit,label:'Proxy '+provider});}
       catch(e){if(e&&e.name==='AbortError')throw e;if(!(e instanceof TypeError))throw e;throw new Error('Proxy non raggiungibile o origine non autorizzata (CORS). Nel Worker imposta ALLOWED_ORIGIN = '+location.origin+' e ripubblicalo; controlla anche che l\u2019URL del Worker sia corretto.');}
       const data=await res.json().catch(()=>({}));
-      if(!res.ok)throw new Error(data.error||('Proxy HTTP '+res.status));
+      if(data&&data.usage)showAiUsage(data.usage);
+      if(!res.ok){const err=new Error(data.error||('Proxy HTTP '+res.status));err.code=data.code||'';throw err;}
       return data;
+    }
+    // ---- Contatore richieste AI (quota condivisa: ogni persona ha un budget giornaliero sul Worker) ----
+    const USAGE_KEY='stylista_ai_usage_v1';
+    function stylistaUserId(){try{let u=localStorage.getItem('stylista_uid');if(!u){u=((crypto.randomUUID&&crypto.randomUUID())||(Date.now().toString(36)+Math.random().toString(36).slice(2))).replace(/[^A-Za-z0-9_-]/g,'');localStorage.setItem('stylista_uid',u);}return u;}catch(e){return '';}}
+    function romeDay(){try{return new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Rome'}).format(new Date());}catch(e){return new Date().toISOString().slice(0,10);}}
+    function showAiUsage(u){
+      let text='';
+      if(u&&typeof u.used==='number'){text='Richieste AI di oggi: '+u.used+' su '+u.limit+' (ne restano '+u.remaining+').';try{localStorage.setItem(USAGE_KEY,JSON.stringify({day:romeDay(),usage:u}));}catch(e){}}
+      document.querySelectorAll('.ai-usage-line').forEach(el=>{el.textContent=text;});
+    }
+    try{const s=JSON.parse(localStorage.getItem(USAGE_KEY)||'null');if(s&&s.day===romeDay())showAiUsage(s.usage);}catch(e){}
+    // ---- Una sola AI per richiesta, con riserva: Gemini → Groq (solo testo) → OpenRouter ----
+    async function runAiChain({prompt,dataUrl=null,systemPrompt='',responseSchema=null,stageLabel='Analisi',onProgress=null}){
+      const steps=[{provider:'Gemini',model:modelSelect.value||state.model,call:()=>callGemini({prompt,dataUrls:dataUrl?[dataUrl]:[],responseSchema})}];
+      if(!dataUrl)steps.push({provider:'Groq',model:groqModelSelect.value||state.groqModel,call:()=>callGroqFree({prompt,systemPrompt})});
+      steps.push({provider:'OpenRouter',model:openRouterModelInput.value.trim()||state.openRouterModel||'openrouter/free',call:()=>callOpenRouterFree({prompt,dataUrl,systemPrompt})});
+      const failed=[],breakdown=[];
+      for(const st of steps){
+        onProgress?.(stageLabel+': '+st.provider+'…');
+        try{
+          const data=await st.call();
+          if(!data)throw new Error('risposta vuota');
+          breakdown.push({provider:st.provider,model:st.model,status:'ok',stage:stageLabel,data});
+          return {results:[{provider:st.provider,model:st.model,data}],failures:failed,breakdown,usedProvidersLabel:st.provider+' · '+st.model};
+        }catch(err){
+          const msg=(err&&err.message)||'errore sconosciuto';
+          if((err&&err.code==='budget')||/Accesso AI annullato|Sei offline|Autorizza/.test(msg))throw err;
+          failed.push(st.provider+': '+msg);breakdown.push({provider:st.provider,model:st.model,status:'error',stage:stageLabel,error:msg});
+        }
+      }
+      throw new Error('Nessuna AI ha risposto: '+failed.join(' | '));
     }
     async function callGemini({prompt,dataUrls=[],responseSchema=null}){
       if(state.aiProxyUrl){ return callViaProxy('gemini',{prompt,dataUrls,responseSchema,model:(modelSelect.value||state.model||'').replace(/^models\//,'')}); }
@@ -1620,6 +1653,7 @@ async function perceptualHash(dataUrl) {
       onProgress = null
     }) {
       syncAiSettingsFromInputs();
+      if (hasProxy()) return runAiChain({ prompt, dataUrl, systemPrompt, responseSchema, stageLabel, onProgress });
       const hasOpenRouter = (hasProxy()||Boolean(state.openRouterKey));
       const hasGroq = !isFreeOnlyMode() && (hasProxy()||Boolean(state.groqKey)) && (includeTextOnlyProviders || !dataUrl);
       const hasGemini = (hasProxy()||Boolean(state.apiKey));
@@ -3712,6 +3746,11 @@ document.getElementById('generateOutfitBtn').addEventListener('click', async () 
         }
 
         // 2) AI automatica e silenziosa se pronta (niente permessi extra)
+        const wantAi = window.__stylistaForceAi === true; window.__stylistaForceAi = false;
+        if (!wantAi && localPack.outfits && localPack.outfits.length) {
+          setStatus(statusEl, localPack.summary + ' (' + localPack.outfits.length + ' outfit, senza AI). Per altre idee usa «Altre idee con l\u2019AI» in Home.', 'ok');
+          return;
+        }
         if (!aiReadySilent()) {
           if (!(localPack.outfits && localPack.outfits.length)) {
             setStatus(statusEl, 'Nessun abbinamento locale sufficiente. Configura le chiavi AI una volta nelle Impostazioni: poi interverrà da sola.', 'err');
@@ -3840,6 +3879,36 @@ ${window.stylistaShoppingPrompt ? window.stylistaShoppingPrompt(occasion) : ''}
     manualCat.addEventListener('change', fillManualSub);
     manualSub.addEventListener('change', applyManualDefaults);
     fillManualSub();
+    // Colore dominante del capo calcolato sul dispositivo (nessuna AI): precompila «Colore» quando scegli la foto.
+    function italianColorName(r,g,b){
+      const mx=Math.max(r,g,b)/255,mn=Math.min(r,g,b)/255,l=(mx+mn)/2,d=mx-mn;
+      const sat=d===0?0:d/(1-Math.abs(2*l-1));
+      let h=0;if(d){const R=r/255,G=g/255,B=b/255;h=mx===R?((G-B)/d)%6:mx===G?(B-R)/d+2:(R-G)/d+4;h=(h*60+360)%360;}
+      if(l<0.14)return 'nero';
+      if(l>0.9&&sat<0.35)return 'bianco';
+      if(sat<0.12)return l<0.35?'grigio scuro':l>0.7?'grigio chiaro':'grigio';
+      const light=l<0.3?' scuro':l>0.72?' chiaro':'';
+      if(h<15||h>=345)return (sat<0.5&&l<0.4?'bordeaux':'rosso')+(l>0.72?' chiaro':'');
+      if(h<40)return l<0.4?'marrone':(sat<0.5&&l>0.55?'beige':'arancione');
+      if(h<65)return (l>0.6&&sat<0.55)?'beige':'giallo'+light;
+      if(h<165)return 'verde'+light;
+      if(h<200)return 'turchese';
+      if(h<255)return (l<0.3?'blu navy':'blu'+light);
+      if(h<290)return 'viola'+light;
+      return l>0.65?'rosa':'fucsia';
+    }
+    async function dominantColorFromFile(file){
+      const bmp=await createImageBitmap(file);const s=64,c=document.createElement('canvas');c.width=c.height=s;
+      const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(bmp,0,0,s,s);if(bmp.close)bmp.close();
+      const d=x.getImageData(16,16,32,32).data;let r=0,g=0,b=0,n=0;
+      for(let i=0;i<d.length;i+=4){if(d[i+3]<200)continue;r+=d[i];g+=d[i+1];b+=d[i+2];n++;}
+      return n?italianColorName(Math.round(r/n),Math.round(g/n),Math.round(b/n)):'';
+    }
+    document.getElementById('manualPhoto').addEventListener('change',async()=>{
+      const f=document.getElementById('manualPhoto').files[0],col=document.getElementById('manualColor');
+      if(!f||!col||col.value.trim())return;
+      try{const name=await dominantColorFromFile(f);if(name&&!col.value.trim()){col.value=name;document.getElementById('manualStatus').textContent='Colore rilevato sul dispositivo: '+name+'. Puoi correggerlo.';}}catch(e){}
+    });
     document.getElementById('manualGarmentForm').addEventListener('submit', async (event) => {
       event.preventDefault();
       const form = event.currentTarget;
@@ -3937,6 +4006,31 @@ ${window.stylistaShoppingPrompt ? window.stylistaShoppingPrompt(occasion) : ''}
       }
     }
 
+    // Risposta senza AI: codice di abbigliamento, galateo, armocromia e abbinamenti dall'armadio (regole dell'app, non un modello linguistico).
+    function localStylistAnswer(question){
+      const lines=['Risposta locale (senza AI): regole di abbigliamento, armocromia e abbinamenti dal tuo armadio.',''];
+      const DC=window.StylistaDressCode;
+      const det=DC&&DC.detect?DC.detect(question):null;
+      const thread=(window.stylistaGetThread&&window.stylistaGetThread({occasion:question}))||{};
+      if(det&&det.known){
+        lines.push('Codice: '+det.label+(det.sub?' ('+det.sub+')':'')+'.');
+        const c=det.code||{};
+        if(c.what)lines.push(c.what);
+        if(c.men)lines.push('Uomo: '+c.men);
+        if(c.women)lines.push('Donna: '+c.women);
+        (det.notes||[]).forEach(n=>lines.push('• '+n));
+      } else lines.push('Non riconosco un\u2019occasione precisa: scrivi per esempio «matrimonio di sera», «colloquio di lavoro» o «aperitivo» per avere le regole del codice di abbigliamento.');
+      if(thread.seasonLabel){lines.push('');lines.push('Armocromia '+thread.seasonLabel+': '+(thread.palette||'')+'.'+(thread.metals?' Metalli: '+thread.metals+'.':'')+(thread.avoid?' Da evitare vicino al viso: '+thread.avoid+'.':''));}
+      const eligible=state.wardrobe.filter(i=>i.availability!=='wash'&&i.availability!=='unavailable');
+      if(eligible.length){
+        try{
+          const pack=buildLocalOutfits(eligible,question,'');
+          const name=id=>{const it=state.wardrobe.find(x=>x.id===id);return it?(it.sub_category||it.category)+(it.primary_color?' '+it.primary_color:''):id;};
+          if(pack.outfits&&pack.outfits.length){lines.push('');lines.push('Dal tuo armadio:');pack.outfits.forEach(o=>lines.push('• '+o.title+': '+o.item_ids.map(name).join(' + ')));}
+        }catch(e){}
+      } else lines.push('','Aggiungi capi all\u2019armadio per avere abbinamenti personalizzati.');
+      return lines.join('\n');
+    }
     const stylistHistory = [];
     let stylistBusy = false;
     function addStylistMessage(role, text) {
@@ -4005,9 +4099,16 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
       if (!question) return;
       try {
         syncAiSettingsFromInputs();
+        if (document.getElementById('stylistProvider').value==='local') {
+          const localText=localStylistAnswer(question);
+          addStylistMessage('user', question); addStylistMessage('assistant', localText);
+          stylistLog.push({role:'user',text:question},{role:'assistant',text:localText.slice(0,2500)}); persistStylistLog();
+          input.value=''; setStatus(status,'Risposta locale: nessuna richiesta AI usata.','ok'); return;
+        }
         if (!document.getElementById('allowAiTransfer').checked) throw new Error('Autorizza prima l’invio ai servizi AI nel riquadro Controllo dati.');
         let provider=document.getElementById('stylistProvider').value;
-        if (provider==='auto') provider=hasProxy()?(isFreeOnlyMode()?'openrouter':'gemini'):isFreeOnlyMode()?(state.apiKey?'gemini':state.openRouterKey?'openrouter':''):(state.apiKey?'gemini':state.groqKey?'groq':state.openRouterKey?'openrouter':'');
+        if (provider==='auto'&&hasProxy()) provider='chain';
+        else if (provider==='auto') provider=hasProxy()?(isFreeOnlyMode()?'openrouter':'gemini'):isFreeOnlyMode()?(state.apiKey?'gemini':state.openRouterKey?'openrouter':''):(state.apiKey?'gemini':state.groqKey?'groq':state.openRouterKey?'openrouter':'');
         if (!provider) throw new Error('Inserisci una chiave API nella configurazione AI in alto. Non è necessario salvarla.');
         if (extendedAiEnabled() && provider !== 'ensemble') { provider = 'ensemble'; setStatus(status, 'Collaborazione AI estesa attiva: risponderanno tutte le AI configurate (Gemini, Groq, OpenRouter).'); }
         const prompt=buildStylistPrompt(question);
@@ -4021,6 +4122,9 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
         if(provider==='ensemble') {
           const combined=await runStylistEnsemble(prompt,status);
           response={answer:combined.answer}; resultLabel=combined.label;
+        } else if (provider==='chain') {
+          const r=await runAiChain({prompt,stageLabel:'Stylist',onProgress:m=>setStatus(status,m)});
+          response=r.results[0].data; resultLabel=r.usedProvidersLabel;
         } else if (provider==='gemini') response=await callGemini({prompt});
         else if (provider==='groq') response=await callGroqFree({prompt});
         else response=await callOpenRouterFree({prompt});
@@ -4041,6 +4145,11 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
           for (let i = 0; i < stylistLog.length - 1; i++) { if (stylistLog[i].role === 'user' && stylistLog[i + 1].role === 'assistant' && words.some(w => stylistLog[i].text.toLowerCase().includes(w))) found = stylistLog[i + 1].text; }
           if (found) { addStylistMessage('user', question); addStylistMessage('assistant', 'Offline: risposta memorizzata per una domanda simile.\n\n' + found); setStatus(status, 'Sei offline: ti mostro una risposta già ricevuta per una domanda simile.', 'err'); }
           else setStatus(status, 'Offline: non ho una risposta memorizzata per questa domanda. Riconnetti e riprova.', 'err');
+        } else if (!/Accesso AI annullato|Autorizza prima/.test(msg)) {
+          // L'AI non è disponibile (quota finita, errore del fornitore…): risposta locale di riserva
+          const localText=localStylistAnswer(question);
+          addStylistMessage('user', question); addStylistMessage('assistant', 'Risposta locale, senza AI (motivo: '+msg.slice(0,160)+')\n\n'+localText);
+          setStatus(status,'AI non disponibile: ti ho risposto con le regole locali dell\u2019app.','err');
         } else setStatus(status, msg, 'err');
       }
       finally {
@@ -4158,13 +4267,16 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
       if(!providers.length) throw new Error('Serve Gemini o un modello OpenRouter compatibile con immagini.');
       onProgress?.('Rilevamento indipendente: '+providers.map(p=>p.name).join(' + ')+'…');
       const logs=[],lists=[];
-      await Promise.all(providers.map(async p=>{
+      const runOne=async p=>{
         try {
           const data=await p.call();const garments=normalizeDetectedGarments(data?.garments);
           lists.push({provider:p.name,garments});
           logs.push({provider:p.name,model:p.model,status:'ok',stage:'Rilevamento visivo',data:{garments}});
         } catch(err) {logs.push({provider:p.name,model:p.model,status:'error',stage:'Rilevamento visivo',error:err.message});}
-      }));
+      };
+      // Quota condivisa: con il proxy si usa un fornitore alla volta e ci si ferma al primo che risponde.
+      if(hasProxy()){for(const p of providers){await runOne(p);if(lists.length)break;}}
+      else await Promise.all(providers.map(runOne));
       // Keep merge results deterministic regardless of network completion order.
       lists.sort((a,b)=>a.provider.localeCompare(b.provider));
       if(!lists.length) {
@@ -5023,7 +5135,7 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
       if(!hasProxy()&&(isFreeOnlyMode()?!state.openRouterKey:([state.apiKey,state.openRouterKey,state.groqKey].filter(Boolean).length<2||(!state.apiKey&&!state.openRouterKey)))){
         setStatus(status,'Configura almeno due fornitori, di cui uno visivo (Gemini o OpenRouter).','err');return;
       }
-      if(!isFreeOnlyMode()&&!extendedAiEnabled()){setStatus(status,'Attiva Collaborazione AI estesa nelle impostazioni.','err');return;}
+      if(!hasProxy()&&!isFreeOnlyMode()&&!extendedAiEnabled()){setStatus(status,'Attiva Collaborazione AI estesa nelle impostazioni.','err');return;}
       const max=Number(document.getElementById('autoMaxItems').value)||10;
       const list=candidates.slice(0,max),completed=new Set();
       let added=0,duplicates=0,failed=0;
@@ -5334,7 +5446,7 @@ document.getElementById('makeupRefreshOutfits').addEventListener('click',()=>ref
 
 
     const AUTO_CATALOG_PREF='wardrobe_auto_catalog_pref_v1';
-    try{document.getElementById('autoCatalogToggle').checked=localStorage.getItem(AUTO_CATALOG_PREF)!=='off';}catch{}
+    try{document.getElementById('autoCatalogToggle').checked=localStorage.getItem(AUTO_CATALOG_PREF)==='on';}catch{}
     document.getElementById('autoCatalogToggle').addEventListener('change',()=>{try{localStorage.setItem(AUTO_CATALOG_PREF,document.getElementById('autoCatalogToggle').checked?'on':'off');}catch{}});
     document.getElementById('requestDevicePermissions').addEventListener('click',async()=>{
       const button=document.getElementById('requestDevicePermissions'),status=document.getElementById('devicePermissionsStatus');

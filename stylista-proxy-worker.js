@@ -2,6 +2,10 @@
 // Segreti: GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY, ACCESS_TOKEN.
 // Variabili consigliate:
 //   ALLOWED_ORIGIN  origini autorizzate, separate da virgola (es. https://tuonome.github.io). Se vuota accetta qualsiasi origine.
+//   DAILY_USER_LIMIT   richieste AI al giorno per persona (default 40). Ogni persona e' riconosciuta da un ID casuale generato dall'app (X-Stylista-User).
+//   OPENROUTER_DAILY_CAP / GROQ_DAILY_CAP / GEMINI_DAILY_CAP   tetto giornaliero TOTALE per fornitore, condiviso da tutti (default 45 / 900 / illimitato).
+//     OpenRouter gratuito concede 50 richieste/giorno per account, Groq 1.000: i tetti evitano che una persona consumi la quota di tutte.
+//   I contatori sono persistenti solo con il KV RATE_KV (consigliato: senza, si azzerano a ogni riavvio dell'isolate). Il giorno cambia a mezzanotte (Europe/Rome).
 //   GEMINI_MODEL    modello Gemini preferito (default: gemini-3.6-flash). Se non esiste piu', il Worker prova i modelli di riserva.
 // Limite di richieste (in ordine di preferenza):
 //   1) binding "Rate Limiting" RATE_LIMITER (limite atomico, per token+IP)
@@ -16,7 +20,7 @@ function normOrigin(x) { try { return new URL(x).origin; } catch (e) { return St
 function allowedOrigins(env) { return String(env.ALLOWED_ORIGIN || '').split(',').map(x => normOrigin(x.trim())).filter(Boolean); }
 function corsFor(request, env) {
   const list = allowedOrigins(env), origin = request.headers.get('Origin') || '';
-  const h = { 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, X-Stylista-Token', 'Access-Control-Max-Age': '86400', 'Vary': 'Origin' };
+  const h = { 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, X-Stylista-Token, X-Stylista-User', 'Access-Control-Max-Age': '86400', 'Vary': 'Origin' };
   h['Access-Control-Allow-Origin'] = list.length ? (list.includes(origin) ? origin : list[0]) : '*';
   return h;
 }
@@ -49,6 +53,27 @@ async function rateLimited(env, token, ip) {
   slot.n++; return false;
 }
 
+// ---------- Budget giornaliero (per persona e per fornitore) ----------
+const DEFAULT_CAPS = { openrouter: 45, groq: 900, gemini: 0, 'gemini-image': 0 };
+function dayKey() { return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Rome' }).format(new Date()); }
+function sanitizeUser(v, ip) { const u = String(v || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64); return u ? 'u:' + u : 'ip:' + ip; }
+async function counterGet(env, key) {
+  if (env.RATE_KV) return parseInt(await env.RATE_KV.get(key) || '0', 10) || 0;
+  globalThis.__bud = globalThis.__bud || {}; return globalThis.__bud[key] || 0;
+}
+async function counterAdd(env, key) {
+  const n = (await counterGet(env, key)) + 1;
+  if (env.RATE_KV) await env.RATE_KV.put(key, String(n), { expirationTtl: 172800 });
+  else globalThis.__bud[key] = n;
+  return n;
+}
+function userLimit(env) { const n = parseInt(env.DAILY_USER_LIMIT || '', 10); return n > 0 ? n : 40; }
+function providerCap(env, provider) {
+  const name = provider === 'openrouter' ? 'OPENROUTER_DAILY_CAP' : provider === 'groq' ? 'GROQ_DAILY_CAP' : 'GEMINI_DAILY_CAP';
+  const v = parseInt(env[name] || '', 10); return Number.isFinite(v) && v >= 0 ? v : (DEFAULT_CAPS[provider] || 0);
+}
+async function usageOf(env, uid) { const used = await counterGet(env, 'bud:' + dayKey() + ':' + uid), limit = userLimit(env); return { used, limit, remaining: Math.max(0, limit - used) }; }
+
 export default {
   async fetch(request, env) {
     const cors = corsFor(request, env);
@@ -63,16 +88,25 @@ export default {
     if (!expected || !(await safeEqual(token, expected))) return json({ error: 'Token di accesso non valido o mancante.' }, 401, cors);
     const length = Number(request.headers.get('Content-Length') || 0);
     if (length > MAX_BODY_BYTES) return json({ error: 'Richiesta troppo grande.' }, 413, cors);
-    if (await rateLimited(env, token, request.headers.get('CF-Connecting-IP') || 'unknown')) return json({ error: 'Limite di richieste raggiunto. Riprova più tardi.' }, 429, cors);
+    const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+    const uid = sanitizeUser(request.headers.get('X-Stylista-User'), ip);
     let body;
     try { body = await request.json(); } catch (e) { return json({ error: 'JSON non valido' }, 400, cors); }
+    // Controllo del contatore: non consuma richieste e non chiama nessun fornitore.
+    if (body && body.action === 'usage') return json({ usage: await usageOf(env, uid) }, 200, cors);
+    if (await rateLimited(env, token, ip)) return json({ error: 'Troppe richieste in poco tempo. Riprova tra qualche minuto.', code: 'rate' }, 429, cors);
     if (!String(body.prompt || '')) return json({ error: 'Prompt mancante' }, 400, cors);
+    const provider = String(body.provider || '');
+    if (!['gemini', 'gemini-image', 'groq', 'openrouter'].includes(provider)) return json({ error: 'Provider non supportato' }, 400, cors);
+    const before = await usageOf(env, uid);
+    if (before.remaining <= 0) return json({ error: 'Hai finito le ' + before.limit + ' richieste AI di oggi. Si azzerano a mezzanotte: nel frattempo restano le funzioni locali.', code: 'budget', usage: before }, 429, cors);
+    const pcap = providerCap(env, provider), pkey = 'bud:' + dayKey() + ':p:' + provider;
+    if (pcap > 0 && (await counterGet(env, pkey)) >= pcap) return json({ error: 'Quota giornaliera condivisa di ' + provider + ' esaurita (' + pcap + ').', code: 'provider_cap', usage: before }, 429, cors);
     try {
-      if (body.provider === 'gemini') return json(await callGemini(env, body), 200, cors);
-      if (body.provider === 'gemini-image') return json(await callGeminiImage(env, body), 200, cors);
-      if (body.provider === 'groq' || body.provider === 'openrouter') return json(await callOpenAICompatible(env, body, body.provider), 200, cors);
-      return json({ error: 'Provider non supportato' }, 400, cors);
-    } catch (e) { return json({ error: String(e && e.message ? e.message : e) }, 502, cors); }
+      const out = provider === 'gemini' ? await callGemini(env, body) : provider === 'gemini-image' ? await callGeminiImage(env, body) : await callOpenAICompatible(env, body, provider);
+      await counterAdd(env, 'bud:' + dayKey() + ':' + uid); await counterAdd(env, pkey); // si conta solo se il fornitore ha risposto
+      return json({ ...out, usage: { used: before.used + 1, limit: before.limit, remaining: Math.max(0, before.remaining - 1) } }, 200, cors);
+    } catch (e) { return json({ error: String(e && e.message ? e.message : e), usage: before }, 502, cors); }
   },
 };
 

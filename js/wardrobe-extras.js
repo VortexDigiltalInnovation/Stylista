@@ -31,7 +31,7 @@
     return (ICONS[name] || ICONS.sparkles).split('{S}').join(String(size || 18));
   };
   // Automazioni e autorizzazioni AI attive di default (revocabili in sessione)
-  ['allowAiTransfer','extendedCollaboration','makeupConsent','autoCatalogToggle'].forEach(function(id){
+  ['allowAiTransfer','makeupConsent'].forEach(function(id){
     const el=document.getElementById(id);
     if(id==='allowAiTransfer'){ try{ if(localStorage.getItem('stylista_ai_consent_v1')==='0') return; }catch(e){} }
     if(el && !el.checked){ el.checked=true; try{el.dispatchEvent(new Event('change'));}catch(e){} }
@@ -470,6 +470,7 @@
     const noWeather = !(weatherField && weatherField.value.trim()) && !(typeof state !== 'undefined' && state.weatherSnapshot);
     const target = document.getElementById(noWeather ? 'autoRecoverOutfitBtn' : 'generateOutfitBtn');
     if (!target || target.disabled) { stylistaToast('Una generazione è già in corso: attendi il termine.'); return; }
+    window.__stylistaForceAi = true;
     target.click();
     const st = document.getElementById('outfitStatus'); if (st && st.scrollIntoView) st.scrollIntoView({ behavior: 'smooth', block: 'center' });
   });
