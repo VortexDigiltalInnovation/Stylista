@@ -182,7 +182,6 @@
     if (!Hstate || !Hstate.color || !pts || !pts[10]) return;
     if (Hstate.mode !== 'tinta' && !Hstate.selectedId) return;
     const x = c.getContext('2d');
-    // Landmarks: 10 forehead top, 127/356 temples, 234/454 cheeks, 21/251 near hairline sides, 54/284 upper forehead
     const top = pts[10];
     const Ltemple = pts[127] || pts[234] || top;
     const Rtemple = pts[356] || pts[454] || top;
@@ -191,70 +190,60 @@
     const Lhair = pts[21] || pts[54] || Ltemple;
     const Rhair = pts[251] || pts[284] || Rtemple;
     const faceW = Math.hypot((Rcheek.x - Lcheek.x), (Rcheek.y - Lcheek.y)) || W * 0.4;
-    // Wider and taller coverage for real hair volume (not just forehead halo)
-    const rx = faceW * 0.95;
-    const ry = faceW * 0.95;
+    const rx = faceW * 0.98;
+    const ry = faceW * 1.05;
     const cx = (Ltemple.x + Rtemple.x) / 2;
-    const cy = top.y - faceW * 0.28;
-    const amt = clamp((Hstate.amt || 55) / 100, 0.12, 0.95);
+    const cy = top.y - faceW * 0.32;
+    const amt = clamp((Hstate.amt || 60) / 100, 0.15, 0.95);
     const [r, g, b] = (function(h){ h=String(h||'#4a2f20').replace('#',''); if(h.length===3)h=h.split('').map(ch=>ch+ch).join(''); const n=parseInt(h,16); return [(n>>16)&255,(n>>8)&255,n&255]; })(Hstate.color);
+    // Luminosità del colore scelto: biondo/platino/grigio chiaro vanno schiariti, non solo tinti
+    const targetLum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+    const isLight = targetLum > 0.45;
+    const isVeryLight = targetLum > 0.62;
 
-    // Build soft hair mask: main scalp + side wings + top crown
+    function fillHairRegion(alpha, comp, fillStyle) {
+      x.globalCompositeOperation = comp;
+      x.globalAlpha = alpha;
+      x.fillStyle = fillStyle;
+      x.beginPath();
+      x.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      x.fill();
+      // laterali
+      const sideRy = faceW * 0.58;
+      const sideCy = top.y + faceW * 0.1;
+      x.beginPath();
+      x.ellipse(Lhair.x - faceW * 0.06, sideCy, faceW * 0.4, sideRy, -0.2, 0, Math.PI * 2);
+      x.fill();
+      x.beginPath();
+      x.ellipse(Rhair.x + faceW * 0.06, sideCy, faceW * 0.4, sideRy, 0.2, 0, Math.PI * 2);
+      x.fill();
+    }
+
     x.save();
-    // 1) Strong color blend on scalp/hair volume
-    x.globalCompositeOperation = 'color';
-    x.globalAlpha = amt * 0.92;
-    let grd = x.createRadialGradient(cx, cy, rx * 0.08, cx, cy, rx * 1.05);
-    grd.addColorStop(0, 'rgba(' + r + ',' + g + ',' + b + ',1)');
-    grd.addColorStop(0.45, 'rgba(' + r + ',' + g + ',' + b + ',0.92)');
-    grd.addColorStop(0.78, 'rgba(' + r + ',' + g + ',' + b + ',0.55)');
-    grd.addColorStop(1, 'rgba(' + r + ',' + g + ',' + b + ',0)');
-    x.fillStyle = grd;
-    x.beginPath();
-    x.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-    x.fill();
-
-    // 2) Side locks / temples extension (left + right)
-    const sideRy = faceW * 0.55;
-    const sideCy = top.y + faceW * 0.12;
-    x.globalAlpha = amt * 0.75;
-    // left
-    let gL = x.createRadialGradient(Lhair.x - faceW * 0.08, sideCy, 2, Lhair.x - faceW * 0.05, sideCy, faceW * 0.42);
-    gL.addColorStop(0, 'rgba(' + r + ',' + g + ',' + b + ',0.95)');
-    gL.addColorStop(0.7, 'rgba(' + r + ',' + g + ',' + b + ',0.4)');
-    gL.addColorStop(1, 'rgba(' + r + ',' + g + ',' + b + ',0)');
-    x.fillStyle = gL;
-    x.beginPath();
-    x.ellipse(Lhair.x - faceW * 0.05, sideCy, faceW * 0.38, sideRy, -0.25, 0, Math.PI * 2);
-    x.fill();
-    // right
-    let gR = x.createRadialGradient(Rhair.x + faceW * 0.08, sideCy, 2, Rhair.x + faceW * 0.05, sideCy, faceW * 0.42);
-    gR.addColorStop(0, 'rgba(' + r + ',' + g + ',' + b + ',0.95)');
-    gR.addColorStop(0.7, 'rgba(' + r + ',' + g + ',' + b + ',0.4)');
-    gR.addColorStop(1, 'rgba(' + r + ',' + g + ',' + b + ',0)');
-    x.fillStyle = gR;
-    x.beginPath();
-    x.ellipse(Rhair.x + faceW * 0.05, sideCy, faceW * 0.38, sideRy, 0.25, 0, Math.PI * 2);
-    x.fill();
-
-    // 3) Soft multiply for natural depth and saturation (avoids flat halo)
-    x.globalCompositeOperation = 'multiply';
-    x.globalAlpha = amt * 0.32;
-    x.fillStyle = grd;
-    x.beginPath();
-    x.ellipse(cx, cy, rx * 0.92, ry * 0.88, 0, 0, Math.PI * 2);
-    x.fill();
-
-    // 4) Soft light for shine on mid-tones (professional look)
-    x.globalCompositeOperation = 'soft-light';
-    x.globalAlpha = amt * 0.28;
-    const shine = x.createRadialGradient(cx, cy - ry * 0.15, 2, cx, cy - ry * 0.1, rx * 0.55);
-    shine.addColorStop(0, 'rgba(' + Math.min(255, r + 40) + ',' + Math.min(255, g + 30) + ',' + Math.min(255, b + 20) + ',0.7)');
-    shine.addColorStop(1, 'rgba(' + r + ',' + g + ',' + b + ',0)');
-    x.fillStyle = shine;
-    x.beginPath();
-    x.ellipse(cx, cy - ry * 0.12, rx * 0.55, ry * 0.4, 0, 0, Math.PI * 2);
-    x.fill();
+    if (isLight) {
+      // 1) Schiarisci i capelli scuri (senza questo il platino resta un alone rosso)
+      const lift = isVeryLight ? 0.72 : 0.55;
+      fillHairRegion(amt * lift, 'screen', 'rgba(255,248,235,' + (isVeryLight ? '0.85' : '0.65') + ')');
+      // 2) Secondo passaggio soft-light per aprire le ombre
+      fillHairRegion(amt * 0.4, 'soft-light', 'rgba(255,250,240,0.9)');
+      // 3) Colore del biondo/platino
+      const grd = x.createRadialGradient(cx, cy, rx * 0.1, cx, cy, rx * 1.05);
+      grd.addColorStop(0, 'rgba(' + r + ',' + g + ',' + b + ',1)');
+      grd.addColorStop(0.55, 'rgba(' + r + ',' + g + ',' + b + ',0.85)');
+      grd.addColorStop(1, 'rgba(' + r + ',' + g + ',' + b + ',0)');
+      fillHairRegion(amt * 0.88, 'color', grd);
+      // 4) Leggero overlay per saturazione naturale
+      fillHairRegion(amt * 0.22, 'overlay', grd);
+    } else {
+      // Capelli scuri / medi: color + multiply (funziona bene)
+      const grd = x.createRadialGradient(cx, cy, rx * 0.08, cx, cy, rx * 1.05);
+      grd.addColorStop(0, 'rgba(' + r + ',' + g + ',' + b + ',1)');
+      grd.addColorStop(0.5, 'rgba(' + r + ',' + g + ',' + b + ',0.9)');
+      grd.addColorStop(1, 'rgba(' + r + ',' + g + ',' + b + ',0)');
+      fillHairRegion(amt * 0.9, 'color', grd);
+      fillHairRegion(amt * 0.28, 'multiply', grd);
+      fillHairRegion(amt * 0.2, 'soft-light', grd);
+    }
     x.restore();
   }
   function renderPreview() { if (!S.src) return; const c = $('mkCanvas'); paintTo(c, S.prev, S.ptsP); S.q = 'prev'; if (S.adjusting) placeHandles(); }
@@ -491,20 +480,19 @@
   ];
 
 
-  /* Applica taglio capelli via Gemini Image (unico modo reale di cambiare taglio/lunghezza) */
+  /* Applica taglio capelli via Gemini Image (proxy condiviso o chiave personale) */
   async function applyHaircutViaAI() {
     const H = S.hair || {};
     const preset = (HAIR_PRESETS[H.tab] || []).find(p => p.id === H.selectedId);
     if (!preset && H.mode !== 'tinta') {
-      status('Seleziona prima uno stile o una tinta.');
-      toast('Scegli uno stile capelli prima di applicare il taglio AI');
+      status('Scegli prima un taglio o una tinta.');
+      toast('Scegli un taglio prima di applicare');
       return;
     }
     if (!S.src) {
       status('Carica prima una foto.');
       return;
     }
-    // Chiave Gemini da impostazioni (stessa usata dal resto dell'app)
     let key = '';
     try {
       const inp = document.getElementById('apiKeyInput');
@@ -514,27 +502,22 @@
         || localStorage.getItem('stylista_api_key')
         || '';
     } catch (e) {}
-    if (!key) {
-      status('Serve una chiave Gemini nelle Impostazioni per il taglio fotorealistico.');
-      toast('Apri Impostazioni e inserisci la chiave Gemini');
-      return;
-    }
     const allow = document.getElementById('allowAiTransfer');
     if (allow && !allow.checked) {
-      status('Autorizza l\'invio alle AI nelle Impostazioni (Controllo dati).');
-      toast('Attiva «Consenti invio alle AI» nelle Impostazioni');
+      status('Nelle Impostazioni attiva «Consenti invio alle AI».');
+      toast('Attiva invio alle AI nelle Impostazioni');
       return;
     }
+
     const colorName = (HAIR_COLORS.find(x => x[1].toLowerCase() === (H.color || '').toLowerCase()) || ['', ''])[0];
     const styleParts = [];
     if (preset) {
       styleParts.push(preset.name);
       if (preset.desc) styleParts.push(preset.desc);
     }
-    // Prompt professionale: solo capelli, identità e scene intatte
     let prompt = 'Edit this photo of a real person. Change ONLY the hair. ';
     if (styleParts.length) prompt += 'New hairstyle: ' + styleParts.join(', ') + '. ';
-    if (H.mode === 'tinta' && colorName) prompt += 'Hair color: ' + colorName + '. ';
+    if (colorName) prompt += 'Hair color: ' + colorName + '. ';
     else if (preset && preset.color) {
       const cn = (HAIR_COLORS.find(x => x[1].toLowerCase() === preset.color.toLowerCase()) || ['', ''])[0];
       if (cn) prompt += 'Hair color: ' + cn + '. ';
@@ -543,7 +526,7 @@
       + 'Natural photorealistic hair, clean hairline, realistic volume and texture. No text, no logos, no extra people, no face morphing. '
       + 'Return one edited photorealistic image.';
 
-    status('Applico il taglio con AI… può richiedere fino a un minuto.');
+    status('Applico il taglio con AI… fino a un minuto.');
     toast('Generazione taglio in corso…');
     S.busy = true;
     try {
@@ -556,65 +539,126 @@
       const dataUrl = c.toDataURL('image/jpeg', 0.9);
       const b64 = dataUrl.split(',')[1];
 
-      // Modelli immagine Gemini attuali (dic 2026) + eventuali preferenze salvate
       const preferred = (localStorage.getItem('stylista_tryon_model') || '').trim();
       const modelsToTry = [
         preferred,
-        'gemini-3.1-flash-image-preview',
         'gemini-3.1-flash-image',
+        'gemini-3.1-flash-image-preview',
         'gemini-2.5-flash-image',
-        'gemini-3-pro-image-preview',
-        'gemini-nano-banana-2.1',
-        'gemini-2.0-flash-exp-image-generation'
+        'gemini-3-pro-image-preview'
       ].filter((m, i, a) => m && a.indexOf(m) === i);
 
       let out = null, lastErr = null, usedModel = '';
-      for (const m of modelsToTry) {
+
+      // Proxy Cloudflare Worker (stesso protocollo dello Studio)
+      const tryProxy = async () => {
+        const cfgUrl = (window.STYLISTA_CONFIG && window.STYLISTA_CONFIG.proxyUrl) || 'https://bitter-lab-755f.vortexdigitalinnovation.workers.dev';
+        const proxyUrl = (
+          (typeof state !== 'undefined' && state.aiProxyUrl) ||
+          localStorage.getItem('stylista_proxy_url') ||
+          cfgUrl
+        ).trim();
+        if (!proxyUrl || localStorage.getItem('stylista_proxy_disabled') === '1') return null;
+        status('Invio al proxy Stylista…');
+        let token = (typeof state !== 'undefined' && state.aiProxyToken) || localStorage.getItem('stylista_proxy_token') || '';
+        if (!token && window.StylistaSecure) {
+          try { token = await window.StylistaSecure.ensureToken(); } catch (e) {}
+        }
+        const headers = { 'Content-Type': 'application/json' };
+        // Header come in app.js → proxyJson
+        if (token) headers['X-Stylista-Token'] = token;
         try {
-          status('Provo modello ' + m + '…');
-          const partsBody = [
-            { text: prompt },
-            { inlineData: { mimeType: 'image/jpeg', data: b64 } }
-          ];
-          const body = {
-            contents: [{ role: 'user', parts: partsBody }],
-            generationConfig: { responseModalities: ['TEXT', 'IMAGE'] }
-          };
-          const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-            body: JSON.stringify(body)
-          });
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok) {
-            const msg = (data.error && data.error.message) || ('HTTP ' + res.status);
-            throw new Error(msg);
+          let uid = localStorage.getItem('stylista_uid');
+          if (!uid) {
+            uid = ((crypto.randomUUID && crypto.randomUUID()) || (Date.now().toString(36) + Math.random().toString(36).slice(2))).replace(/[^A-Za-z0-9_-]/g, '');
+            localStorage.setItem('stylista_uid', uid);
           }
-          const cand = data.candidates && data.candidates[0];
-          if (!cand) throw new Error('Nessun candidato restituito');
-          if (cand.finishReason && /SAFETY|BLOCK|RECITATION/i.test(String(cand.finishReason))) {
-            throw new Error('Risposta bloccata dal filtro sicurezza (' + cand.finishReason + ')');
+          if (uid) headers['X-Stylista-User'] = uid;
+        } catch (e) {}
+        const res = await fetch(proxyUrl, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            provider: 'gemini-image',
+            prompt: prompt,
+            images: [b64],
+            model: modelsToTry[0] || 'gemini-2.5-flash-image'
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || data.message || ('Proxy HTTP ' + res.status));
+        }
+        if (data.image && data.image.data) {
+          return { mime: data.image.mime || 'image/png', data: data.image.data, model: 'proxy' };
+        }
+        throw new Error("Il proxy non ha restituito un\u2019immagine");
+      };
+
+      // Chiave Gemini personale (fallback)
+      const tryKey = async () => {
+        if (!key) return null;
+        for (const m of modelsToTry) {
+          try {
+            status('Provo ' + m + '…');
+            const body = {
+              contents: [{ role: 'user', parts: [
+                { text: prompt },
+                { inlineData: { mimeType: 'image/jpeg', data: b64 } }
+              ] }],
+              generationConfig: { responseModalities: ['TEXT', 'IMAGE'] }
+            };
+            const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+              body: JSON.stringify(body)
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error((data.error && data.error.message) || ('HTTP ' + res.status));
+            const cand = data.candidates && data.candidates[0];
+            if (!cand) throw new Error('Nessun risultato');
+            if (cand.finishReason && /SAFETY|BLOCK/i.test(String(cand.finishReason))) {
+              throw new Error('Bloccato dal filtro sicurezza');
+            }
+            const ps = (cand.content && cand.content.parts) || [];
+            const im = ps.find(p => p.inlineData || p.inline_data);
+            if (im) {
+              const v = im.inlineData || im.inline_data;
+              return { mime: v.mimeType || v.mime_type || 'image/png', data: v.data, model: m };
+            }
+            throw new Error('Nessuna immagine restituita');
+          } catch (e) {
+            lastErr = e;
+            if (/not found|404|not supported|no longer/i.test((e && e.message) || '')) continue;
           }
-          const ps = (cand.content && cand.content.parts) || [];
-          const im = ps.find(p => p.inlineData || p.inline_data);
-          if (im) {
-            const v = im.inlineData || im.inline_data;
-            out = { mime: v.mimeType || v.mime_type || 'image/png', data: v.data };
-            usedModel = m;
-            break;
-          }
-          const txt = ps.map(p => p.text || '').join(' ').trim();
-          throw new Error(txt ? txt.slice(0, 180) : 'Nessuna immagine nel risultato');
+        }
+        return null;
+      };
+
+      // Priorità: proxy Cloudflare (accesso ufficiale) → poi chiave personale
+      try {
+        out = await tryProxy();
+      } catch (e) {
+        lastErr = e;
+        out = null;
+      }
+      if (!out) {
+        try {
+          out = await tryKey();
         } catch (e) {
           lastErr = e;
+          out = null;
         }
       }
-      if (!out) throw lastErr || new Error('Generazione fallita su tutti i modelli');
+      if (!out) {
+        const detail = (lastErr && lastErr.message) ? lastErr.message : 'proxy o modelli immagine non disponibili';
+        throw new Error(detail);
+      }
+      usedModel = out.model || '';
 
       const resultUrl = 'data:' + out.mime + ';base64,' + out.data;
       const blob = await (await fetch(resultUrl)).blob();
       const file = new File([blob], 'haircut.jpg', { type: out.mime || 'image/jpeg' });
-      // Mantieni selezione stile/tinta dopo il reload della foto
       const keepHair = JSON.parse(JSON.stringify(H));
       await openPhoto(file);
       if (S.hair) {
@@ -624,13 +668,18 @@
         S.hair.color = keepHair.color;
         S.hair.amt = keepHair.amt;
       }
-      status('Taglio applicato: ' + (preset ? preset.name : 'tinta') + (colorName ? ' · ' + colorName : '') + (usedModel ? ' · ' + usedModel : '') + '.');
-      toast('Taglio fotorealistico applicato');
+      status('Taglio applicato' + (preset ? ': ' + preset.name : '') + (colorName ? ' · ' + colorName : '') + '.');
+      toast('Taglio applicato');
       try { renderControls(); } catch (e) {}
     } catch (e) {
-      const msg = (e && e.message) ? e.message : 'errore sconosciuto';
-      status('Taglio non applicato: ' + msg + '. Verifica chiave Gemini, quota e che il progetto abbia accesso ai modelli immagine.');
-      toast('Errore taglio AI — controlla Impostazioni');
+      const msg = (e && e.message) ? e.message : 'errore';
+      // Messaggio chiaro e azionabile
+      let tip = 'Controlla Impostazioni: chiave Gemini con modelli immagine, oppure proxy attivo.';
+      if (/API key|API_KEY|invalid|permission|403/i.test(msg)) tip = 'Chiave Gemini non valida o senza accesso ai modelli immagine. Aggiornala in Impostazioni.';
+      else if (/quota|rate|429/i.test(msg)) tip = 'Quota Gemini esaurita. Riprova più tardi o usa un altro account.';
+      else if (/not found|404/i.test(msg)) tip = 'Modello immagine non disponibile su questo account. Serve un modello tipo gemini-2.5-flash-image.';
+      status('Taglio AI non riuscito: ' + msg.slice(0, 120) + '. ' + tip);
+      toast('Errore taglio AI — vedi messaggio sopra');
     } finally {
       S.busy = false;
     }
@@ -667,8 +716,9 @@
           H.mode = 'tinta';
           H.amt = Math.max(H.amt || 60, 65);
         }
-        const tintName = (HAIR_COLORS.find(x => x[1].toLowerCase() === (H.color || '').toLowerCase()) || [p.name, ''])[0];
-        status(p.name + (p.color ? ' · ' + tintName : '') + ' — premi Applica taglio AI');
+        const tintName = (HAIR_COLORS.find(x => x[1].toLowerCase() === (H.color || '').toLowerCase()) || ['', ''])[0];
+        const label = p.color && tintName && tintName !== p.name ? (p.name + ' · ' + tintName) : p.name;
+        status(label + ' — premi Applica taglio AI');
         renderControls(); schedule();
       });
       strip.appendChild(card);
