@@ -1,5 +1,5 @@
 // Stylista AI Proxy — Cloudflare Worker
-// Segreti: GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY, ACCESS_TOKEN.
+// Segreti: GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY, ACCESS_TOKEN (facoltativo: se impostato va copiato in js/config.js dell'app).
 // Variabili consigliate:
 //   ALLOWED_ORIGIN  origini autorizzate, separate da virgola (es. https://tuonome.github.io). Se vuota accetta qualsiasi origine.
 //   DAILY_USER_LIMIT   richieste AI al giorno per persona (default 40). Ogni persona e' riconosciuta da un ID casuale generato dall'app (X-Stylista-User).
@@ -85,7 +85,8 @@ export default {
     const list = allowedOrigins(env), origin = request.headers.get('Origin') || '';
     if (list.length && !list.includes(origin)) return json({ error: 'Origine non autorizzata: aggiungi ' + origin + ' ad ALLOWED_ORIGIN nel Worker.' }, 403, { ...cors, 'Access-Control-Allow-Origin': origin || '*' });
     const token = request.headers.get('X-Stylista-Token') || '', expected = env.ACCESS_TOKEN || '';
-    if (!expected || !(await safeEqual(token, expected))) return json({ error: 'Token di accesso non valido o mancante.' }, 401, cors);
+    // ACCESS_TOKEN e' opzionale: se non e' impostato l'accesso e' protetto da ALLOWED_ORIGIN e dai limiti per persona.
+    if (expected && !(await safeEqual(token, expected))) return json({ error: 'Token di accesso non valido o mancante.' }, 401, cors);
     const length = Number(request.headers.get('Content-Length') || 0);
     if (length > MAX_BODY_BYTES) return json({ error: 'Richiesta troppo grande.' }, 413, cors);
     const ip = request.headers.get('CF-Connecting-IP') || 'unknown';

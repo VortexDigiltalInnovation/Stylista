@@ -1,9 +1,8 @@
-/* Configurazione predefinita del proxy AI (Cloudflare Worker).
-   proxyUrl: indirizzo del Worker, usato se l'utente non ne ha impostato uno nelle Impostazioni.
-   tokenBlob: token di accesso CIFRATO (PBKDF2-SHA256 310.000 iterazioni + AES-256-GCM).
-   Il token in chiaro non e' presente nell'app: si sblocca con la passphrase (poi con la biometria).
-   Per cambiare token o passphrase: node tools/encrypt-token.mjs "<token>" "<passphrase>" e incolla il risultato qui sotto. */
+/* Stylista - configurazione del Worker AI (unico punto da modificare).
+   proxyUrl: indirizzo del Cloudflare Worker che custodisce le chiavi Gemini / Groq / OpenRouter.
+   token:    token di accesso (ACCESS_TOKEN del Worker). Incollalo tra gli apici: l'app lo usa da sola, senza passphrase.
+             Se il Worker non richiede un token (ACCESS_TOKEN non impostato) lascia la stringa vuota. */
 window.STYLISTA_CONFIG = {
   proxyUrl: 'https://bitter-lab-755f.vortexdigitalinnovation.workers.dev',
-  tokenBlob: {"v": 1, "iter": 310000, "salt": "/TE+bGneKP3cm8ZKrxHhLg==", "iv": "Oa8QfGRjfTJm/4ih", "ct": "0+8GsjRGMqLA2f8s3mtfhx5uA6D/iNtUfScyleY="}
+  token: '86?!MFMGBN.43'
 };

@@ -586,18 +586,11 @@
 
       // Proxy Cloudflare Worker (stesso protocollo dello Studio)
       const tryProxy = async () => {
-        const cfgUrl = (window.STYLISTA_CONFIG && window.STYLISTA_CONFIG.proxyUrl) || 'https://bitter-lab-755f.vortexdigitalinnovation.workers.dev';
-        const proxyUrl = (
-          (typeof state !== 'undefined' && state.aiProxyUrl) ||
-          localStorage.getItem('stylista_proxy_url') ||
-          cfgUrl
-        ).trim();
-        if (!proxyUrl || localStorage.getItem('stylista_proxy_disabled') === '1') return null;
+        const cfg = window.STYLISTA_CONFIG || {};
+        const proxyUrl = String(cfg.proxyUrl || '').trim();
+        if (!proxyUrl) return null;
         status('Invio al proxy Stylista…');
-        let token = (typeof state !== 'undefined' && state.aiProxyToken) || localStorage.getItem('stylista_proxy_token') || '';
-        if (!token && window.StylistaSecure) {
-          try { token = await window.StylistaSecure.ensureToken(); } catch (e) {}
-        }
+        const token = String(cfg.token || '').trim();
         const headers = { 'Content-Type': 'application/json' };
         // Header come in app.js → proxyJson
         if (token) headers['X-Stylista-Token'] = token;

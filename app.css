@@ -1,0 +1,39 @@
+/* Stylista 3.8 · interfaccia mobile-first: 4 schede, safe-area, target >= 44px, light/dark tramite le variabili del tema */
+:root{--tab-h:62px}
+.container{padding-left:max(15px,env(safe-area-inset-left));padding-right:max(15px,env(safe-area-inset-right));padding-bottom:calc(var(--tab-h) + 28px + env(safe-area-inset-bottom))}
+header{padding-top:calc(12px + env(safe-area-inset-top))}
+
+/* barra in basso */
+.tabs{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:2px;left:0;right:0;bottom:0;border-radius:0;padding:4px max(6px,env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
+.tabs a.tab-btn{min-height:var(--tab-h);min-width:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;touch-action:manipulation}
+.tabs a.tab-btn .nav-icon svg{width:24px;height:24px}
+.tabs a.tab-btn:active{transform:scale(.96)}
+
+/* interruttore Prova capi / Trucco */
+.studio-seg{display:flex;gap:4px;padding:4px;margin:2px 0 14px;border:1px solid var(--hair);background:var(--surface-2);border-radius:999px}
+.studio-seg a{flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;border-radius:999px;text-decoration:none;color:var(--muted);font-weight:500;font-size:14px;letter-spacing:.04em;touch-action:manipulation}
+.studio-seg a.on{background:var(--accent);color:var(--bg)}
+body[data-persona="uomo"] .studio-seg{display:none}
+
+/* home compatta */
+.ui-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.ui-stats>div{padding:10px 6px;text-align:center;min-height:0}
+.ui-stats strong{font-size:26px;line-height:1.1;display:block}
+.ui-stats span{font-size:10px;letter-spacing:.08em;white-space:nowrap}
+.home-weather{padding:14px}
+.daily-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.daily-actions button{min-height:46px;margin:0}
+#dailyOutfitShuffle,#dailyOutfitSave{grid-column:span 1}
+#homeAskStylist,#dailyMakeupApply{grid-column:1/-1}
+.saved-home{margin-top:16px}
+button,select,input[type=checkbox]+span,.checkbox-row{touch-action:manipulation}
+button,.secondary,.primary,select,input[type=text],input[type=search],input[type=file]{min-height:44px}
+.persona-host{margin:10px 0}
+.st-privacy{font-size:12px}
+
+/* skeleton loader */
+.skeleton{display:block;border-radius:8px;background:linear-gradient(90deg,var(--surface-2) 25%,color-mix(in srgb,var(--surface-2) 55%,var(--surface)) 50%,var(--surface-2) 75%);background-size:200% 100%;animation:sk 1.3s ease-in-out infinite}
+.skeleton.line{height:14px;margin:8px 0}.skeleton.line.s{width:55%}.skeleton.block{height:64px;margin:10px 0}
+@keyframes sk{from{background-position:200% 0}to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.skeleton{animation:none}.tabs a.tab-btn:active{transform:none}}
+.stylista-toast{bottom:calc(var(--tab-h) + 16px + env(safe-area-inset-bottom))}

@@ -21,7 +21,7 @@
     }
 
     const FREE_MODE_KEY='wardrobe_free_only_v1';
-    function isFreeOnlyMode(){return document.getElementById('freeOnlyMode')?.checked!==false;}
+    function isFreeOnlyMode(){return false;}
     function isFreeRouterModel(value){return typeof value==='string'&&(value==='openrouter/free'||/^[A-Za-z0-9._/-]+:free$/.test(value));}
     function enforceFreeModeRequest(url,options={}){
       if(!isFreeOnlyMode())return;
@@ -240,13 +240,16 @@
       AI_CONSENT: 'stylista_ai_consent_v1'
     };
 
+    // Le AI passano solo dal Worker configurato in js/config.js: elimino impostazioni e chiavi salvate dalle versioni precedenti.
+    ['stylista_proxy_url','stylista_proxy_token','stylista_proxy_disabled','stylista_bio_v1','stylista_bio_declined',LS_KEYS.API_KEY,LS_KEYS.OPENROUTER_KEY,LS_KEYS.GROQ_KEY].forEach(k=>{try{localStorage.removeItem(k);}catch(e){}});
+    const WORKER_CFG = window.STYLISTA_CONFIG || {};
     let state = {
-      aiProxyUrl: localStorage.getItem('stylista_proxy_url') || (localStorage.getItem('stylista_proxy_disabled') === '1' ? '' : ((window.STYLISTA_CONFIG && window.STYLISTA_CONFIG.proxyUrl) || '')),
-      aiProxyToken: localStorage.getItem('stylista_proxy_token') || '',
-      apiKey: localStorage.getItem(LS_KEYS.API_KEY) || '',
-      openRouterKey: localStorage.getItem(LS_KEYS.OPENROUTER_KEY) || '',
+      aiProxyUrl: WORKER_CFG.proxyUrl || '',
+      aiProxyToken: WORKER_CFG.token || '',
+      apiKey: '',
+      openRouterKey: '',
       openRouterModel: localStorage.getItem(LS_KEYS.OPENROUTER_MODEL) || 'openrouter/free',
-      groqKey: localStorage.getItem(LS_KEYS.GROQ_KEY) || '',
+      groqKey: '',
       groqModel: localStorage.getItem(LS_KEYS.GROQ_MODEL) || 'openai/gpt-oss-120b',
       collabMode: localStorage.getItem(LS_KEYS.COLLAB_MODE) || 'all_available_auto',
       model: ((saved)=>!saved||saved.replace(/^models\//,'')==='gemini-2.5-flash'?'gemini-3.8-flash':saved.replace(/^models\//,''))(localStorage.getItem(LS_KEYS.MODEL)),
@@ -684,14 +687,15 @@
     });
 
     document.getElementById('resetAllBtn').addEventListener('click', async () => {
-      if (!confirm('Cancellare profilo, capi salvati, immagini su IndexedDB e chiavi API?')) return;
+      if (!confirm('Cancellare profilo, capi, outfit e immagini salvati su questo dispositivo?')) return;
       Object.values(LS_KEYS).forEach(k => localStorage.removeItem(k));
       localStorage.removeItem('wardrobe_mvp_wardrobe');
       localStorage.removeItem('stylista_studio_history');
-      ['stylista_proxy_url','stylista_proxy_token','stylista_proxy_disabled','stylista_bio_declined','stylista_profile_inputs_v1'].forEach(k => localStorage.removeItem(k));
-      try { if (window.StylistaSecure) await window.StylistaSecure.disableBiometric(); } catch {}
+      ['stylista_profile_inputs_v1','stylista_persona','stylista_onboarding_done'].forEach(k => localStorage.removeItem(k));
       try { await clearAllImagesFromIDB(); } catch {}
       state = {
+        aiProxyUrl: WORKER_CFG.proxyUrl || '',
+        aiProxyToken: WORKER_CFG.token || '',
         apiKey: '',
         openRouterKey: '',
         openRouterModel: 'openrouter/free',
@@ -717,7 +721,7 @@
       try{
         const name=event.detail.screen;
         if(name!=='wardrobe')stopLiveCamera();
-        if(name==='outfit'){renderSavedOutfits();renderIndividualAiResponses(state.lastIndividualAiResponses);}
+        if(name==='home'){renderSavedOutfits();renderIndividualAiResponses(state.lastIndividualAiResponses);}
         if(name==='fitting')fittingRefresh();
       }catch(err){console.warn('Schermata aperta, funzione accessoria non pronta.');}
     });
@@ -1455,8 +1459,7 @@ async function perceptualHash(dataUrl) {
       if(!proxy)throw new Error('Proxy AI non configurato.');
       const headers={'Content-Type':'application/json'};
       if(typeof navigator!=='undefined'&&navigator.onLine===false)throw new Error('Sei offline: collegati a internet per usare le AI.');
-      let token=(state.aiProxyToken||'').trim();
-      if(!token&&window.StylistaSecure&&window.STYLISTA_CONFIG&&proxy===window.STYLISTA_CONFIG.proxyUrl)token=await window.StylistaSecure.ensureToken();
+      const token=(state.aiProxyToken||'').trim();
       if(token)headers['X-Stylista-Token']=token;
       const uid=stylistaUserId();if(uid)headers['X-Stylista-User']=uid;
       let res;
@@ -3842,34 +3845,12 @@ ${window.stylistaShoppingPrompt ? window.stylistaShoppingPrompt(occasion) : ''}
     });
 
 
-    // Consenso AI: persistente e automatico se ci sono chiavi (nessun permesso extra a ogni azione)
+    // Consenso AI: sempre attivo. L'app usa il Worker condiviso; le foto partono solo quando avvii tu un'analisi.
     (function initAiConsent() {
       const box = document.getElementById('allowAiTransfer');
-      if (!box) return;
-      const stored = localStorage.getItem(LS_KEYS.AI_CONSENT);
-      const hasKeys = Boolean(state.apiKey || state.openRouterKey || state.groqKey || state.aiProxyToken || hasProxy());
-      if (stored === '1' || (stored !== '0' && hasKeys)) {
-        box.checked = true;
-        try { localStorage.setItem(LS_KEYS.AI_CONSENT, '1'); } catch (e) {}
-      } else if (stored === '0') {
-        box.checked = false;
-      } else {
-        box.checked = hasKeys;
-      }
-      box.addEventListener('change', () => {
-        try { localStorage.setItem(LS_KEYS.AI_CONSENT, box.checked ? '1' : '0'); } catch (e) {}
-      });
+      if (box) box.checked = true;
+      try { localStorage.setItem(LS_KEYS.AI_CONSENT, '1'); } catch (e) {}
     })();
-    document.getElementById('forgetKeysBtn').addEventListener('click', () => {
-      [LS_KEYS.API_KEY, LS_KEYS.OPENROUTER_KEY, LS_KEYS.GROQ_KEY].forEach(k => localStorage.removeItem(k));
-      state.apiKey = state.openRouterKey = state.groqKey = '';
-      state.aiProxyToken = ''; try { localStorage.removeItem('stylista_proxy_token'); if (window.StylistaSecure) window.StylistaSecure.disableBiometric(); } catch (e) {}
-      apiKeyInput.value = openRouterKeyInput.value = groqKeyInput.value = '';
-      document.getElementById('allowAiTransfer').checked = false;
-      try { localStorage.setItem(LS_KEYS.AI_CONSENT, '0'); } catch (e) {}
-      updateKeyStatusSummary();
-      document.getElementById('privacyStatus').textContent = 'Chiavi rimosse dal browser. Le chiavi non sono state revocate presso i fornitori.';
-    });
     const manualCat = document.getElementById('manualCategory'), manualSub = document.getElementById('manualSubCategory');
     function applyManualDefaults() {
       const leaf = window.StylistaStandards.leafByLabel(manualSub.value);
@@ -4427,7 +4408,7 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
         ['seta_rossa','Seta Rossa','sofisticati','#8b1a2b','#d44a5e','sheen','deep red silk with liquid drape and soft sheen','ruby red'],
         ['velluto_verde','Velluto Verde','sofisticati','#1a3d32','#3d7a65','pile','deep green velvet with dense light-shifting pile','emerald']
       ].map(a=>({id:a[0],label:a[1],group:a[2],base:a[3],alt:a[4],kind:a[5],en:a[6],tone:a[7]}));
-      const S={zone:'top',tab:'wardrobe',macro:'all',matGroup:'all',mat:null,sel:[],versions:[],idx:0,consent:false,controller:null,uploading:false,history:[],counter:0};
+      const S={zone:'top',tab:'wardrobe',macro:'all',matGroup:'all',mat:null,sel:[],versions:[],idx:0,consent:true,controller:null,uploading:false,history:[],counter:0};
       const thumbCache=new Map(), macroCache=new WeakMap(), swatchCache=new Map();
       const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
       const svgI=d=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');s.innerHTML=d;return s;};
@@ -4532,7 +4513,7 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
         try{
           if(hasUnsaved()&&!confirm('Sostituire la foto? Le prove non confermate andranno perse.'))return;
           const url=await readPhoto(file);if(!url)return;
-          S.versions=[{src:url,label:'Originale',kind:'base',saved:false}];S.idx=0;S.consent=false;
+          S.versions=[{src:url,label:'Originale',kind:'base',saved:false}];S.idx=0;S.consent=true;
           render();status('Foto pronta. Scegli capi dal guardaroba o un materiale, poi premi Genera AI.');
         }catch(e){status(e.message||'Foto non leggibile.','err');}
       }
@@ -5052,7 +5033,6 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
       document.getElementById('uiCountReady').textContent=state.wardrobe.filter(i=>i.availability!=='wash'&&i.availability!=='unavailable').length;
       document.getElementById('uiCountLooks').textContent=state.savedOutfits.length;
     }
-    document.getElementById('uiSettingsOpen').addEventListener('click',()=>navigateToScreen('settings'));
     
     new MutationObserver(updateUiStats).observe(document.getElementById('wardrobeCount'),{childList:true,characterData:true,subtree:true});
     new MutationObserver(updateUiStats).observe(document.getElementById('savedOutfitsCount'),{childList:true,characterData:true,subtree:true});
@@ -5080,7 +5060,6 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
       renderConnectionHealth();
     }
     document.getElementById('connectionCancel').addEventListener('click',()=>{aiCancelGeneration++;for(const controller of aiControllers)controller.abort();while(aiWaiting.length)aiWaiting.shift()();document.getElementById('allowAiTransfer').checked=false;try{localStorage.setItem(LS_KEYS.AI_CONSENT,'0');}catch(e){}renderConnectionHealth();});
-    document.getElementById('uiConnectionSetup').addEventListener('click',()=>navigateToScreen('settings'));
     [apiKeyInput,groqKeyInput,openRouterKeyInput].forEach(input=>input.addEventListener('input',refreshConnectionBadge));
     window.addEventListener('online',refreshConnectionBadge);window.addEventListener('offline',refreshConnectionBadge);
     document.getElementById('forgetKeysBtn').addEventListener('click',refreshConnectionBadge);
@@ -5399,50 +5378,6 @@ document.getElementById('makeupRefreshOutfits').addEventListener('click',()=>ref
     document.getElementById('shoppingClear').addEventListener('click',()=>{shoppingEpoch++;shoppingImage=null;const preview=document.getElementById('shoppingPreview');preview.removeAttribute('src');preview.hidden=true;document.getElementById('shoppingPhoto').value='';document.getElementById('shoppingResults').replaceChildren();shoppingMessage('Foto rimossa. Le richieste già inviate ai fornitori non vengono cancellate.');});
 
 
-    const GUIDE_KEY='wardrobe_interactive_guide_v1';
-    let guideState={step:0,active:false,done:false},guideMode='local';
-    try{const saved=JSON.parse(localStorage.getItem(GUIDE_KEY)||'null');if(saved&&Number.isInteger(saved.step))guideState={step:Math.max(0,Math.min(4,saved.step)),active:false,done:saved.done===true};}catch{}
-    const guideSteps=[
-      {title:'Profilo e preferenze',screen:'profile',description:'Carica una foto a figura intera, inserisci altezza e vestibilità preferita. Avvia l’analisi solo se vuoi inviare la foto alle AI. La classificazione è indicativa e non medica.',complete:()=>!!state.profile},
-      {title:'Aggiungi i tuoi capi',screen:'wardrobe',description:'Carica foto dell’armadio oppure apri Scansione con fotocamera. Controlla i ritagli e cataloga. Puoi anche aggiungere un capo manualmente, senza AI.',complete:()=>state.wardrobe.length>0},
-      {title:'Il tuo primo outfit',screen:'outfit',description:'Scegli evento e finestra meteo di 6 o 12 ore. Recupera il meteo via città o GPS, poi genera gli outfit. Le chiavi dei fornitori devono essere configurate nelle Impostazioni.',complete:()=>state.lastGeneratedOutfits.length>0||state.savedOutfits.length>0},
-      {title:'Prova il trucco live',screen:'makeup',description:'Se vuoi, autorizza la fotocamera nella sezione Studio trucco. Prova una palette o collega un outfit al tipo di evento. Il viso viene elaborato sul dispositivo; puoi saltare questa prova.',complete:()=>false,optional:true},
-      {title:'Valuta un acquisto',screen:'shopping',description:'Fotografa un nuovo capo e confrontalo con il tuo armadio. Guarda quali tuoi capi vengono proposti in abbinamento. La foto viene inviata soltanto se avvii l’analisi o abiliti la scansione automatica con consenso.',complete:()=>document.getElementById('shoppingResults').children.length>0,optional:true}
-    ];
-    function saveGuide(){try{localStorage.setItem(GUIDE_KEY,JSON.stringify(guideState));}catch{}}
-    function showWelcomeGuide(){const dialog=document.getElementById('welcomeGuide');if(!dialog.open)dialog.showModal();}
-    function refreshGuide(){
-      const dock=document.getElementById('guideDock');dock.hidden=!guideState.active;
-      document.body.classList.toggle('guide-is-active',guideState.active);
-      if(!guideState.active)return;
-      const step=guideSteps[guideState.step],done=step.complete();
-      document.getElementById('guideStepCounter').textContent='PASSAGGIO '+(guideState.step+1)+' DI '+guideSteps.length+(step.optional?' · FACOLTATIVO':'');
-      document.getElementById('guideStepTitle').textContent=step.title;
-      document.getElementById('guideStepDescription').textContent=step.description;
-      document.getElementById('guideStepStatus').textContent=done?'Risultato disponibile. Puoi continuare.':(guideMode==='local'?'Modalità senza AI: completa le attività locali o salta il passaggio.':'Completa l’attività quando vuoi, oppure prosegui senza eseguirla.');
-      document.getElementById('guideProgressFill').style.width=((guideState.step+1)/guideSteps.length*100)+'%';
-      document.getElementById('guideNext').textContent=guideState.step===guideSteps.length-1?'Concludi guida':done?'Avanti':'Salta / avanti';
-    }
-    function goGuideStep(){navigateToScreen(guideSteps[guideState.step].screen);refreshGuide();}
-    function startGuide(authorize){
-      document.getElementById('welcomeGuide').close();
-      guideMode=authorize?'ai':'local';document.getElementById('allowAiTransfer').checked=authorize;try{localStorage.setItem(LS_KEYS.AI_CONSENT,authorize?'1':'0');}catch(e){}
-      // A guide visit never grants or changes permissions for browser camera or GPS.
-      guideState.active=true;guideState.done=false;saveGuide();goGuideStep();
-    }
-    document.getElementById('guideOpen').addEventListener('click',showWelcomeGuide);
-    document.getElementById('guideHomeOpen').addEventListener('click',showWelcomeGuide);
-    document.getElementById('guideStartAi').addEventListener('click',()=>startGuide(true));
-    document.getElementById('guideStartLocal').addEventListener('click',()=>startGuide(false));
-    document.getElementById('guideLater').addEventListener('click',()=>{document.getElementById('welcomeGuide').close();saveGuide();});
-    document.getElementById('guideGo').addEventListener('click',goGuideStep);
-    document.getElementById('guidePause').addEventListener('click',()=>{guideState.active=false;saveGuide();refreshGuide();});
-    document.getElementById('guideNext').addEventListener('click',()=>{
-      if(guideState.step>=guideSteps.length-1){guideState.active=false;guideState.done=true;guideState.step=0;saveGuide();refreshGuide();navigateToScreen('home');return;}
-      guideState.step++;saveGuide();goGuideStep();
-    });
-    document.addEventListener('wardrobe:navigate',()=>{if(guideState.active)refreshGuide();});
-    document.getElementById('allowAiTransfer').addEventListener('change',()=>{if(!document.getElementById('allowAiTransfer').checked){guideMode='local';refreshGuide();}});
 
 
     const AUTO_CATALOG_PREF='wardrobe_auto_catalog_pref_v1';
@@ -5479,7 +5414,6 @@ document.getElementById('makeupRefreshOutfits').addEventListener('click',()=>ref
       renderSavedOutfits();
       updateScanPreviewCounts();
       navigateToScreen(location.hash.slice(1)||'home',false);
-      try{if(!localStorage.getItem(GUIDE_KEY)&&!state.profile&&!state.wardrobe.length)showWelcomeGuide();}catch{}
     function makeThumb(dataUrl, maxSide = 256, quality = 0.6) {
       return new Promise((resolve) => {
         const img = new Image();
