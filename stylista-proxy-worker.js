@@ -7,6 +7,11 @@
 //     OpenRouter gratuito concede 50 richieste/giorno per account, Groq 1.000: i tetti evitano che una persona consumi la quota di tutte.
 //   I contatori sono persistenti solo con il KV RATE_KV (consigliato: senza, si azzerano a ogni riavvio dell'isolate). Il giorno cambia a mezzanotte (Europe/Rome).
 //   GEMINI_MODEL    modello Gemini preferito (default: gemini-3.6-flash). Se non esiste piu', il Worker prova i modelli di riserva.
+// PROVA VESTITO / CAPELLI (provider "gemini-image"): l'API Gemini NON offre la generazione di immagini nel piano gratuito, quindi il Worker prova in ordine
+//   1) OpenRouter, modelli immagine ":free" (serve OPENROUTER_API_KEY; modelli in OPENROUTER_IMAGE_MODEL, separati da virgola)
+//   2) Cloudflare Workers AI, FLUX.2 klein 4B (serve il binding "Workers AI" con nome AI; 10.000 neuroni/giorno gratis, circa 100 prove)
+//   3) Gemini (solo se la chiave e' di un account con fatturazione attiva)
+//   IMAGE_ORDER     ordine dei motori, es. "openrouter,cloudflare,gemini" (default). Per usare Gemini per primo: "gemini,openrouter,cloudflare".
 // Limite di richieste (in ordine di preferenza):
 //   1) binding "Rate Limiting" RATE_LIMITER (limite atomico, per token+IP)
 //   2) KV RATE_KV (30/ora; lettura+scrittura non atomiche: un picco di richieste parallele può superare di poco il limite)
@@ -104,7 +109,7 @@ export default {
     const pcap = providerCap(env, provider), pkey = 'bud:' + dayKey() + ':p:' + provider;
     if (pcap > 0 && (await counterGet(env, pkey)) >= pcap) return json({ error: 'Quota giornaliera condivisa di ' + provider + ' esaurita (' + pcap + ').', code: 'provider_cap', usage: before }, 429, cors);
     try {
-      const out = provider === 'gemini' ? await callGemini(env, body) : provider === 'gemini-image' ? await callGeminiImage(env, body) : await callOpenAICompatible(env, body, provider);
+      const out = provider === 'gemini' ? await callGemini(env, body) : provider === 'gemini-image' ? await callImage(env, body) : await callOpenAICompatible(env, body, provider);
       await counterAdd(env, 'bud:' + dayKey() + ':' + uid); await counterAdd(env, pkey); // si conta solo se il fornitore ha risposto
       return json({ ...out, usage: { used: before.used + 1, limit: before.limit, remaining: Math.max(0, before.remaining - 1) } }, 200, cors);
     } catch (e) { return json({ error: String(e && e.message ? e.message : e), usage: before }, 502, cors); }
@@ -188,6 +193,104 @@ async function callGeminiImage(env, body) {
   }
   throw new Error(lastError);
 }
+// ---------- Immagini: catena di motori (gratuiti per primi) ----------
+const OPENROUTER_IMAGE_MODELS = ['sourceful/riverflow-v2.5-pro:free', 'sourceful/riverflow-v2.5-fast:free'];
+const CF_IMAGE_MODEL = '@cf/black-forest-labs/flux-2-klein-4b';
+const B64_RE = /^[A-Za-z0-9+\/=]+$/;
+function cleanImages(list, max) { return (Array.isArray(list) ? list : []).map(String).filter(s => s.length > 100 && B64_RE.test(s)).slice(0, max); }
+function b64ToBytes(b64) { const bin = atob(b64), out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; }
+function bytesToB64(bytes) { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s); }
+function sniffMime(b64, fallback) { return b64.startsWith('/9j/') ? 'image/jpeg' : b64.startsWith('iVBOR') ? 'image/png' : b64.startsWith('UklGR') ? 'image/webp' : (fallback || 'image/png'); }
+function jpegSize(bytes) { // legge larghezza/altezza dall'intestazione JPEG (marker SOFn)
+  let i = 2;
+  while (i + 9 < bytes.length) {
+    if (bytes[i] !== 0xFF) { i++; continue; }
+    const m = bytes[i + 1];
+    if (m >= 0xC0 && m <= 0xCF && m !== 0xC4 && m !== 0xC8 && m !== 0xCC) return { h: (bytes[i + 5] << 8) | bytes[i + 6], w: (bytes[i + 7] << 8) | bytes[i + 8] };
+    i += 2 + ((bytes[i + 2] << 8) | bytes[i + 3]);
+  }
+  return null;
+}
+function shortErr(e) { return String(e && e.message ? e.message : e).replace(/\s+/g, ' ').slice(0, 160); }
+async function fetchWithTimeout(url, init, ms) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
+  try { return await fetch(url, { ...init, signal: ctl.signal }); }
+  catch (e) { if (e && e.name === 'AbortError') throw new Error('tempo scaduto (' + Math.round(ms / 1000) + ' s)'); throw e; }
+  finally { clearTimeout(t); }
+}
+
+async function callOpenRouterImage(env, body) {
+  const key = env.OPENROUTER_API_KEY;
+  if (!key) throw new Error('OPENROUTER_API_KEY non configurata');
+  const images = cleanImages(body.images, MAX_IMAGES + 1);
+  if (!images.length) throw new Error('nessuna immagine ricevuta');
+  const models = [];
+  for (const m of String(env.OPENROUTER_IMAGE_MODEL || '').split(',').map(x => x.trim()).concat(OPENROUTER_IMAGE_MODELS)) if (m && !models.includes(m)) models.push(m);
+  const refs = images.map(b => ({ type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + b } }));
+  let lastError = 'nessun modello';
+  for (let n = 0; n < models.length; n++) {
+    const model = models[n];
+    let res, data;
+    try {
+      res = await fetchWithTimeout('https://openrouter.ai/api/v1/images', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
+        body: JSON.stringify({ model, prompt: String(body.prompt), input_references: refs }),
+      }, n === 0 ? 60000 : 35000);
+      data = await res.json().catch(() => ({}));
+    } catch (e) { lastError = shortErr(e) + ' [' + model + ']'; continue; }
+    if (!res.ok) {
+      lastError = ((data.error && (data.error.message || data.error)) || ('HTTP ' + res.status)) + ' [' + model + ', HTTP ' + res.status + ']';
+      if (res.status === 401 || res.status === 403) throw new Error(shortErr(lastError)); // chiave non valida: inutile provare gli altri modelli
+      continue; // 400/402/404/429/5xx: modello non disponibile o quota gratuita finita, provo il successivo
+    }
+    const item = Array.isArray(data.data) && data.data[0];
+    if (item && item.b64_json) return { image: { mime: item.media_type || sniffMime(item.b64_json), data: item.b64_json }, engine: 'openrouter:' + model };
+    if (item && item.url) {
+      const img = await fetchWithTimeout(item.url, {}, 20000);
+      if (img.ok) { const b = bytesToB64(new Uint8Array(await img.arrayBuffer())); return { image: { mime: img.headers.get('content-type') || sniffMime(b), data: b }, engine: 'openrouter:' + model }; }
+    }
+    lastError = 'risposta senza immagine [' + model + ']';
+  }
+  throw new Error(shortErr(lastError));
+}
+
+async function callCloudflareImage(env, body) {
+  if (!env.AI || typeof env.AI.run !== 'function') throw new Error('binding Workers AI "AI" non configurato');
+  // FLUX.2 klein accetta al massimo 4 immagini di riferimento, ciascuna entro 512x512: servono le copie ridotte inviate dall'app.
+  const small = cleanImages(body.imagesSmall, 4);
+  if (!small.length) throw new Error('mancano le immagini ridotte (aggiorna l’app)');
+  const first = jpegSize(b64ToBytes(small[0])) || { w: 512, h: 512 };
+  const k = 1024 / Math.max(first.w, first.h, 1);
+  const snap = v => Math.min(1920, Math.max(256, Math.round(v * k / 16) * 16));
+  const form = new FormData();
+  const hint = 'Reference images are given in order: image 0 is the person, the following images are the clothing items, in the same order as described. ';
+  form.append('prompt', (hint + String(body.prompt)).slice(0, 3800));
+  form.append('width', String(snap(first.w)));
+  form.append('height', String(snap(first.h)));
+  small.forEach((b, i) => form.append('input_image_' + i, new Blob([b64ToBytes(b)], { type: 'image/jpeg' }), 'ref' + i + '.jpg'));
+  const packed = new Response(form);
+  let timer;
+  const out = await Promise.race([
+    env.AI.run(CF_IMAGE_MODEL, { multipart: { body: packed.body, contentType: packed.headers.get('content-type') } }),
+    new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('tempo scaduto (50 s)')), 50000); }),
+  ]).finally(() => clearTimeout(timer));
+  const b64 = out && (typeof out === 'string' ? out : out.image);
+  if (!b64 || typeof b64 !== 'string') throw new Error('risposta senza immagine');
+  return { image: { mime: sniffMime(b64), data: b64 }, engine: 'cloudflare:flux-2-klein-4b' + (cleanImages(body.images, MAX_IMAGES + 1).length > small.length ? ' (usati ' + small.length + ' riferimenti su ' + cleanImages(body.images, MAX_IMAGES + 1).length + ')' : '') };
+}
+
+async function callImage(env, body) {
+  const engines = { openrouter: callOpenRouterImage, cloudflare: callCloudflareImage, gemini: async (e, b) => ({ ...(await callGeminiImage(e, b)), engine: 'gemini' }) };
+  const order = [];
+  for (const n of String(env.IMAGE_ORDER || 'openrouter,cloudflare,gemini').split(',').map(x => x.trim().toLowerCase())) if (engines[n] && !order.includes(n)) order.push(n);
+  const failures = [];
+  for (const name of order) {
+    try { return await engines[name](env, body); }
+    catch (e) { failures.push(name + ': ' + shortErr(e)); }
+  }
+  throw new Error('Nessun motore immagine ha risposto. ' + failures.join(' | '));
+}
+
 async function callOpenAICompatible(env, body, provider) {
   const key = provider === 'groq' ? env.GROQ_API_KEY : env.OPENROUTER_API_KEY;
   if (!key) throw new Error((provider === 'groq' ? 'GROQ_API_KEY' : 'OPENROUTER_API_KEY') + ' non configurata sul proxy');

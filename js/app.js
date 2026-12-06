@@ -4902,11 +4902,11 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
 
       // ---------- Generazione AI ----------
       const IMAGE_MODEL_FALLBACKS=['gemini-3.1-flash-image','gemini-3.1-flash-lite-image','gemini-2.5-flash-image'];
-      async function callGeminiImage(model,key,promptText,images,signal){
-        if(!key){ // nessuna chiave personale: generazione tramite il proxy condiviso (le chiavi restano sul Worker)
-          const data=await proxyJson('gemini-image',{prompt:promptText,images,model},signal);
+      async function callGeminiImage(model,key,promptText,images,signal,imagesSmall){
+        if(!key){ // nessuna chiave personale: generazione tramite il proxy condiviso (le chiavi restano sul Worker). Il Worker prova prima i motori gratuiti (OpenRouter, Cloudflare) e Gemini solo per ultimo.
+          const data=await proxyJson('gemini-image',{prompt:promptText,images,imagesSmall:imagesSmall||[],model},signal);
           if(!data.image||!data.image.data)throw new Error('Il proxy non ha restituito un\u2019immagine.');
-          return {mime:data.image.mime||'image/png',data:data.image.data};
+          return {mime:data.image.mime||'image/png',data:data.image.data,engine:data.engine||''};
         }
         const chain=[model].concat(IMAGE_MODEL_FALLBACKS.filter(m=>m!==model));
         let lastErr;
@@ -4970,7 +4970,7 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
         let hairPrompt='';try{hairPrompt=sessionStorage.getItem('stylista_hair_ai_prompt')||'';}catch(e){} if(!S.sel.length&&!S.mat&&!hairPrompt){status('Scegli almeno un capo dal guardaroba, un materiale, oppure un preset Capelli dal Trucco.','err');return;}
         if(!S.consent){
           openSheet(c=>{
-            c.append(el('h3','','Invio a Gemini'),el('p','','Per creare la prova, Stylista invia a Google Gemini la foto che stai guardando e le foto dei capi scelti. Può avere costi sul tuo account e non garantisce taglia, vestibilità o colori esatti.'));
+            c.append(el('h3','','Invio a un servizio AI'),el('p','','Per creare la prova, Stylista invia la foto che stai guardando e le foto dei capi scelti a un servizio AI di generazione immagini (prima i motori gratuiti OpenRouter e Cloudflare; Gemini solo se hai una tua chiave). Non garantisce taglia, vestibilità o colori esatti.'));
             const row=el('div','st-sheet-row');
             const ok=el('button','st-solid','Autorizzo e genera');ok.type='button';ok.addEventListener('click',()=>{S.consent=true;closeSheet();generate();});
             const no=el('button','st-line','Annulla');no.type='button';no.addEventListener('click',closeSheet);row.append(ok,no);c.append(row);
@@ -4988,26 +4988,30 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
         const items=S.sel.slice().sort((a,b)=>PRIORITY[slotOf(a)]-PRIORITY[slotOf(b)]).slice(0,6);
         const busy=$('stBusy'),say=m=>{$('stBusyText').textContent=m;};
         S.controller=new AbortController();busy.hidden=false;say('Preparo le immagini…');render();
-        const timer=setTimeout(()=>S.controller&&S.controller.abort(),150000);
+        const timer=setTimeout(()=>S.controller&&S.controller.abort(),200000);
         try{
           const images=[await b64(base.src,1024,.88)],names=[];
+          const small=[await b64(base.src,500,.9)]; // copie ≤512 px per i motori gratuiti (Cloudflare FLUX.2 accetta max 4 immagini da 512x512)
           for(const it of items){
             const u=await itemUrl(it);if(!u)continue;
             images.push(await b64(u,768,.85));
+            small.push(await b64(u,500,.9));
             names.push(itemName(it)+(it.primary_color?' ('+it.primary_color+')':'')+' ['+(it.category||'')+']');
           }
           if(items.length&&!names.length)throw new Error('I capi scelti non hanno una foto utilizzabile.');
           const prompt=buildPrompt(names,S.mat,$('stKeepColor').checked);
-          say('Genero con '+model+'… può richiedere fino a un minuto.');
-          const out=await callGeminiImage(model,key,prompt,images,S.controller.signal);
+          say(key?'Genero con '+model+'… può richiedere fino a un minuto.':'Genero con i motori AI gratuiti… può richiedere fino a due minuti.');
+          const out=await callGeminiImage(model,key,prompt,images,S.controller.signal,small);
           S.counter++;
           S.versions.push({src:'data:'+out.mime+';base64,'+out.data,label:'Prova '+S.counter,kind:'ai',saved:false,meta:{ids:items.map(i=>String(i.id)),material:S.mat?S.mat.label:'',zone:S.zone}});
           if(S.versions.length>9){let k=S.versions.findIndex((v,i)=>i>0&&v.saved);if(k<1)k=1;S.versions.splice(k,1);}
           S.idx=S.versions.length-1;
-          status('Prova pronta: immagine generata dall\u2019AI, taglia e colori possono variare. Conferma con ✓ per salvarla.','ok');
+          status('Prova pronta: immagine generata dall\u2019AI'+(out.engine?' ('+out.engine+')':'')+', taglia e colori possono variare. Conferma con ✓ per salvarla.','ok');
           try{$('stView').scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});}catch(e){}
         }catch(e){
           if(e&&e.name==='AbortError')status('Generazione annullata o scaduta. Un invio già avvenuto non viene cancellato dal fornitore.');
+          else if(/Nessun motore immagine/i.test(e&&e.message||''))status('Prova non riuscita. '+e.message+' Verifica nel Worker: OPENROUTER_API_KEY e/o il binding Workers AI «AI» (vedi intestazione di stylista-proxy-worker.js).','err');
+          else if(/Provider non supportato/i.test(e&&e.message||''))status('Il Worker non è aggiornato: ripubblica stylista-proxy-worker.js su Cloudflare.','err');
           else if(/quota|RESOURCE_EXHAUSTED|billing|limit: ?0|free.?tier|HTTP 429/i.test(e&&e.message||''))status('Prova non riuscita: la generazione di immagini con Gemini non è inclusa nel piano gratuito (serve un account con fatturazione attiva). L\u2019anteprima del materiale resta utilizzabile.','err');
           else status('Prova non riuscita: '+(e&&e.message?e.message:'errore sconosciuto')+' Controlla modello, chiave, quota e connessione.','err');
         }finally{clearTimeout(timer);S.controller=null;busy.hidden=true;render();}

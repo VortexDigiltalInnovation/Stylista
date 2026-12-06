@@ -619,6 +619,13 @@
       c.getContext('2d').drawImage(S.src, 0, 0, c.width, c.height);
       const dataUrl = c.toDataURL('image/jpeg', 0.9);
       const b64 = dataUrl.split(',')[1];
+      // copia ≤512 px per i motori gratuiti (Cloudflare FLUX.2 accetta immagini fino a 512x512)
+      const sc2 = Math.min(1, 500 / Math.max(S.src.width, S.src.height));
+      const c2 = document.createElement('canvas');
+      c2.width = Math.max(2, Math.round(S.src.width * sc2));
+      c2.height = Math.max(2, Math.round(S.src.height * sc2));
+      c2.getContext('2d').drawImage(S.src, 0, 0, c2.width, c2.height);
+      const b64Small = c2.toDataURL('image/jpeg', 0.9).split(',')[1];
 
       const preferred = (localStorage.getItem('stylista_tryon_model') || '').trim();
       const modelsToTry = [
@@ -656,6 +663,7 @@
             provider: 'gemini-image',
             prompt: prompt,
             images: [b64],
+            imagesSmall: [b64Small],
             model: modelsToTry[0] || 'gemini-2.5-flash-image'
           })
         });
@@ -749,10 +757,11 @@
       const msg = (e && e.message) ? e.message : 'errore';
       // Messaggio chiaro e azionabile
       let tip = 'Controlla Impostazioni: chiave Gemini con modelli immagine, oppure proxy attivo.';
-      if (/API key|API_KEY|invalid|permission|403/i.test(msg)) tip = 'Chiave Gemini non valida o senza accesso ai modelli immagine. Aggiornala in Impostazioni.';
+      if (/Nessun motore immagine/i.test(msg)) tip = 'Nel Worker servono OPENROUTER_API_KEY e/o il binding Workers AI «AI» (vedi intestazione di stylista-proxy-worker.js).';
+      else if (/API key|API_KEY|invalid|permission|403/i.test(msg)) tip = 'Chiave Gemini non valida o senza accesso ai modelli immagine. Aggiornala in Impostazioni.';
       else if (/quota|rate|429/i.test(msg)) tip = 'Quota Gemini esaurita. Riprova più tardi o usa un altro account.';
       else if (/not found|404/i.test(msg)) tip = 'Modello immagine non disponibile su questo account. Serve un modello tipo gemini-2.5-flash-image.';
-      status('Taglio AI non riuscito: ' + msg.slice(0, 120) + '. ' + tip);
+      status('Taglio AI non riuscito: ' + msg.slice(0, 320) + '. ' + tip);
       toast('Errore taglio AI — vedi messaggio sopra');
     } finally {
       S.busy = false;
