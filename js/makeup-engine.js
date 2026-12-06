@@ -373,7 +373,7 @@
     const body = bodyFromUser || (bodyInfo && bodyInfo.body_shape) || 'non_definita';
 
     if (analysis) {
-      rules.push('Armocromia ' + season + ' (sottotono ' + analysis.undertone + ', contrasto ' + analysis.contrastLevel + '): ' + (sc.makeupNote || ''));
+      rules.push('Armocromia ' + season + ' (' + [analysis.undertone ? 'sottotono ' + analysis.undertone : '', analysis.contrastLevel ? 'contrasto ' + analysis.contrastLevel : ''].filter(Boolean).join(', ') + '): ' + (sc.makeupNote || ''));
       if (faceShape === 'tondo') rules.push('Viso tondo: contour leggero sulle tempie e blush inclinato verso l’alto; evita volume sulle guance.');
       if (faceShape === 'allungato') rules.push('Viso allungato: blush orizzontale e volume laterale; evita contour troppo verticale.');
       if (analysis.lipFullness === 'sottile') rules.push('Labbra sottili: privilegia nude luminosi o corallo soft della palette; evita matte molto scuri.');
@@ -590,7 +590,7 @@
     if (sc.liner && base.liner) base.liner.color = sc.liner;
     if (code === 'sport') for (const k of ['lips', 'shadow', 'blush', 'liner', 'lashes']) base[k].amt = Math.round(base[k].amt * 0.5);
     const note = sc.makeupNote ? ' ' + sc.makeupNote : '';
-    return { look: base, label: LOOKS.find(l => l.id === pickId).name, season, strong, reason: 'Codice ' + code.replace('_', ' ') + ', stagione ' + season + (analysis ? ', sottotono ' + analysis.undertone : '') + '. Metalli: ' + sc.metals + '.' + note };
+    return { look: base, label: LOOKS.find(l => l.id === pickId).name, season, strong, reason: 'Codice ' + code.replace('_', ' ') + ', stagione ' + season + (analysis && analysis.undertone ? ', sottotono ' + analysis.undertone : '') + '. Metalli: ' + sc.metals + '.' + note };
   }
 
   /* ---------- Rendering a strati ---------- */

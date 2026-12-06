@@ -2414,6 +2414,30 @@ Restituisci JSON con "missing_items_note" e "outfits" (max 2 elementi, ciascuno 
       };
     }
 
+    // --- Etichette leggibili: mai null/undefined né costanti tecniche (INVERNO_FREDDO, non_definita…) ---
+    function prettyLabel(v, fallback) {
+      const fb = fallback === undefined ? '—' : fallback;
+      if (v === null || v === undefined) return fb;
+      let s = String(v).trim();
+      if (!s || /^(null|undefined|nan|non_?definit[ao]|none|n\/a)$/i.test(s)) return fb;
+      s = s.replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+      return s.charAt(0).toUpperCase() + s.slice(1);
+    }
+    window.stylistaLabel = prettyLabel;
+    // Coerenza col genere scelto: toglie dal testo AI frasi tipo «Uomo di 180 cm» se l’utente ha scelto Donna (e viceversa)
+    function sanitizeSummary(text, gender) {
+      let s = String(text || '').replace(/\s+/g, ' ').trim();
+      if (!s) return '';
+      const g = gender === 'donna' || gender === 'uomo' ? gender : '';
+      if (g) {
+        const other = g === 'donna' ? '(?:uomo|ragazzo|maschio|signore)' : '(?:donna|ragazza|femmina|signora)';
+        const re = new RegExp('[^.!?]*\\b' + other + '\\b[^.!?]*[.!?]?\\s*', 'gi');
+        s = s.replace(re, '').trim();
+      }
+      return s.replace(/\b(null|undefined)\b/gi, '').replace(/\s{2,}/g, ' ').trim();
+    }
+    window.stylistaSanitizeSummary = sanitizeSummary;
+
     // --- 1. PROFILO FISICO ---
     function renderProfile() {
       const card = document.getElementById('profileResultCard');
@@ -2429,29 +2453,22 @@ Restituisci JSON con "missing_items_note" e "outfits" (max 2 elementi, ciascuno 
       const face = p.face || {};
       const body = p.body || {};
       const faceBadges = [
-        face.shape && `Viso: ${face.shape}`,
-        face.undertone && `Sottotono: ${face.undertone}`,
-        face.contrast && `Contrasto: ${face.contrast}`,
-        face.eyeShape && `Occhi: ${face.eyeShape}`,
-        face.lipFullness && `Labbra: ${face.lipFullness}`,
-        face.hairValue && `Capelli: ${face.hairValue}/${face.hairTemp || ''}`,
-        body.body_shape && `Pose: ${body.body_shape} (${Math.round((body.confidence || 0) * 100)}%)`,
-        body.ratios && `S/F ${body.ratios.shoulderToHip}`
+        prettyLabel(face.shape, '') && `Viso: ${prettyLabel(face.shape)}`,
+        prettyLabel(face.undertone, '') && `Sottotono: ${prettyLabel(face.undertone)}`,
+        prettyLabel(face.contrast, '') && `Contrasto: ${prettyLabel(face.contrast)}`,
+        prettyLabel(face.eyeShape, '') && `Occhi: ${prettyLabel(face.eyeShape)}`,
+        prettyLabel(face.lipFullness, '') && `Labbra: ${prettyLabel(face.lipFullness)}`,
+        prettyLabel(face.hairValue, '') && `Capelli: ${prettyLabel(face.hairValue)}${prettyLabel(face.hairTemp, '') ? ' · ' + prettyLabel(face.hairTemp) : ''}`
       ].filter(Boolean);
+      const cleanSummary = sanitizeSummary(p.summary, p.gender || (document.body && document.body.dataset.persona) || '');
       summary.innerHTML = `
-        <div>
-          <span class="badge">Morfologia: ${escapeHtml(p.body_shape || '-')}</span>
-          <span class="badge">Armocromia: ${escapeHtml(p.color_season || '-')}</span>
-          <span class="badge">Fit: ${escapeHtml(p.fit_preference || '-')}</span>
-          ${p.profileSource ? `<span class="badge badge-shift">${escapeHtml(p.profileSource)}</span>` : ''}
-        </div>
-        ${faceBadges.length ? `<div style="margin-top:6px">${faceBadges.map(b => `<span class="badge">${escapeHtml(b)}</span>`).join(' ')}</div>` : ''}
-        <p style="margin-top:8px; font-size:0.9rem;">${escapeHtml(p.summary || '')}</p>
+        ${faceBadges.length ? `<div>${faceBadges.map(b => `<span class="badge">${escapeHtml(b)}</span>`).join(' ')}</div>` : ''}
+        ${cleanSummary ? `<p class="profile-summary-text">${escapeHtml(cleanSummary)}</p>` : ''}
         ${Array.isArray(p.styling_rules) && p.styling_rules.length
-          ? `<ul style="margin:8px 0 0 18px; font-size:0.86rem; color:#cbd5e1;">${p.styling_rules.map(r => `<li>${escapeHtml(r)}</li>`).join('')}</ul>`
+          ? `<details class="profile-rules"><summary>Regole di stile (${p.styling_rules.length})</summary><ul>${p.styling_rules.map(r => `<li>${escapeHtml(sanitizeSummary(r, ''))}</li>`).join('')}</ul></details>`
           : ''}
       `;
-      pre.textContent = JSON.stringify(p, null, 2);
+      if (pre) pre.textContent = JSON.stringify(p, null, 2); // solo diagnostica, contenitore nascosto
       try { renderThreadCard(); } catch (e) {}
     }
 
@@ -2462,12 +2479,12 @@ Restituisci JSON con "missing_items_note" e "outfits" (max 2 elementi, ciascuno 
       const t = (window.stylistaGetThread && window.stylistaGetThread()) || {};
       sum.textContent = (t.summaryLine && t.summaryLine()) || 'Un solo profilo guida colori, abiti, trucco e capelli.';
       const bits = [];
-      if (t.seasonLabel) bits.push(['Armocromia', t.seasonLabel]);
-      if (t.body_shape) bits.push(['Silhouette', t.body_shape]);
-      if (t.fit_preference) bits.push(['Fit', t.fit_preference]);
+      if (t.seasonLabel) bits.push(['Armocromia', prettyLabel(t.seasonLabel)]);
+      if (prettyLabel(t.body_shape, '')) bits.push(['Silhouette', prettyLabel(t.body_shape)]);
+      if (prettyLabel(t.fit_preference, '')) bits.push(['Fit', prettyLabel(t.fit_preference)]);
       if (t.metals) bits.push(['Metalli', t.metals.split(',')[0].trim()]);
       if (t.occasion && t.occasion.known) bits.push(['Codice', t.occasion.label || t.occasion.id]);
-      badges.innerHTML = bits.map(([k,v]) => '<span class="badge">' + k + ': ' + String(v) + '</span>').join('');
+      badges.innerHTML = bits.map(([k,v]) => '<span class="badge">' + k + ': ' + escapeHtml(String(v)) + '</span>').join('');
       if (!t.ready) {
         sum.textContent = 'Filo non attivo: apri Profilo, carica una foto (viso o figura intera) e analizza. Poi abiti, trucco e capelli useranno la stessa stagione e silhouette.';
       }
@@ -2493,7 +2510,7 @@ Restituisci JSON con "missing_items_note" e "outfits" (max 2 elementi, ciascuno 
       const preferLocal = true; // local-first: regole interne prima di tutto
 
       try {
-        setStatus(statusEl, 'Analisi locale in corso (volto + postura)...');
+        setStatus(statusEl, 'Analisi in corso…');
         const dataUrl = await fileToResizedDataUrl(file, 960, 0.88);
 
         let localProfile = null;
@@ -2597,6 +2614,7 @@ Restituisci JSON con "missing_items_note" e "outfits" (max 2 elementi, ciascuno 
         const seasonHint = localProfile ? localProfile.color_season : '';
         const prompt = `Analizza questa foto per un profilo di consulenza stile.
 Altezza: ${height || 'non specificata'} cm. Vestibilità preferita: ${fitPref}. Note: ${notes || 'nessuna'}.
+Persona dichiarata dall’utente: ${(document.body.dataset.persona || '') || 'non specificata'}. Non dedurre né scrivere il genere nel summary: usa solo questo dato dichiarato (o nessuno) e non scrivere mai «uomo»/«donna» se diverso.
 ${seasonHint ? 'Stagione armocromia già stimata localmente: ' + seasonHint + ' (rispettala se coerente).' : ''}
 Restituisci JSON con:
 - body_shape (clessidra, triangolo, triangolo_inverso, rettangolo, ovale, mela)
@@ -2610,7 +2628,7 @@ Restituisci JSON con:
           dataUrl,
           responseSchema: schema,
           fallbackFitPref: fitPref,
-          onProgress: (msg) => setStatus(statusEl, msg)
+          onProgress: () => setStatus(statusEl, 'Analisi in corso…')
         });
 
         // Unisci: prioritizza metriche locali (volto + Pose) se presenti
@@ -2631,12 +2649,14 @@ Restituisci JSON con:
           };
         }
 
+        { const per = (document.body && document.body.dataset.persona) || '';
+          if (per) profileData.gender = per;
+          profileData.summary = sanitizeSummary(profileData.summary, profileData.gender || per); }
         state.profile = profileData;
         localStorage.setItem(LS_KEYS.PROFILE, JSON.stringify(profileData));
         renderProfile();
-        const extra = usedFallback ? ' (con qualche errore parziale gestito)' : '';
-        const preBlock = preSynthesisSummary ? `\nRisposte pre-sintesi:\n${preSynthesisSummary}` : '';
-        setStatus(statusEl, `Profilo salvato · ${profileData.profileSource || 'AI'}${extra}.${preBlock}`, 'ok');
+        setStatus(statusEl, 'Profilo aggiornato.', 'ok');
+        try { const ed = document.getElementById('profileEditor'); if (ed) ed.open = false; window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) {}
       } catch (err) {
         setStatus(statusEl, 'Errore: ' + err.message, 'err');
       } finally {
@@ -5456,7 +5476,7 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
       else if (/cerimonia|matrimonio|cocktail/.test(ev)) codeId = 'cocktail';
       else if (/casual|quotidiano|giorno/.test(ev)) codeId = 'casual';
 
-      const season = thread.season || (context.profilo && context.profilo.armocromia) || 'autunno';
+      const season = thread.season || ['primavera','estate','autunno','inverno'].find(k => String((context.profilo && context.profilo.armocromia) || '').toLowerCase().includes(k)) || 'autunno';
       let rec = null;
       if (Eng && Eng.recommend) {
         rec = Eng.recommend(
@@ -5470,21 +5490,26 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
       let html = '';
       if (rec) {
         const look = rec.look || {};
-        html += '<p><strong>' + (rec.label || 'Look') + '</strong> · ' + (thread.seasonLabel || season) + '</p>';
-        html += '<p class="sub">' + (rec.reason || '') + '</p>';
-        if (sc && sc.makeupNote) html += '<p class="sub">' + sc.makeupNote + '</p>';
-        if (rules.length) html += '<ul class="sub">' + rules.map(r => '<li>' + r + '</li>').join('') + '</ul>';
+        html += '<p><strong>' + escapeHtml(rec.label || 'Look') + '</strong> · ' + escapeHtml(prettyLabel(thread.seasonLabel || season)) + '</p>';
+        const why = [rec.reason, sc && sc.makeupNote].filter(Boolean).map(t => '<p class="sub">' + escapeHtml(t) + '</p>').join('');
+        const rl = rules.length ? '<ul class="sub">' + rules.map(r => '<li>' + escapeHtml(sanitizeSummary(r, '')) + '</li>').join('') + '</ul>' : '';
+        if (why || rl) html += '<details class="mk-why"><summary>Perché questo look</summary>' + why + rl + '</details>';
         makeupCurrentSuggestion = { look: look, season: season, thread: thread.summaryLine && thread.summaryLine() };
         if (applyBtn) applyBtn.disabled = false;
         if (recipe) {
           recipe.hidden = false;
+          const sw = c => (c && /^(#|rgb|hsl)/i.test(String(c))) ? '<i class="mk-sw" style="background:' + escapeHtml(String(c)) + '"></i>' : '';
+          const fc = thread.face && prettyLabel(thread.face.contrast, '');
+          const row = (k, v, c) => (v && v !== '—') ? '<li>' + sw(c) + k + ': <b>' + escapeHtml(String(v)) + '</b></li>' : '';
+          const colName = o => o && o.color ? (window.StylistaColorName ? window.StylistaColorName(o.color) : (/^#/.test(o.color) ? '' : o.color)) : '';
           recipe.innerHTML = '<h4>Ricetta dal filo unico</h4><ul class="mk-recipe-list">' +
-            '<li>Stagione: <b>' + (thread.seasonLabel || season) + '</b></li>' +
-            (thread.body_shape ? '<li>Silhouette: <b>' + thread.body_shape + '</b></li>' : '') +
-            (thread.metals ? '<li>Metalli: ' + thread.metals + '</li>' : '') +
-            (look.lips ? '<li>Labbra: ' + (look.lips.color || '') + '</li>' : '') +
-            (look.shadow ? '<li>Occhi: ' + (look.shadow.color || '') + '</li>' : '') +
-            (look.blush ? '<li>Blush: ' + (look.blush.color || '') + '</li>' : '') +
+            row('Stagione', prettyLabel(thread.seasonLabel || season, '')) +
+            row('Contrasto', fc) +
+            row('Silhouette', prettyLabel(thread.body_shape, '')) +
+            row('Metalli', thread.metals ? String(thread.metals).split(',').slice(0, 2).map(x => x.trim()).join(', ') : '') +
+            (look.lips ? '<li>' + sw(look.lips.color) + 'Labbra' + (colName(look.lips) ? ': <b>' + escapeHtml(colName(look.lips)) + '</b>' : '') + '</li>' : '') +
+            (look.shadow ? '<li>' + sw(look.shadow.color) + 'Occhi' + (colName(look.shadow) ? ': <b>' + escapeHtml(colName(look.shadow)) + '</b>' : '') + '</li>' : '') +
+            (look.blush ? '<li>' + sw(look.blush.color) + 'Blush' + (colName(look.blush) ? ': <b>' + escapeHtml(colName(look.blush)) + '</b>' : '') + '</li>' : '') +
             '</ul>';
         }
       } else {

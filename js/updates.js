@@ -1,8 +1,23 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '3.9.2';
+  const VERSION = '3.9.5';
   const LOG = [
+    { v: '3.9.5', date: '6 dicembre 2026', items: [
+      'Prova capi: anteprima foto compatta dopo il caricamento, così la griglia dei capi è subito visibile. Il banner fisso è sostituito da un sottotitolo sotto il titolo; in basso restano solo Annulla e Conferma, e solo quando c\u2019è qualcosa da confermare. Titoli dei capi più brevi, senza puntini.',
+      'Trucco: la ricetta mostra stagione, contrasto, silhouette, metalli, labbra, occhi e blush con il campione colore; i campi non valorizzati non compaiono.'
+    ] },
+    { v: '3.9.4', date: '6 dicembre 2026', items: [
+      'Profilo: scheda sintesi con pulsante «Modifica / Aggiorna profilo»; la configurazione (stile, vestibilità, silhouette, note, foto) si apre solo quando serve. Tolti i messaggi tecnici sul motore AI.',
+      'Impostazioni: la cancellazione dati è in un blocco «Dati e privacy» chiuso di default.',
+      'Trucco: consulenza più breve, con il perché del look in un riquadro richiudibile.'
+    ] },
+    { v: '3.9.3', date: '6 dicembre 2026', items: [
+      'Profilo più leggero: in primo piano restano la scheda stile e l\u2019aggiornamento dell\u2019analisi. Aggiornamenti, installazione e cancellazione dati sono in «Impostazioni e dati». Il JSON tecnico non si vede più.',
+      'Trucco diviso in due schede: «Prova su foto» e «Consulenza & ricetta».',
+      'Prova capi: nomi dei capi su due righe senza puntini e avviso informativo che sparisce dopo la prima lettura.',
+      'Dati più puliti: niente più «null» o sigle tecniche (es. INVERNO_FREDDO) e il testo del profilo non contraddice più Uomo/Donna scelto.'
+    ] },
     { v: '3.9.2', date: '6 dicembre 2026', items: [
       'Prova capi: se un motore gratuito non risponde, compare il motivo (es. quota finita) accanto al motore di riserva usato.'
     ] },

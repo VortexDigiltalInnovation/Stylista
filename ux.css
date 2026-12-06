@@ -1,0 +1,34 @@
+/* Stylista · ux.css — ristrutturazione schermate (audit v3.9.2) */
+.mk-tabs{display:flex;gap:0;margin:0 0 14px;border:1px solid var(--border,#d8d0c2);border-radius:999px;overflow:hidden;background:transparent}
+.mk-tabs button{flex:1;padding:11px 8px;font:500 .78rem/1 'Jost',system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;background:transparent;color:inherit;border:0;cursor:pointer;min-height:44px}
+.mk-tabs button.on{background:var(--text,#1c1a17);color:var(--surface,#f6f2ea)}
+.mk-tab-hidden{display:none!important}
+.profile-summary-text{margin:10px 0 0;font-size:.92rem;line-height:1.5}
+.profile-rules{margin-top:10px;font-size:.86rem}
+.profile-rules summary{cursor:pointer;font-weight:500;min-height:32px}
+.profile-rules ul{margin:8px 0 0 18px;padding:0}
+#panel-settings .menu-card{margin-bottom:14px}
+/* Prova capi: nomi su due righe, mai troncati con puntini */
+#stGrid .st-name{white-space:normal;overflow:visible;text-overflow:clip;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.2;font-size:.66rem;padding-top:18px}
+
+
+.profile-editor{padding:0}
+.profile-editor>summary{cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:14px 16px;margin:0;border:0;box-shadow:none;background:transparent;font:500 .8rem 'Jost',sans-serif;letter-spacing:.1em;text-transform:uppercase;list-style:none;min-height:48px}
+.profile-editor>summary::after{content:'+';font-size:1.2rem}.profile-editor[open]>summary::after{content:'–'}
+.profile-editor>summary::-webkit-details-marker{display:none}
+.profile-editor>*:not(summary){margin-left:16px;margin-right:16px}
+.profile-editor>*:last-child{margin-bottom:16px}
+#profileEditBtn{margin-top:6px}
+.danger-zone{margin-top:18px;padding-top:12px;border-top:1px solid var(--border)}
+.danger-zone>summary{cursor:pointer;font-weight:500;min-height:36px}
+.danger-zone .danger{margin-top:10px}
+.mk-why{margin-top:8px;font-size:.86rem}.mk-why>summary{cursor:pointer;min-height:32px}
+
+/* Prova capi: sottotitolo al posto del banner, barra solo con azioni, anteprima compatta */
+.st-subtitle{margin:0 0 10px;font-size:.82rem;line-height:1.35}
+.st-subtitle.err{color:var(--err)}.st-subtitle.ok{color:var(--ok)}
+#panel-fitting .st-bar p{display:none}
+#panel-fitting .st-bar{grid-template-columns:1fr 1fr}
+#panel-fitting .st-bar.ux-idle{display:none}
+#panel-fitting.has-photo .st-view{aspect-ratio:auto!important;height:min(30vh,260px)!important;max-height:min(30vh,260px)!important}
+.mk-sw{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px;border:1px solid var(--border)}
