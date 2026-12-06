@@ -32,3 +32,19 @@
 #panel-fitting .st-bar.ux-idle{display:none}
 #panel-fitting.has-photo .st-view{aspect-ratio:auto!important;height:min(30vh,260px)!important;max-height:min(30vh,260px)!important}
 .mk-sw{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px;border:1px solid var(--border)}
+
+/* Armadio */
+.wd-chips{display:flex;gap:6px;overflow-x:auto;padding:4px 0 10px;scrollbar-width:none}.wd-chips::-webkit-scrollbar{display:none}
+.wd-chips button{flex:0 0 auto;padding:8px 12px;min-height:36px;font:500 .72rem 'Jost',sans-serif;letter-spacing:.06em;text-transform:uppercase;background:transparent;color:inherit;border:1px solid var(--border);border-radius:999px;cursor:pointer}
+.wd-chips button.on{background:var(--text);color:var(--surface);border-color:var(--text)}
+.add-hub .ux-toggle{cursor:pointer;display:flex;justify-content:space-between;align-items:center;min-height:44px}
+.add-hub .ux-toggle::after{content:'–';font-size:1.2rem}
+.add-hub.ux-collapsed .ux-toggle::after{content:'+ Aggiungi'}
+.add-hub.ux-collapsed .ux-toggle::after{font:500 .72rem 'Jost',sans-serif;letter-spacing:.08em;text-transform:uppercase}
+.add-hub.ux-collapsed>*:not(:first-child){display:none!important}
+.item-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.item-more{margin-top:8px}.item-more>summary{cursor:pointer;font-size:.8rem;min-height:36px;color:var(--gold)}
+.item-more .card-actions{margin-top:10px}
+/* Oggi */
+.home-shortcuts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 14px}
+.home-shortcuts a{display:flex;align-items:center;justify-content:center;min-height:44px;padding:10px;text-align:center;text-decoration:none;font:500 .74rem 'Jost',sans-serif;letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--border);color:inherit}

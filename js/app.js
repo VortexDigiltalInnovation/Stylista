@@ -2734,28 +2734,35 @@ Restituisci JSON con:
         }).join('');
         return;
       }
-      wardrobeGrid.innerHTML = filtered.map(item => `
+      wardrobeGrid.innerHTML = filtered.map(item => {
+        const fitN = Number(item.body_suitability_score);
+        const fitBadge = (item.body_suitability_score !== null && item.body_suitability_score !== undefined && item.body_suitability_score !== '' && !Number.isNaN(fitN)) ? `<span class="badge">Fit ${fitN}/10</span>` : '';
+        const away = item.availability === 'wash' ? 'Da lavare' : item.availability === 'unavailable' ? 'Non disponibile' : '';
+        const colorLabel = prettyLabel(item.primary_color, '');
+        const noteTxt = sanitizeSummary(item.suitability_note || '', '');
+        return `
         <div class="item-card">
           <img src="${escapeHtml(safeImageUrl(item.imageDataUrl))}" alt="${escapeHtml(item.sub_category || item.category)}" />
           <div class="item-body">
             <div>
               <strong>${escapeHtml(item.sub_category || item.category)}</strong>
-              <div style="margin-top:4px;">
-                ${window.StylistaStandards.itemBadges(item)}
-                <span class="badge">${escapeHtml(item.primary_color)}</span>
-                <span class="badge">${item.availability === 'wash' ? 'Da lavare' : item.availability === 'unavailable' ? 'Non disponibile' : 'Disponibile'}</span>
-                <span class="badge">Fit ${item.body_suitability_score}/10</span>
-                ${item.catalogSource ? `<span class="badge badge-shift">${escapeHtml(item.catalogSource)}</span>` : ''}
+              <div class="item-tags">
+                ${colorLabel ? `<span class="badge">${escapeHtml(colorLabel)}</span>` : ''}
+                ${away ? `<span class="badge badge-warn">${away}</span>` : ''}
               </div>
-              <p class="sub" style="margin-top:4px;">${escapeHtml(item.suitability_note || '')}</p>
-            </div>
-            <div class="card-actions">
-              <button type="button" class="secondary" data-item-id="${escapeHtml(item.id)}" onclick="openEditItem(this.dataset.itemId)">Modifica</button>
-              <button type="button" class="danger" data-item-id="${escapeHtml(item.id)}" onclick="deleteItem(this.dataset.itemId)">Rimuovi</button>
+              <details class="item-more">
+                <summary>Dettagli e azioni</summary>
+                <div class="item-tags">${window.StylistaStandards.itemBadges(item)}${fitBadge}</div>
+                ${noteTxt ? `<p class="sub">${escapeHtml(noteTxt)}</p>` : ''}
+                <div class="card-actions">
+                  <button type="button" class="secondary" data-item-id="${escapeHtml(item.id)}" onclick="openEditItem(this.dataset.itemId)">Modifica</button>
+                  <button type="button" class="danger" data-item-id="${escapeHtml(item.id)}" onclick="deleteItem(this.dataset.itemId)">Rimuovi</button>
+                </div>
+              </details>
             </div>
           </div>
-        </div>
-      `).join('');
+        </div>`;
+      }).join('');
     }
 
     window.deleteItem = async function(id) {

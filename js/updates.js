@@ -1,8 +1,12 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '3.9.5';
+  const VERSION = '3.9.6';
   const LOG = [
+    { v: '3.9.6', date: '6 dicembre 2026', items: [
+      'Armadio: filtri rapidi per categoria in alto, strumenti «Aggiungi capi» comprimibili, schede più essenziali (nome, colore, disponibilità) con dettagli e azioni Modifica/Rimuovi in un riquadro apribile. Niente più «Fit undefined».',
+      'Oggi: la proposta del giorno è in apertura, con scorciatoie ad Armadio e Profilo.'
+    ] },
     { v: '3.9.5', date: '6 dicembre 2026', items: [
       'Prova capi: anteprima foto compatta dopo il caricamento, così la griglia dei capi è subito visibile. Il banner fisso è sostituito da un sottotitolo sotto il titolo; in basso restano solo Annulla e Conferma, e solo quando c\u2019è qualcosa da confermare. Titoli dei capi più brevi, senza puntini.',
       'Trucco: la ricetta mostra stagione, contrasto, silhouette, metalli, labbra, occhi e blush con il campione colore; i campi non valorizzati non compaiono.'
