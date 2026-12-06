@@ -63,6 +63,21 @@
   #mkEditor .mk-dock-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 12px 0}
   #mkEditor .mk-status{margin:.35rem 0 0;font-size:.74rem;min-height:0}
   #mkEditor .mk-controls{margin-top:.2rem}
+  #mkEditor .mk-ctl-head{display:none!important}
+  #mkEditor .mk-dock{max-height:50dvh}
   #mkEditor .mk-catwrap{flex:0 0 auto;margin:0;background:var(--surface);border-top:1px solid var(--border)}
   #mkEditor .mk-analysis{margin:.4rem 0 .6rem}
 }
+
+/* Catalogo tagli: griglia con miniatura */
+#mkControls .mk-hair-presets{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;overflow:visible!important;flex-wrap:wrap}
+#mkControls .mk-hair-presets .mk-look{min-width:0!important;width:auto!important;padding:.5rem .3rem .55rem!important;align-items:center;text-align:center;gap:2px}
+.hc-th{display:block;width:100%}
+.hc-svg{display:block;width:50px;height:62px;margin:0 auto}
+#mkControls .mk-hair-presets .mk-look b{font-size:.74rem;line-height:1.15}
+#mkControls .mk-hair-presets .mk-look small{font-size:.62rem;line-height:1.2;opacity:.8}
+#mkControls .mk-hair-tabs{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}
+#mkControls .mk-hair-tabs::-webkit-scrollbar{display:none}
+#mkControls .mk-hair-tabs .mk-pill{flex:0 0 auto}
+.mk-hair-presets .mk-look.on .hc-svg{filter:drop-shadow(0 0 0 var(--gold-line))}
+#mkEditor .mk-hair-actions{position:sticky;bottom:0;z-index:2;background:var(--surface);padding:8px 0 6px;margin-top:6px}

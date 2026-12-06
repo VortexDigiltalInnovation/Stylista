@@ -564,41 +564,10 @@
   function seasonNow() { const D = window.StylistaDressCode; let s = null; try { s = D && typeof state !== 'undefined' && state.profile ? D.seasonOf(state.profile) : null; } catch (e) { s = null; } return s || (S.an && S.an.season) || 'autunno'; }
 
   /* --- STILE CAPELLI (Roadmap Fase 3 §15) --- */
-  const HAIR_TABS = [
-    { id: 'stili', label: 'Stili' },
-    { id: 'corti', label: 'Corti' },
-    { id: 'raccolti', label: 'Raccolti' },
-    { id: 'onde', label: 'Onde' }
-  ];
-  const HAIR_PRESETS = {
-    stili: [
-      { id: 's1', name: 'Lisci medi', desc: 'Spalle' },
-      { id: 's2', name: 'Lob mosso', desc: 'Sulle spalle' },
-      { id: 's3', name: 'Lunghi lisci', desc: 'Setosi' },
-      { id: 's4', name: 'Caschetto', desc: 'Al mento' },
-      { id: 's5', name: 'Strati', desc: 'Movimento' },
-      { id: 's6', name: 'Shaggy', desc: 'Leggero' }
-    ],
-    corti: [
-      { id: 'k1', name: 'Pixie', desc: 'Definito' },
-      { id: 'k2', name: 'Bob', desc: 'Linea netta' },
-      { id: 'k3', name: 'Buzz', desc: 'Molto corto' },
-      { id: 'k4', name: 'Frangia', desc: 'Con caschetto' }
-    ],
-    raccolti: [
-      { id: 'r1', name: 'Coda alta', desc: 'Ponytail' },
-      { id: 'r2', name: 'Chignon', desc: 'Elegante' },
-      { id: 'r3', name: 'Mezzo raccolto', desc: 'Half-up' },
-      { id: 'r4', name: 'Treccia', desc: 'Laterale' },
-      { id: 'r5', name: 'Due trecce', desc: 'Braids' }
-    ],
-    onde: [
-      { id: 'o1', name: 'Beach waves', desc: 'Spiaggia' },
-      { id: 'o2', name: 'Onde soft', desc: 'Morbide' },
-      { id: 'o3', name: 'Wet look', desc: 'Lucido' },
-      { id: 'o4', name: 'Ricci', desc: 'Definiti' }
-    ]
-  };
+  const HC = window.StylistaHairCatalog;
+  const HAIR_TABS = HC ? HC.tabs : [{ id: 'stili', label: 'Stili' }];
+  const HAIR_PRESETS = HC ? HC.presets : { stili: [{ id: 's1', name: 'Lisci medi', desc: 'Spalle' }] };
+  const findPreset = id => { for (const k of Object.keys(HAIR_PRESETS)) { const f = HAIR_PRESETS[k].find(p => p.id === id); if (f) return f; } return null; };
   const HAIR_COLORS = [
     ['Nero', '#1a1210'], ['Castano scuro', '#3b2418'], ['Castano', '#5c3a24'],
     ['Castano chiaro', '#8a5a34'], ['Caramello', '#b07840'], ['Biondo miele', '#d4b06a'],
@@ -610,7 +579,7 @@
   /* Applica taglio capelli via Gemini Image (proxy condiviso o chiave personale) */
   async function applyHaircutViaAI() {
     const H = S.hair || {};
-    const preset = (HAIR_PRESETS[H.tab] || []).find(p => p.id === H.selectedId);
+    const preset = findPreset(H.selectedId);
     if (!preset && H.mode !== 'tinta') {
       status('Scegli prima un taglio o una tinta.');
       toast('Scegli un taglio prima di applicare');
@@ -639,8 +608,7 @@
     const colorName = (HAIR_COLORS.find(x => x[1].toLowerCase() === (H.color || '').toLowerCase()) || ['', ''])[0];
     const styleParts = [];
     if (preset) {
-      styleParts.push(preset.name);
-      if (preset.desc) styleParts.push(preset.desc);
+      styleParts.push(preset.en || preset.name);
     }
     let prompt = 'Edit this photo of a real person. Change ONLY the hair. ';
     if (styleParts.length) prompt += 'New hairstyle: ' + styleParts.join(', ') + '. ';
@@ -817,7 +785,8 @@
 
   function renderHair(box) {
     const H = S.hair || (S.hair = { mode: 'mine', tab: 'stili', selectedId: null, color: '#4a2f20', amt: 60, variant: 0 });
-    box.appendChild(row('mk-ctl-head', el('b', '', 'Capelli'), el('span', 'sub', 'Stile → colore (opzionale) → Applica AI')));
+    if (!HAIR_PRESETS[H.tab]) { let per = ''; try { per = localStorage.getItem('stylista_persona') || ''; } catch (e) {} H.tab = per === 'uomo' ? 'uomo' : (HAIR_TABS[0] && HAIR_TABS[0].id) || 'stili'; }
+    box.appendChild(row('mk-ctl-head', el('b', '', 'Capelli'), el('span', 'sub', 'Taglio → colore (opzionale) → Applica AI')));
 
     const modeRow = el('div', 'mk-pills mk-hair-mode');
     [['mine', 'Mio colore'], ['tinta', 'Tinta']].forEach(([id, label]) => {
@@ -846,7 +815,8 @@
       const card = el('button', 'mk-look' + (on ? ' on' : ''));
       card.type = 'button';
       card.setAttribute('aria-pressed', on ? 'true' : 'false');
-      card.innerHTML = '<b>' + esc(p.name) + '</b><small>' + esc(p.desc) + '</small>' + (on ? '<span class="mk-hair-check" aria-hidden="true">✓</span>' : '');
+      card.innerHTML = (HC ? '<span class="hc-th">' + HC.thumb(p) + '</span>' : '') + '<b>' + esc(p.name) + '</b><small>' + esc(p.desc) + '</small>' + (on ? '<span class="mk-hair-check" aria-hidden="true">✓</span>' : '');
+      card.title = p.name + ' — ' + p.desc;
       card.addEventListener('click', () => {
         H.selectedId = p.id; H.variant = 0;
         status(p.name + ' — premi Applica AI');
