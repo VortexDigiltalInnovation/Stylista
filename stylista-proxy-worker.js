@@ -285,7 +285,7 @@ async function callImage(env, body) {
   for (const n of String(env.IMAGE_ORDER || 'openrouter,cloudflare,gemini').split(',').map(x => x.trim().toLowerCase())) if (engines[n] && !order.includes(n)) order.push(n);
   const failures = [];
   for (const name of order) {
-    try { return await engines[name](env, body); }
+    try { const r = await engines[name](env, body); if (failures.length) r.skipped = failures; return r; }
     catch (e) { failures.push(name + ': ' + shortErr(e)); }
   }
   throw new Error('Nessun motore immagine ha risposto. ' + failures.join(' | '));

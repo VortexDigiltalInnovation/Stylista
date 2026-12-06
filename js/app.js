@@ -4906,7 +4906,7 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
         if(!key){ // nessuna chiave personale: generazione tramite il proxy condiviso (le chiavi restano sul Worker). Il Worker prova prima i motori gratuiti (OpenRouter, Cloudflare) e Gemini solo per ultimo.
           const data=await proxyJson('gemini-image',{prompt:promptText,images,imagesSmall:imagesSmall||[],model},signal);
           if(!data.image||!data.image.data)throw new Error('Il proxy non ha restituito un\u2019immagine.');
-          return {mime:data.image.mime||'image/png',data:data.image.data,engine:data.engine||''};
+          return {mime:data.image.mime||'image/png',data:data.image.data,engine:data.engine||'',skipped:Array.isArray(data.skipped)?data.skipped:[]};
         }
         const chain=[model].concat(IMAGE_MODEL_FALLBACKS.filter(m=>m!==model));
         let lastErr;
@@ -5007,6 +5007,7 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
           if(S.versions.length>9){let k=S.versions.findIndex((v,i)=>i>0&&v.saved);if(k<1)k=1;S.versions.splice(k,1);}
           S.idx=S.versions.length-1;
           status('Prova pronta: immagine generata dall\u2019AI'+(out.engine?' ('+out.engine+')':'')+', taglia e colori possono variare. Conferma con ✓ per salvarla.','ok');
+          if(out.skipped&&out.skipped.length)note('Usato un motore di riserva','Motore usato: '+(out.engine||'?')+'. Motori scartati prima: '+out.skipped.join(' | ')+'.');
           try{$('stView').scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});}catch(e){}
         }catch(e){
           if(e&&e.name==='AbortError')status('Generazione annullata o scaduta. Un invio già avvenuto non viene cancellato dal fornitore.');

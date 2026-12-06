@@ -1,8 +1,11 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '3.9.1';
+  const VERSION = '3.9.2';
   const LOG = [
+    { v: '3.9.2', date: '6 dicembre 2026', items: [
+      'Prova capi: se un motore gratuito non risponde, compare il motivo (es. quota finita) accanto al motore di riserva usato.'
+    ] },
     { v: '3.9.1', date: '6 dicembre 2026', items: [
       'Prova capi e Capelli: corretto l\u2019errore «la generazione di immagini con Gemini non è inclusa nel piano gratuito». Il Worker ora usa prima motori gratuiti (OpenRouter, Cloudflare Workers AI) e Gemini solo come ultima scelta.',
       'Dopo la generazione compare il motore usato. Con i motori gratuiti si usano al massimo 3 capi per volta.'
