@@ -182,81 +182,127 @@
     if (S.showOrig || S.hold) { const x = c.getContext('2d'); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.drawImage(srcCanvas, 0, 0); }
     else E.render(c, srcCanvas, pts, scaledLook(), S.an, { adjust: S.adjust, adapt: adaptNow() });
     // Roadmap: simulazione tinta capelli (zona superiore stimata dai landmark)
-    try { applyHairTint(c, pts, W, H); } catch (e) {}
+    if (!(S.showOrig || S.hold)) { try { applyHairTint(c, pts, W, H, srcCanvas); } catch (e) {} }
   }
-  function applyHairTint(c, pts, W, H) {
-    const Hstate = S.hair;
-    if (!Hstate || !Hstate.color || !pts || !pts[10]) return;
-    if (Hstate.mode !== 'tinta' && !Hstate.selectedId) return;
-    const x = c.getContext('2d');
-    const top = pts[10];
-    const Ltemple = pts[127] || pts[234] || top;
-    const Rtemple = pts[356] || pts[454] || top;
-    const Lcheek = pts[234] || Ltemple;
-    const Rcheek = pts[454] || Rtemple;
-    const Lhair = pts[21] || pts[54] || Ltemple;
-    const Rhair = pts[251] || pts[284] || Rtemple;
-    const faceW = Math.hypot((Rcheek.x - Lcheek.x), (Rcheek.y - Lcheek.y)) || W * 0.4;
-    const rx = faceW * 0.98;
-    const ry = faceW * 1.05;
-    const cx = (Ltemple.x + Rtemple.x) / 2;
-    const cy = top.y - faceW * 0.32;
-    const amt = clamp((Hstate.amt || 60) / 100, 0.15, 0.95);
-    const [r, g, b] = (function(h){ h=String(h||'#4a2f20').replace('#',''); if(h.length===3)h=h.split('').map(ch=>ch+ch).join(''); const n=parseInt(h,16); return [(n>>16)&255,(n>>8)&255,n&255]; })(Hstate.color);
-    // Luminosità del colore scelto: biondo/platino/grigio chiaro vanno schiariti, non solo tinti
-    const targetLum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-    const isLight = targetLum > 0.45;
-    const isVeryLight = targetLum > 0.62;
-
-    function fillHairRegion(alpha, comp, fillStyle) {
-      x.globalCompositeOperation = comp;
-      x.globalAlpha = alpha;
-      x.fillStyle = fillStyle;
-      x.beginPath();
-      x.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-      x.fill();
-      // laterali
-      const sideRy = faceW * 0.58;
-      const sideCy = top.y + faceW * 0.1;
-      x.beginPath();
-      x.ellipse(Lhair.x - faceW * 0.06, sideCy, faceW * 0.4, sideRy, -0.2, 0, Math.PI * 2);
-      x.fill();
-      x.beginPath();
-      x.ellipse(Rhair.x + faceW * 0.06, sideCy, faceW * 0.4, sideRy, 0.2, 0, Math.PI * 2);
-      x.fill();
+  /* Maschera dei capelli: pixel simili al colore reale dei capelli, fuori dall'ovale del viso (niente più ellissi sulla fronte) */
+  const FACE_OVAL_IDX = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109];
+  let _hairMaskCache = null, _hairLayer = null;
+  function hairMask(srcCanvas, pts, W, H) {
+    const top = pts[10], Lc = pts[234] || pts[127], Rc = pts[454] || pts[356];
+    if (!top || !Lc || !Rc) return null;
+    const fw = Math.hypot(Rc.x - Lc.x, Rc.y - Lc.y) || W * 0.4;
+    if (!srcCanvas._hk) srcCanvas._hk = Math.random().toString(36).slice(2);
+    const key = [srcCanvas._hk, W, H, Math.round(top.x), Math.round(top.y), Math.round(fw)].join(':');
+    if (_hairMaskCache && _hairMaskCache.key === key) return _hairMaskCache.canvas;
+    const cx = (Lc.x + Rc.x) / 2;
+    const x0 = Math.max(0, Math.floor(cx - fw * 1.3)), x1 = Math.min(W, Math.ceil(cx + fw * 1.3));
+    const y0 = Math.max(0, Math.floor(top.y - fw * 1.2)), y1 = Math.min(H, Math.ceil(top.y + fw * 1.05));
+    const w = x1 - x0, h = y1 - y0; if (w < 16 || h < 16) return null;
+    const tmp = document.createElement('canvas'); tmp.width = w; tmp.height = h;
+    const tc = tmp.getContext('2d', { willReadFrequently: true });
+    tc.drawImage(srcCanvas, x0, y0, w, h, 0, 0, w, h);
+    const d = tc.getImageData(0, 0, w, h).data;
+    // ovale del viso (esclude pelle e fronte)
+    const oc = document.createElement('canvas'); oc.width = w; oc.height = h;
+    const o = oc.getContext('2d', { willReadFrequently: true });
+    o.fillStyle = '#fff'; o.beginPath();
+    FACE_OVAL_IDX.forEach((i, k) => { const p = pts[i]; if (!p) return; if (k === 0) o.moveTo(p.x - x0, p.y - y0); else o.lineTo(p.x - x0, p.y - y0); });
+    o.closePath(); o.fill();
+    const ov = o.getImageData(0, 0, w, h).data;
+    const med = (arr) => { arr.sort((a, b) => a - b); return arr[arr.length >> 1] || 0; };
+    const sample = (px, py, r) => {
+      const R = [], G = [], B = [];
+      for (let yy = Math.max(0, Math.round(py - y0) - r); yy <= Math.min(h - 1, Math.round(py - y0) + r); yy++)
+        for (let xx = Math.max(0, Math.round(px - x0) - r); xx <= Math.min(w - 1, Math.round(px - x0) + r); xx++) { const k = (yy * w + xx) * 4; R.push(d[k]); G.push(d[k + 1]); B.push(d[k + 2]); }
+      return [R, G, B];
+    };
+    const gather = (list, r) => { const R = [], G = [], B = []; list.forEach(([px, py]) => { const s = sample(px, py, r); R.push(...s[0]); G.push(...s[1]); B.push(...s[2]); }); return [R, G, B]; };
+    const hs = gather([[cx, top.y - fw * 0.16], [cx - fw * 0.22, top.y - fw * 0.14], [cx + fw * 0.22, top.y - fw * 0.14], [cx - fw * 0.42, top.y + fw * 0.02], [cx + fw * 0.42, top.y + fw * 0.02]], Math.max(2, Math.round(fw * 0.02)));
+    const hair = [med(hs[0].slice()), med(hs[1].slice()), med(hs[2].slice())];
+    const cheekL = pts[205] || pts[50] || Lc, cheekR = pts[425] || pts[280] || Rc, brow = pts[9] || top;
+    const ss = gather([[cheekL.x, cheekL.y], [cheekR.x, cheekR.y], [brow.x, brow.y]], 3);
+    const skin = [med(ss[0].slice()), med(ss[1].slice()), med(ss[2].slice())];
+    const dist = (r, g, b, ref) => { const dr = r - ref[0], dg = g - ref[1], db = b - ref[2]; return Math.sqrt(2 * dr * dr + 4 * dg * dg + 3 * db * db); };
+    // dispersione del campione → tolleranza
+    let spread = 0; for (let i = 0; i < hs[0].length; i++) spread += dist(hs[0][i], hs[1][i], hs[2][i], hair); spread /= Math.max(1, hs[0].length);
+    const T = clamp(55 + spread * 1.6, 65, 105);
+    const out = tc.createImageData(w, h), od = out.data;
+    // zona plausibile: ellisse intorno alla testa con bordo morbido
+    const ecx = cx - x0, ecy = top.y + fw * 0.42 - y0, erx = fw * 0.98, ery = fw * 0.92;
+    const A = new Float32Array(w * h);
+    for (let yy = 0; yy < h; yy++) {
+      const fade = yy > h * 0.82 ? clamp(1 - (yy - h * 0.82) / (h * 0.18), 0, 1) : 1;
+      for (let xx = 0; xx < w; xx++) {
+        const k = (yy * w + xx) * 4;
+        if (ov[k + 3] > 100) continue;
+        const nx = (xx - ecx) / erx, ny = (yy - ecy) / ery, rr = Math.sqrt(nx * nx + ny * ny);
+        if (rr >= 1) continue;
+        const env = rr < 0.82 ? 1 : 1 - (rr - 0.82) / 0.18;
+        const dh = dist(d[k], d[k + 1], d[k + 2], hair), ds = dist(d[k], d[k + 1], d[k + 2], skin);
+        let a = 1 - clamp((dh - T * 0.5) / (T * 0.5), 0, 1);
+        if (ds < dh * 0.8) a *= 0.15;
+        A[yy * w + xx] = a * env * fade;
+      }
     }
-
+    // tieni solo la regione collegata ai punti campione (scarta sfondo scuro isolato)
+    const keep = new Uint8Array(w * h), stack = [];
+    [[cx, top.y - fw * 0.16], [cx - fw * 0.22, top.y - fw * 0.14], [cx + fw * 0.22, top.y - fw * 0.14], [cx - fw * 0.42, top.y + fw * 0.02], [cx + fw * 0.42, top.y + fw * 0.02]].forEach(([px, py]) => {
+      const sx = Math.round(px - x0), sy = Math.round(py - y0);
+      for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const xx = sx + dx, yy = sy + dy; if (xx >= 0 && yy >= 0 && xx < w && yy < h && A[yy * w + xx] > 0.4 && !keep[yy * w + xx]) { keep[yy * w + xx] = 1; stack.push(yy * w + xx); } }
+    });
+    while (stack.length) {
+      const p = stack.pop(), px = p % w, py = (p / w) | 0;
+      if (px > 0 && !keep[p - 1] && A[p - 1] > 0.3) { keep[p - 1] = 1; stack.push(p - 1); }
+      if (px < w - 1 && !keep[p + 1] && A[p + 1] > 0.3) { keep[p + 1] = 1; stack.push(p + 1); }
+      if (py > 0 && !keep[p - w] && A[p - w] > 0.3) { keep[p - w] = 1; stack.push(p - w); }
+      if (py < h - 1 && !keep[p + w] && A[p + w] > 0.3) { keep[p + w] = 1; stack.push(p + w); }
+    }
+    let kept = 0; for (let i = 0; i < keep.length; i++) kept += keep[i];
+    const useKeep = kept > w * h * 0.01;
+    for (let i = 0; i < A.length; i++) { const a = (useKeep && !keep[i]) ? 0 : A[i]; const k = i * 4; od[k] = od[k + 1] = od[k + 2] = 255; od[k + 3] = Math.round(a * 255); }
+    const m1 = document.createElement('canvas'); m1.width = w; m1.height = h; m1.getContext('2d').putImageData(out, 0, 0);
+    const full = document.createElement('canvas'); full.width = W; full.height = H;
+    const fx = full.getContext('2d'); try { fx.filter = 'blur(' + Math.max(1, fw * 0.006).toFixed(1) + 'px)'; } catch (e) {}
+    fx.drawImage(m1, x0, y0);
+    _hairMaskCache = { key: key, canvas: full };
+    return full;
+  }
+  function applyHairTint(c, pts, W, H, srcCanvas) {
+    const Hs = S.hair;
+    // solo con «Tinta» attiva e un colore scelto; se l'AI ha già applicato il colore non si sovrappone nulla
+    if (!Hs || Hs.mode !== 'tinta' || !Hs.color || Hs.baked || !pts || !pts[10]) return;
+    const mask = hairMask(srcCanvas || c, pts, W, H); if (!mask) return;
+    const amt = clamp((Hs.amt || 60) / 100, 0.15, 0.95);
+    const [r, g, b] = (function (h) { h = String(h || '#4a2f20').replace('#', ''); if (h.length === 3) h = h.split('').map(ch => ch + ch).join(''); const n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; })(Hs.color);
+    const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255, isLight = lum > 0.45, isVeryLight = lum > 0.62;
+    const x = c.getContext('2d');
+    if (!_hairLayer) _hairLayer = document.createElement('canvas');
+    if (_hairLayer.width !== W || _hairLayer.height !== H) { _hairLayer.width = W; _hairLayer.height = H; }
+    const lx = _hairLayer.getContext('2d');
+    const flat = 'rgb(' + r + ',' + g + ',' + b + ')';
+    function paint(alpha, comp, fill) {
+      lx.globalCompositeOperation = 'source-over'; lx.globalAlpha = 1; lx.clearRect(0, 0, W, H);
+      lx.fillStyle = fill; lx.fillRect(0, 0, W, H);
+      lx.globalCompositeOperation = 'destination-in'; lx.drawImage(mask, 0, 0);
+      x.globalCompositeOperation = comp; x.globalAlpha = alpha; x.drawImage(_hairLayer, 0, 0);
+    }
     x.save();
     if (isLight) {
-      // 1) Schiarisci i capelli scuri (senza questo il platino resta un alone rosso)
-      const lift = isVeryLight ? 0.72 : 0.55;
-      fillHairRegion(amt * lift, 'screen', 'rgba(255,248,235,' + (isVeryLight ? '0.85' : '0.65') + ')');
-      // 2) Secondo passaggio soft-light per aprire le ombre
-      fillHairRegion(amt * 0.4, 'soft-light', 'rgba(255,250,240,0.9)');
-      // 3) Colore del biondo/platino
-      const grd = x.createRadialGradient(cx, cy, rx * 0.1, cx, cy, rx * 1.05);
-      grd.addColorStop(0, 'rgba(' + r + ',' + g + ',' + b + ',1)');
-      grd.addColorStop(0.55, 'rgba(' + r + ',' + g + ',' + b + ',0.85)');
-      grd.addColorStop(1, 'rgba(' + r + ',' + g + ',' + b + ',0)');
-      fillHairRegion(amt * 0.88, 'color', grd);
-      // 4) Leggero overlay per saturazione naturale
-      fillHairRegion(amt * 0.22, 'overlay', grd);
+      paint(amt * (isVeryLight ? 0.72 : 0.55), 'screen', isVeryLight ? 'rgba(255,248,235,0.85)' : 'rgba(255,248,235,0.65)');
+      paint(amt * 0.4, 'soft-light', 'rgba(255,250,240,0.9)');
+      paint(amt * 0.88, 'color', flat);
+      paint(amt * 0.22, 'overlay', flat);
     } else {
-      // Capelli scuri / medi: color + multiply (funziona bene)
-      const grd = x.createRadialGradient(cx, cy, rx * 0.08, cx, cy, rx * 1.05);
-      grd.addColorStop(0, 'rgba(' + r + ',' + g + ',' + b + ',1)');
-      grd.addColorStop(0.5, 'rgba(' + r + ',' + g + ',' + b + ',0.9)');
-      grd.addColorStop(1, 'rgba(' + r + ',' + g + ',' + b + ',0)');
-      fillHairRegion(amt * 0.9, 'color', grd);
-      fillHairRegion(amt * 0.28, 'multiply', grd);
-      fillHairRegion(amt * 0.2, 'soft-light', grd);
+      paint(amt * 0.9, 'color', flat);
+      paint(amt * 0.28, 'multiply', flat);
+      paint(amt * 0.2, 'soft-light', flat);
     }
     x.restore();
   }
   function renderPreview() { if (!S.src) return; const c = $('mkCanvas'); paintTo(c, S.prev, S.ptsP); S.q = 'prev'; if (S.adjusting) placeHandles(); }
   function renderFull() { if (!S.src || S.busy || pendingSnap) return; const c = $('mkCanvas'); paintTo(c, S.src, S.pts); S.q = 'full'; }
   function layoutStage() {
-    const st = $('mkStage'), r = S.W / S.H; st.style.aspectRatio = S.W + ' / ' + S.H; st.style.width = 'min(100%, ' + (70 * r).toFixed(1) + 'vh)';
+    const st = $('mkStage'), r = S.W / S.H; st.style.aspectRatio = S.W + ' / ' + S.H; st.style.setProperty('--r', (S.W / S.H).toFixed(4)); st.style.width = 'min(100%, ' + (70 * r).toFixed(1) + 'vh)';
     $('mkCanvas').width = S.prev.width; $('mkCanvas').height = S.prev.height;
     applyViewTransform();
   }
@@ -604,7 +650,7 @@
       if (cn) prompt += 'Hair color: ' + cn + '. ';
     }
     prompt += 'Keep the exact same face, identity, skin tone, eyes, expression, makeup, body, clothing, pose, background and lighting. '
-      + 'Natural photorealistic hair, clean hairline, realistic volume and texture. No text, no logos, no extra people, no face morphing. '
+      + 'Keep the natural hairline exactly where it is: do NOT raise it, do NOT make the forehead taller or expose more forehead than in the original photo; for pulled-back, braided or tied styles the hair must still start at the same hairline position. Natural photorealistic hair, realistic volume and texture. No text, no logos, no extra people, no face morphing. '
       + 'Return one edited photorealistic image.';
 
     status('Applico il taglio con AI… fino a un minuto.');
@@ -749,6 +795,7 @@
         S.hair.mode = keepHair.mode;
         S.hair.color = keepHair.color;
         S.hair.amt = keepHair.amt;
+        S.hair.baked = true; // il colore è già nell'immagine generata: niente tinta locale sopra
       }
       status('Taglio applicato' + (preset ? ': ' + preset.name : '') + (colorName ? ' · ' + colorName : '') + '.');
       toast('Taglio applicato');
@@ -777,7 +824,7 @@
       const b = el('button', 'mk-pill' + (H.mode === id ? ' on' : ''), label);
       b.type = 'button';
       b.setAttribute('aria-pressed', H.mode === id ? 'true' : 'false');
-      b.addEventListener('click', () => { H.mode = id; renderControls(); schedule(); });
+      b.addEventListener('click', () => { H.mode = id; if (id === 'tinta') H.baked = false; renderControls(); schedule(); });
       modeRow.appendChild(b);
     });
     box.appendChild(modeRow);
@@ -814,7 +861,7 @@
       r.appendChild(el('span', 'mk-sw-label', 'Colore'));
       HAIR_COLORS.forEach(([n, h]) => {
         r.appendChild(swatch(h, n, (H.color || '').toLowerCase() === h.toLowerCase(), () => {
-          H.color = h; renderControls(); schedule();
+          H.color = h; H.baked = false; renderControls(); schedule();
         }, 'matte'));
       });
       box.appendChild(r); { const hc = HAIR_COLORS.find(x => x[1].toLowerCase() === (H.color || '').toLowerCase()); box.appendChild(el('p', 'mk-colorname', 'Colore capelli: <b>' + esc(hc ? hc[0] : hexName(H.color || '#000000')) + '</b>')); }

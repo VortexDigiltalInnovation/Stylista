@@ -5505,7 +5505,7 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
         if (applyBtn) applyBtn.disabled = false;
         if (recipe) {
           recipe.hidden = false;
-          const sw = c => (c && /^(#|rgb|hsl)/i.test(String(c))) ? '<i class="mk-sw" style="background:' + escapeHtml(String(c)) + '"></i>' : '';
+          const sw = c => (c && /^(#|rgb|hsl)/i.test(String(c))) ? '<i class="mk-dot" style="background:' + escapeHtml(String(c)) + '"></i>' : '';
           const fc = thread.face && prettyLabel(thread.face.contrast, '');
           const row = (k, v, c) => (v && v !== '—') ? '<li>' + sw(c) + k + ': <b>' + escapeHtml(String(v)) + '</b></li>' : '';
           const colName = o => o && o.color ? (window.StylistaColorName ? window.StylistaColorName(o.color) : (/^#/.test(o.color) ? '' : o.color)) : '';

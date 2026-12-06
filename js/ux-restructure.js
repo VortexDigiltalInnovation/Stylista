@@ -148,6 +148,32 @@
     }
   }
 
-  function boot() { initProfile(); initWardrobe(); initHome(); initMakeupTabs(); initFitting(); initScrub(); }
+  /* ---------- 7. Studio trucco: editor a tutto schermo, controlli ancorati in basso (stile editor foto) ---------- */
+  function initStudioDock() {
+    function wire() {
+      var ed = $('mkEditor'); if (!ed || ed.dataset.uxDock) return !!ed;
+      var stage = $('mkStage'), status = $('mkStatus'), controls = $('mkControls'), catwrap = ed.querySelector('.mk-catwrap'), sheet = $('mkSheet'), analysis = $('mkAnalysis');
+      if (!stage || !controls || !catwrap) return false;
+      ed.dataset.uxDock = '1';
+      var box = document.createElement('div'); box.className = 'mk-stagebox'; box.id = 'mkStageBox';
+      stage.parentNode.insertBefore(box, stage); box.appendChild(stage);
+      var dock = document.createElement('div'); dock.className = 'mk-dock'; dock.id = 'mkDock';
+      var scroll = document.createElement('div'); scroll.className = 'mk-dock-scroll';
+      [status, controls, analysis].forEach(function (n) { if (n) scroll.appendChild(n); });
+      catwrap.addEventListener('click', function (e) { if (e.target.closest('.mk-cat')) setTimeout(function () { scroll.scrollTop = 0; }, 0); });
+      dock.appendChild(scroll); dock.appendChild(catwrap); if (sheet) dock.appendChild(sheet);
+      box.insertAdjacentElement('afterend', dock);
+      /* il pannello ha una transform (animazione) che bloccherebbe il «fixed»: la tolgo mentre l'editor è aperto */
+      var panel = $('panel-makeup');
+      function sync() { if (panel) panel.classList.toggle('mk-fs', !ed.hidden); document.documentElement.classList.toggle('mk-fs-open', !ed.hidden); }
+      new MutationObserver(sync).observe(ed, { attributes: true, attributeFilter: ['hidden'] }); sync();
+      return true;
+    }
+    if (wire()) return;
+    var obs = new MutationObserver(function () { if (wire()) obs.disconnect(); });
+    obs.observe(document.body, { childList: true, subtree: true });
+  }
+
+  function boot() { initStudioDock(); initProfile(); initWardrobe(); initHome(); initMakeupTabs(); initFitting(); initScrub(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

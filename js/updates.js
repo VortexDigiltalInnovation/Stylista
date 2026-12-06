@@ -1,8 +1,14 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '3.9.6';
+  const VERSION = '3.9.7';
   const LOG = [
+    { v: '3.9.7', date: '7 dicembre 2026', items: [
+      'Trucco su foto: l\u2019editor ora occupa tutto lo schermo, con la foto grande in alto e i controlli ancorati in basso sopra la barra delle categorie.',
+      'Tinta capelli: il colore ora segue davvero i capelli (niente più macchie sulla fronte) e non viene più sovrapposto a un taglio già generato dall\u2019AI.',
+      'Taglio AI: richiesta esplicita di non alzare l\u2019attaccatura dei capelli né scoprire più fronte.',
+      'Corretti i campioni colore schiacciati (ovali al posto di cerchi).'
+    ] },
     { v: '3.9.6', date: '6 dicembre 2026', items: [
       'Armadio: filtri rapidi per categoria in alto, strumenti «Aggiungi capi» comprimibili, schede più essenziali (nome, colore, disponibilità) con dettagli e azioni Modifica/Rimuovi in un riquadro apribile. Niente più «Fit undefined».',
       'Oggi: la proposta del giorno è in apertura, con scorciatoie ad Armadio e Profilo.'
