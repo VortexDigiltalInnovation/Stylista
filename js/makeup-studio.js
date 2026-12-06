@@ -421,6 +421,7 @@
   function swatch(hex, name, on, fn, fin) {
     const b = el('button', 'mk-sw' + (on ? ' on' : '')); b.type = 'button'; b.style.setProperty('--c', hex); b.dataset.fin = fin || ''; b.title = name; b.setAttribute('aria-label', name + (on ? ' (selezionato)' : '')); b.addEventListener('click', fn); return b;
   }
+  const cname = (hex, label) => el('p', 'mk-colorname', (label || 'Colore') + ': <b>' + esc(hexName(hex)) + '</b>');
   const row = (cls, ...kids) => { const r = el('div', cls); kids.forEach(k => k && r.appendChild(k)); return r; };
   function pills(items, current, fn, cls) { const r = el('div', cls || 'mk-pills'); items.forEach(([id, label]) => { const b = el('button', 'mk-pill' + (id === current ? ' on' : ''), esc(label)); b.type = 'button'; b.setAttribute('aria-pressed', id === current ? 'true' : 'false'); b.addEventListener('click', () => fn(id)); r.appendChild(b); }); return r; }
   const ensureAmt = key => { if (S.look[key] && S.look[key].amt === 0) S.look[key].amt = DEFAULT_AMT[key] || 40; };
@@ -487,7 +488,7 @@
     if (cat === 'lips' || cat === 'shadow') {
       box.appendChild(pills(Object.keys(E.FINISH).map(k => [k, E.FINISH[k].name]), L.finish, id => { change(() => { L.finish = id; ensureAmt(cat); }); renderControls(); }, 'mk-pills mk-finish'));
       box.appendChild(pills([['solid', 'Un colore'], ['two', '2 colori'], ['gradient', 'Sfumatura']], L.mode, id => { change(() => { L.mode = id; ensureAmt(cat); }); renderControls(); }, 'mk-pills mk-modes'));
-      const mk = (key, label) => { const r = el('div', 'mk-sw-row'); r.appendChild(el('span', 'mk-sw-label', label)); E.SW[cat].forEach(([n, h]) => r.appendChild(swatch(h, n, L[key].toLowerCase() === h, () => { change(() => { L[key] = h; ensureAmt(cat); }); renderControls(); }, L.finish))); return r; };
+      const mk = (key, label) => { const r = el('div', 'mk-sw-row'); r.appendChild(el('span', 'mk-sw-label', label)); E.SW[cat].forEach(([n, h]) => r.appendChild(swatch(h, n, L[key].toLowerCase() === h, () => { change(() => { L[key] = h; ensureAmt(cat); }); renderControls(); }, L.finish))); const w = el('div', 'mk-sw-group'); w.appendChild(r); w.appendChild(cname(L[key], label)); return w; };
       box.appendChild(mk('color', L.mode === 'solid' ? 'Colore' : 'Colore 1'));
       if (L.mode !== 'solid') box.appendChild(mk('color2', 'Colore 2'));
       restoreControlScrolls();
@@ -499,7 +500,7 @@
     }
     if (SWKEY[cat]) {
       const r = el('div', 'mk-sw-row'); r.appendChild(el('span', 'mk-sw-label', 'Colore'));
-      E.SW[SWKEY[cat]].forEach(([n, h]) => r.appendChild(swatch(h, n, (L.color || '').toLowerCase() === h, () => { change(() => { L.color = h; ensureAmt(cat); }); renderControls(); }, 'satin'))); box.appendChild(r); restoreControlScrolls(); return;
+      E.SW[SWKEY[cat]].forEach(([n, h]) => r.appendChild(swatch(h, n, (L.color || '').toLowerCase() === h, () => { change(() => { L.color = h; ensureAmt(cat); }); renderControls(); }, 'satin'))); box.appendChild(r); box.appendChild(cname(L.color)); restoreControlScrolls(); return;
     }
     const b = el('button', 'secondary mk-small', L && L.amt ? 'Azzera ' + title.toLowerCase() : 'Applica ' + title.toLowerCase()); b.type = 'button';
     b.addEventListener('click', () => { change(() => { L.amt = L.amt ? 0 : DEFAULT_AMT[cat] || 40; }); renderControls(); }); box.appendChild(b);
@@ -807,7 +808,7 @@
           H.color = h; renderControls(); schedule();
         }, 'matte'));
       });
-      box.appendChild(r);
+      box.appendChild(r); { const hc = HAIR_COLORS.find(x => x[1].toLowerCase() === (H.color || '').toLowerCase()); box.appendChild(el('p', 'mk-colorname', 'Colore capelli: <b>' + esc(hc ? hc[0] : hexName(H.color || '#000000')) + '</b>')); }
       const w = el('label', 'mk-range', '<span>Intensità</span>');
       const i = el('input'); i.type = 'range'; i.min = 20; i.max = 90; i.value = H.amt || 60;
       const v = el('b', '', (H.amt || 60) + '%');
@@ -863,7 +864,7 @@
   function renderPaint(box) {
     box.appendChild(row('mk-ctl-head', el('b', '', 'Pittura su viso'), el('span', 'sub', esc(HINT.paint))));
     const r = el('div', 'mk-sw-row'); r.appendChild(el('span', 'mk-sw-label', 'Colore'));
-    E.SW.paint.forEach(([n, h]) => r.appendChild(swatch(h, n, !S.eraser && (S.brush.color || '#e02727') === h, () => { S.brush.color = h; S.eraser = false; renderControls(); }, 'satin'))); box.appendChild(r);
+    E.SW.paint.forEach(([n, h]) => r.appendChild(swatch(h, n, !S.eraser && (S.brush.color || '#e02727') === h, () => { S.brush.color = h; S.eraser = false; renderControls(); }, 'satin'))); box.appendChild(r); if (!S.eraser) box.appendChild(cname(S.brush.color || '#e02727'));
     const rg = (label, key, min, max, step, fmt) => { const w = el('label', 'mk-range', '<span>' + label + '</span>'); const i = el('input'); i.type = 'range'; i.min = min; i.max = max; i.step = step; i.value = S.brush[key]; i.addEventListener('input', () => { S.brush[key] = +i.value; v.textContent = fmt(+i.value); }); const v = el('b', '', fmt(S.brush[key])); w.appendChild(i); w.appendChild(v); return w; };
     box.appendChild(rg('Spessore', 'size', 0.006, 0.07, 0.001, v => Math.round(v * 1000) / 10 + '%'));
     box.appendChild(rg('Sfumatura', 'soft', 0, 1, 0.05, v => Math.round(v * 100) + '%'));

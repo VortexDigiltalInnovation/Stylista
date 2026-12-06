@@ -7,7 +7,7 @@
       'Nuova voce Aggiornamenti nel Profilo, con pulizia della cache in un tocco (i tuoi dati restano al sicuro).',
       'Trucco e Prova capi sono ora due sezioni separate, ciascuna con la sua scheda nella barra in basso; Trucco ha anche un accesso rapido da Oggi.',
       'Rimosso lo Specchio live (fotocamera in tempo reale): il trucco si prova su una tua foto.',
-      'Colori del trucco indicati con il nome tecnico (es. Rosa antico, Bordeaux, Champagne) al posto delle percentuali, nelle ricette e nelle palette.',
+      'Colori del trucco indicati con il nome tecnico (es. Rosa antico, Bordeaux, Champagne) al posto delle percentuali, in ricette, palette e nei controlli di labbra, occhi, guance, sopracciglia, capelli e pittura (il nome del colore scelto è sempre visibile).',
       'Schermata Trucco ottimizzata per smartphone: la foto è subito in alto e i pulsanti sono più grandi.'
     ] }
   ];

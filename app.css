@@ -79,3 +79,4 @@ body[data-persona="uomo"] .makeup-cta{display:none!important}
 #panel-makeup .makeup-palette-buttons,#panel-makeup .makeup-artist-buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #panel-makeup .makeup-palette-buttons button,#panel-makeup .makeup-artist-buttons button{min-height:50px;margin:0}
 #panel-makeup .mk-sw{min-width:44px;min-height:44px}
+.mk-colorname{margin:0 4px 8px;font-size:14px;color:var(--muted)}.mk-colorname b{color:var(--text);font-weight:600;letter-spacing:.02em}
