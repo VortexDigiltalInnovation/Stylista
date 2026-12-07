@@ -363,10 +363,36 @@
     let pHat = .5;
     if (evLevel==='sport') pHat = .9; else if (evHas(effectiveEvent,'cerimonia')) pHat = .25; else if (wh && (wh.cold || wh.rain)) pHat = .85; else if (wh && wh.warm) pHat = .7;
     if (hatPick && rand() < pHat) pieces.push(['Cappello', hatPick]);
+    // Motore outfit: vincoli rigidi (occasione, meteo, profilo), colori a coppie e rotazione. Sostituisce la scelta casuale pesata qui sopra.
+    let engineNote = '';
+    window.__stylistaDailyEngine = null;
+    if (window.StylistaOutfitEngine) {
+      try {
+        const E = window.StylistaOutfitEngine;
+        const wxE = wh ? { avgFeels: wh.avgT, rain: !!wh.rain, cold: !!wh.cold, hot: wh.avgT >= 26 } : null;
+        const typed = ((document.getElementById('homeOccasionInput') || {}).value || '').trim();
+        const r = E.generate({ wardrobe: wardrobe, profile: profile, chips: String(effectiveEvent).split('+'), occasion: typed, wx: wxE, n: 4 });
+        window.__stylistaDailyEngine = r;
+        document.dispatchEvent(new CustomEvent('stylista:daily-rendered'));
+        if (!r.outfits.length) {
+          body.innerHTML = '<p class="sub">Per «' + r.ctx.label + '» non ho capi adatti nel tuo armadio: guarda sotto cosa manca.</p>';
+          lastPieces = []; window.stylistaDailyPieceIds = [];
+          if (mkBox) mkBox.innerHTML = ''; if (mkBtn) mkBtn.style.display = 'none';
+          return;
+        }
+        const chosen = r.outfits[Math.abs(salt) % r.outfits.length];
+        const byIdE = new Map(wardrobe.map(i => [String(i.id), i]));
+        const roleOf = { top: 'Top', knit: 'Maglia', bottom: 'Bottom', outerwear: 'Outerwear', full_body: 'Capo unico', shoes: 'Scarpe', hat: 'Cappello', accessories: 'Accessorio' };
+        pieces.length = 0;
+        chosen.item_ids.forEach(id => { const it = byIdE.get(String(id)); if (it) pieces.push([roleOf[it.category] || 'Capo', it]); });
+        if (chosen.warnings && chosen.warnings.length) engineNote = '<p class="sub daily-warn">' + chosen.warnings.slice(0, 3).map(w => String(w).replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]))).join(' ') + '</p>';
+        try { E.logShown([chosen]); } catch (e2) {}
+      } catch (err) { console.warn('Motore outfit (Home): uso la selezione precedente', err); }
+    }
     if (!pieces.length) { body.innerHTML = '<p class="sub">Nessun capo utilizzabile nell\'armadio.</p>'; lastPieces=[]; if(mkBox)mkBox.innerHTML=''; if(mkBtn)mkBtn.style.display='none'; return; }
     lastPieces = pieces.map(([,it]) => it);
     window.stylistaDailyPieceIds = lastPieces.map(it => it.id);
-    let html = '<span class="daily-badge">'+window.stylistaIcon(ev.icon,14)+' '+ev.label+'</span>';
+    let html = '<span class="daily-badge">'+window.stylistaIcon(ev.icon,14)+' '+ev.label+'</span>' + engineNote;
     for (const [role, it] of pieces) {
       const name = (typeof escapeHtml === 'function') ? escapeHtml(it.sub_category || it.category || '-') : (it.sub_category || it.category || '-');
       const color = (typeof escapeHtml === 'function') ? escapeHtml(it.primary_color || '-') : (it.primary_color || '-');

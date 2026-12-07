@@ -277,6 +277,8 @@
       localStorage.setItem(LS_KEYS.WARDROBE, JSON.stringify(cleanMeta));
     }
 
+    window.stylistaPersistWardrobe = persistWardrobeMeta;
+
     function persistSavedOutfits() {
       localStorage.setItem(LS_KEYS.SAVED_OUTFITS, JSON.stringify(state.savedOutfits));
     }
@@ -3503,8 +3505,33 @@ Non includere scatole, grucce vuote o sfondi generici se non contengono un capo 
       for(const item of state.wardrobe)if(typeof item.id==='string'&&item.id.length>=8&&text.includes(item.id))text=text.split(item.id).join(item.sub_category||item.category||'capo');
       return text||fallback;
     }
+    // Valida e ripara qualunque outfit (anche quelli dell'AI) con i vincoli rigidi del motore. Se non ne resta nessuno, usa il motore.
+    function vetOutfitsForRender(outfits, ctx) {
+      const E = window.StylistaOutfitEngine;
+      if (!E || !Array.isArray(outfits)) return { outfits, note: '' };
+      if (outfits.length && outfits.every(o => /^Motore Stylista/.test(String(o && o.source || '')))) return { outfits, note: '' }; // già validati dal motore
+      try {
+        const occasion = (ctx && ctx.occasion) || (document.getElementById('occasionInput') || {}).value || '';
+        const wx = parseWeatherContext((ctx && ctx.weather) || '', (ctx && ctx.upcomingWeather) || '');
+        const base = { wardrobe: state.wardrobe, profile: state.profile, occasion, chips: '', wx };
+        const v = E.vet(outfits, base);
+        let note = '';
+        if (v.outfits.some(o => o.repaired)) note = 'Alcuni abbinamenti sono stati corretti automaticamente per rispettare occasione e meteo.';
+        if (!v.outfits.length && outfits.length) {
+          const r = E.generate(Object.assign({ n: 3 }, base));
+          window.__stylistaLastEngine = r;
+          return { outfits: r.outfits, note: 'Le proposte generate non rispettavano occasione o meteo: ho usato il motore locale.' };
+        }
+        return { outfits: v.outfits, note };
+      } catch (e) { console.warn('Validazione outfit', e); return { outfits, note: '' }; }
+    }
+
     function renderGeneratedOutfits(outfits,ctx={}){
+      const vetted = vetOutfitsForRender(outfits, ctx); outfits = vetted.outfits;
+      try { window.StylistaOutfitEngine && window.StylistaOutfitEngine.logShown(outfits); } catch (e) {}
       const results=document.getElementById('outfitResults');results.replaceChildren();
+      if (vetted.note) { const n = document.createElement('p'); n.className = 'sub vet-note'; n.textContent = vetted.note; results.append(n); }
+      { const eng = window.__stylistaLastEngine; if (eng && eng.fixes && eng.fixes.length) { const n = document.createElement('p'); n.className = 'sub vet-note'; n.textContent = eng.fixes.length + ' capi avevano dati incoerenti e li ho corretti automaticamente: controlla in Impostazioni → Controlla dati.'; results.append(n); } }
       const byId=Object.fromEntries(state.wardrobe.map(item=>[item.id,item]));
       const el=(tag,text,className)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(className)node.className=className;return node;};
       const shopOcc=ctx.occasion||(document.getElementById('occasionInput')||{}).value||'';let shopCards=0;
@@ -3559,7 +3586,9 @@ Non includere scatole, grucce vuote o sfondi generici se non contengono un capo 
         results.append(card);
       });
       try{
-        if(!shopCards&&window.stylistaRenderGapSummary){const gapSummary=window.stylistaRenderGapSummary(shopOcc);if(gapSummary)results.prepend(gapSummary);}
+        const eng=window.__stylistaLastEngine;
+        if(eng&&window.stylistaRenderEngineGaps){const gb=window.stylistaRenderEngineGaps(eng.gaps,eng.ctx&&eng.ctx.label,shopOcc);if(gb)results.prepend(gb);}
+        else if(!shopCards&&window.stylistaRenderGapSummary){const gapSummary=window.stylistaRenderGapSummary(shopOcc);if(gapSummary)results.prepend(gapSummary);}
       }catch(e){console.warn('Riepilogo lacune',e);}
     }
 
@@ -3749,6 +3778,24 @@ Restituisci un JSON con:
     }
 
     function buildLocalOutfits(eligible, occasion, weather, upcomingWeather) {
+      const E = window.StylistaOutfitEngine;
+      if (E) {
+        try {
+          const wx = parseWeatherContext(weather, upcomingWeather);
+          const r = E.generate({ wardrobe: eligible, profile: state.profile, occasion, chips: '', wx, n: 3 });
+          window.__stylistaLastEngine = r;
+          const bit = wx.avgFeels != null ? ' · ~' + wx.avgFeels + '°C' : (wx.rain ? ' · pioggia' : '');
+          return {
+            outfits: r.outfits,
+            summary: r.outfits.length ? (r.compromise ? 'Nessun capo pienamente adatto a «' + r.ctx.label + '»: soluzione di ripiego' : 'Proposte per «' + r.ctx.label + '»') + bit : 'Nessun outfit adatto a «' + r.ctx.label + '» con i capi che hai',
+            source: 'local', weather: wx, engine: r
+          };
+        } catch (e) { console.warn('Motore outfit: uso il generatore precedente', e); }
+      }
+      return buildLocalOutfitsLegacy(eligible, occasion, weather, upcomingWeather);
+    }
+
+    function buildLocalOutfitsLegacy(eligible, occasion, weather, upcomingWeather) {
       const thread = (window.stylistaGetThread && window.stylistaGetThread({ occasion: occasion || '' })) || {};
       const wx = parseWeatherContext(weather, upcomingWeather);
       const det = (window.stylistaDetectDressCode && window.stylistaDetectDressCode(occasion || '')) || { floor: 1, target: 3, ceiling: 5, id: 'casual', known: false };
@@ -3977,6 +4024,15 @@ document.getElementById('generateOutfitBtn').addEventListener('click', async () 
           setStatus(statusEl, localPack.summary + ' (' + localPack.outfits.length + ' outfit).', 'ok');
         }
 
+        // Il motore dice che con questi capi non esiste un outfit adatto: l'AI non può inventarli. Mostro cosa manca.
+        if (localPack.engine && !(localPack.outfits && localPack.outfits.length) && window.__stylistaForceAi !== true) {
+          const ctxNone = { occasion, weather, upcomingWeather };
+          state.lastGeneratedOutfits = []; state.lastOutfitContext = ctxNone;
+          renderGeneratedOutfits([], ctxNone);
+          setStatus(statusEl, localPack.summary + '.', 'err');
+          return;
+        }
+
         // 2) AI automatica e silenziosa se pronta (niente permessi extra)
         const wantAi = window.__stylistaForceAi === true; window.__stylistaForceAi = false;
         if (!wantAi && localPack.outfits && localPack.outfits.length) {
@@ -3992,7 +4048,8 @@ document.getElementById('generateOutfitBtn').addEventListener('click', async () 
 
         setStatus(statusEl, (localPack.outfits && localPack.outfits.length ? 'Raffinamento automatico AI…' : 'Generazione AI in corso…'));
 
-        const compactWardrobe = window.stylistaFormalFilter(eligibleWardrobe, window.stylistaOccasionLevel(occasion)).map(({ imageDataUrl, imageId, ...rest }) => rest);
+        const effW = window.StylistaOutfitEngine ? window.StylistaOutfitEngine.effectiveWardrobe(eligibleWardrobe, state.profile).filter(i => !i._e.excluded) : eligibleWardrobe;
+        const compactWardrobe = window.stylistaFormalFilter(effW, window.stylistaOccasionLevel(occasion)).map(({ imageDataUrl, imageId, _e, locks, ...rest }) => rest);
         const schema = {
           type: 'OBJECT',
           properties: {
@@ -4062,7 +4119,7 @@ ${window.stylistaShoppingPrompt ? window.stylistaShoppingPrompt(occasion) : ''}
         const result = await generateOutfitsWithFreeCollab({
           prompt,
           responseSchema: schema,
-          validIds: window.stylistaFormalFilter(eligibleWardrobe, window.stylistaOccasionLevel(occasion)).map(i => i.id),
+          validIds: window.stylistaFormalFilter(effW, window.stylistaOccasionLevel(occasion)).map(i => i.id),
           stageLabel: 'Proposte Outfit',
           onProgress: (msg) => setStatus(statusEl, msg)
         });

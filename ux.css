@@ -89,3 +89,10 @@
 #panel-fitting.st-collapsed .st-dock,#panel-fitting.st-collapsed .st-zones,#panel-fitting.st-collapsed #stTray{display:none!important}
 #panel-fitting.st-collapsed .st-view,#panel-fitting.st-collapsed.has-photo .st-view{aspect-ratio:auto!important;height:min(68dvh,640px)!important;max-height:min(68dvh,640px)!important}
 #mkEditor .mk-hair-actions{display:flex;flex-wrap:wrap;gap:8px}#mkEditor .mk-hair-actions button{flex:1 1 40%;min-height:44px}
+
+/* Motore outfit: lacune, controlla dati, avvisi */
+.data-row{border:1px solid rgba(120,110,95,.25);border-radius:12px;padding:12px;margin:10px 0}
+.data-row.is-warn{border-color:#b7791f}
+.data-row .row-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.gap-list{margin:8px 0 0;padding-left:18px}.gap-list li.is-optional{opacity:.75}
+.vet-note,.daily-warn{font-size:.92em}

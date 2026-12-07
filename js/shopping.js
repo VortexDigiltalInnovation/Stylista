@@ -7,6 +7,7 @@
   const S = window.StylistaStandards, D = window.StylistaDressCode;
   const norm = S.norm;
   const LS_KEY = 'stylista_wishlist_v1';
+  const MODE_KEY = 'stylista_shopping_mode'; // l'interruttore ora viene ricordato tra le sessioni
   const st = () => (typeof state !== 'undefined' ? state : { wardrobe: [], profile: null });
   const persona = () => (document.body.dataset.persona || (st().profile && st().profile.gender) || 'uomo') === 'donna' ? 'donna' : 'uomo';
   let on = false; // «Solo il mio armadio» è l'impostazione predefinita e non viene ricordata: si attiva solo su richiesta
@@ -51,6 +52,7 @@
     shoesSmart:   { leaf: 'Mocassini (Loafers, driving shoes)', test: it => C(it) === 'shoes' },
     tie:          { leaf: 'Cravatta', test: it => /cravatta/.test(N(it)) },
     bowtie:       { leaf: 'Papillon', test: it => /papillon/.test(N(it)) },
+    rainOuter:    { leaf: 'Impermeabile (mackintosh)', test: it => C(it) === 'outerwear' && /impermeabile|mackintosh|cerata|k way|antipioggia|trench/.test(N(it)) },
     outerWarm:    { leaf: 'Cappotto monopetto o doppiopetto', test: (it, ctx) => C(it) === 'outerwear' && (Number(it.warmth_level) || 3) >= Math.max(1, (ctx.level || 4) - 1) }
   };
 
@@ -151,6 +153,7 @@
     shoesSmart:   { term: () => 'Mocassini scamosciati', color: () => 'testa di moro', material: () => 'camoscio' },
     tie:          { term: () => 'Cravatta', color: ctx => pick(SEASON.accent, ctx, 'blu notte'), material: () => 'seta' },
     bowtie:       { term: ctx => ctx.det.id === 'white_tie' ? 'Papillon bianco' : 'Papillon', color: ctx => ctx.det.id === 'white_tie' ? 'bianco' : 'nero', material: ctx => ctx.det.id === 'white_tie' ? 'piqué di cotone' : 'seta' },
+    rainOuter:    { term: () => 'Impermeabile', color: ctx => pick(SEASON.neutral, ctx, 'blu navy'), material: () => 'tessuto tecnico impermeabile' },
     outerWarm:    { term: ctx => (ctx.level >= 5 ? 'Piumino' : (['white_tie', 'black_tie', 'formal', 'cocktail'].includes(ctx.det.id) ? 'Cappotto monopetto' : 'Trench imbottito')), color: ctx => pick(SEASON.neutral, ctx, 'blu navy'), material: ctx => ctx.level >= 5 ? 'imbottitura leggera' : 'lana' }
   };
 
@@ -185,7 +188,7 @@
   }
   function analyze(det, opts) {
     const ctx = makeCtx(det, opts);
-    const owned = (st().wardrobe || []).filter(usable);
+    const owned = (opts.wardrobe || st().wardrobe || []).filter(it => usable(it) && !(it._e && it._e.excluded));
     const out = { det, per: ctx.per, season: ctx.season, gaps: [], optional: [], complete: true, skipped: false };
     if (['casual', 'sport'].includes(det.id)) { out.skipped = true; return out; } // mai acquisti per i codici informali
     const have = id => owned.some(it => D.itemFits(it, det) && M[id].test(it, ctx));
@@ -313,6 +316,29 @@
     return card;
   }
   // Riepilogo delle lacune per un'occasione (usato in Home e sopra i risultati AI)
+  // Lacune calcolate dal motore outfit. Il messaggio «cosa manca» si vede sempre; le schede con la specifica di ricerca solo con «Personal shopper».
+  function renderEngineGaps(rep, label, occasion) {
+    const gaps = (rep && rep.gaps) || [], opt = (rep && rep.optional) || [];
+    if (!gaps.length && !opt.length) return null;
+    const box = el('section', 'gap-box'); box.setAttribute('aria-label', 'Cosa ti manca');
+    box.appendChild(el('div', 'gap-head')).appendChild(el('span', 'ui-kicker', on ? 'Personal shopper' : 'Cosa ti manca'));
+    if (gaps.length) box.appendChild(el('h3', 'gap-heading', 'Cosa manca per «' + (label || 'questa occasione') + '»'));
+    if (on) {
+      if (gaps.length) box.appendChild(el('p', 'sub', 'Prima ho cercato tra i tuoi capi: questi sono i pezzi che non hai.'));
+      gaps.slice(0, 3).forEach(g => box.appendChild(renderMissingCard(g, { kind: 'gap', occasion })));
+      if (opt.length) { const d = el('details', 'gap-optional'); d.appendChild(el('summary', '', 'Per completare il look (facoltativo)')); opt.slice(0, 2).forEach(g => d.appendChild(renderMissingCard(g, { kind: 'optional', occasion }))); box.appendChild(d); }
+      return box;
+    }
+    const ul = el('ul', 'gap-list');
+    gaps.slice(0, 4).forEach(g => ul.appendChild(el('li', '', g.sub_category + (g.style_reason ? ' — ' + String(g.style_reason).split(' (')[0] : ''))));
+    opt.slice(0, 2).forEach(g => ul.appendChild(el('li', 'is-optional', g.sub_category + ' (facoltativo)')));
+    box.appendChild(ul);
+    const btn = el('button', 'secondary gap-reveal', 'Mostra cosa cercare'); btn.type = 'button';
+    btn.addEventListener('click', () => { setOn(true); const nb = renderEngineGaps(rep, label, occasion); if (nb && box.parentNode) box.replaceWith(nb); });
+    box.appendChild(btn);
+    return box;
+  }
+
   function renderGapSummary(det, opts) {
     opts = opts || {};
     const an = opts.analysis || analyze(det, opts);
@@ -341,6 +367,8 @@
   let lastSig = '';
   function refreshDaily(force) {
     const host = document.getElementById('dailyGapBox'); if (!host) return;
+    const de = window.__stylistaDailyEngine;
+    if (de && de.gaps) { const gb = renderEngineGaps(de.gaps, de.ctx && de.ctx.label, de.ctx && de.ctx.label); host.replaceChildren(...(gb ? [gb] : [])); lastSig = ''; return; }
     if (!on) { if (host.children.length) host.replaceChildren(); lastSig = ''; return; }
     const c = dailyContext(); const det = detectFrom(c.text, c.chip);
     const an = analyze(det);
@@ -455,14 +483,16 @@
   /* ---------- Avvio ---------- */
   function init() {
     const t = document.getElementById('shoppingModeToggle');
-    if (t && !t.dataset.bound) { t.dataset.bound = '1'; t.checked = false; t.addEventListener('change', () => setOn(t.checked)); }
-    buildWishlistPanel(); setOn(false);
+    let saved = false; try { saved = localStorage.getItem(MODE_KEY) === '1'; } catch (e) {}
+    if (t && !t.dataset.bound) { t.dataset.bound = '1'; t.checked = saved; t.addEventListener('change', () => { setOn(t.checked); try { localStorage.setItem(MODE_KEY, t.checked ? '1' : '0'); } catch (e) {} }); }
+    buildWishlistPanel(); setOn(saved);
   }
   document.addEventListener('stylista:daily-rendered', () => refreshDaily());
   document.addEventListener('wardrobe:navigate', () => { buildWishlistPanel(); });
   init();
 
   window.stylistaShoppingEnabled = () => on;
+  window.stylistaRenderEngineGaps = renderEngineGaps;
   window.stylistaShoppingPrompt = promptFor;
   window.stylistaMissingItemSchema = schemaObj;
   window.stylistaShoppingChatRule = chatRule;

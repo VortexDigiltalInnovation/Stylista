@@ -1,8 +1,15 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '3.9.9';
+  const VERSION = '4.0.0';
   const LOG = [
+    { v: '4.0.0', date: '7 dicembre 2026', items: [
+      'Outfit: nuovo motore con vincoli rigidi. Un capo non adatto all\u2019occasione o al meteo (la tuta a una cerimonia, i sandali con la pioggia) non entra più nelle proposte.',
+      'Outfit: colori valutati a coppie (oltre all\u2019armocromia), calore dei capi in clo e rotazione per non riproporre sempre gli stessi capi.',
+      'Correzione automatica: gli outfit dell\u2019AI e l\u2019outfit del giorno vengono controllati e riparati; se non si può, lo dice invece di proporre un ripiego in silenzio.',
+      'Lacune: se manca un capo essenziale lo scrive sempre. L\u2019interruttore «suggerimenti d\u2019acquisto» ora viene ricordato e governa solo le schede con cosa cercare.',
+      'Impostazioni → Controlla dati: tag incoerenti corretti a runtime; puoi confermare la correzione o tenere il tuo valore.'
+    ] },
     { v: '3.9.9', date: '7 dicembre 2026', items: [
       'Capelli: cambiando taglio la foto torna all\u2019originale e il nuovo taglio parte sempre dalla foto originale, non dal precedente. Il risultato è un\u2019anteprima: «Accetta taglio» la conferma, «Foto originale» annulla.',
       'Prova capi: nuovo pulsante «Allarga foto / Mostra capi» per chiudere i menù e vedere la foto grande, come nel Trucco.',
