@@ -4,6 +4,10 @@
   const VERSION = '3.9.8';
   const LOG = [
     { v: '3.9.8', date: '7 dicembre 2026', items: [
+      'Capelli: catalogo ampliato a 120 tagli e acconciature in 7 gruppi (Lunghi, Medi, Corti, Frange, Raccolti, Onde e ricci, Uomo), con nomi italiani dei cataloghi professionali e una miniatura per riconoscere subito il taglio.',
+      'Il pulsante «Applica taglio AI» resta visibile in fondo al pannello mentre scorri i tagli.'
+    ] },
+    { v: '3.9.7', date: '7 dicembre 2026', items: [
       'Trucco su foto: l\u2019editor ora occupa tutto lo schermo, con la foto grande in alto e i controlli ancorati in basso sopra la barra delle categorie.',
       'Tinta capelli: il colore ora segue davvero i capelli (niente più macchie sulla fronte) e non viene più sovrapposto a un taglio già generato dall\u2019AI.',
       'Taglio AI: richiesta esplicita di non alzare l\u2019attaccatura dei capelli né scoprire più fronte.',
