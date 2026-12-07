@@ -1,8 +1,13 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '3.9.8';
+  const VERSION = '3.9.9';
   const LOG = [
+    { v: '3.9.9', date: '7 dicembre 2026', items: [
+      'Capelli: cambiando taglio la foto torna all\u2019originale e il nuovo taglio parte sempre dalla foto originale, non dal precedente. Il risultato è un\u2019anteprima: «Accetta taglio» la conferma, «Foto originale» annulla.',
+      'Prova capi: nuovo pulsante «Allarga foto / Mostra capi» per chiudere i menù e vedere la foto grande, come nel Trucco.',
+      'Prova capi: corretta la barra di conferma (✓ / ✕), che non compariva dopo una singola generazione; ora si vede solo quando c\u2019è qualcosa da confermare o annullare.'
+    ] },
     { v: '3.9.8', date: '7 dicembre 2026', items: [
       'Capelli: catalogo ampliato a 120 tagli e acconciature in 7 gruppi (Lunghi, Medi, Corti, Frange, Raccolti, Onde e ricci, Uomo), con nomi italiani dei cataloghi professionali e una miniatura per riconoscere subito il taglio.',
       'Il pulsante «Applica taglio AI» resta visibile in fondo al pannello mentre scorri i tagli.'

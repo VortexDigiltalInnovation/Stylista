@@ -348,9 +348,10 @@
     applyViewTransform();
   }
   function drawBefore() {
-    const c = $('mkBefore'), x = c.getContext('2d'), p = S.pts, xs = [p[234].x, p[454].x], ys = [p[10].y, p[152].y];
+    const vb = (S.hairState === 'preview' && S.hairBase) ? S.hairBase : S;
+    const c = $('mkBefore'), x = c.getContext('2d'), p = vb.pts, xs = [p[234].x, p[454].x], ys = [p[10].y, p[152].y];
     const cx = (xs[0] + xs[1]) / 2, cy = (ys[0] + ys[1]) / 2, sz = Math.max(Math.abs(xs[1] - xs[0]), Math.abs(ys[1] - ys[0])) * 1.25;
-    x.clearRect(0, 0, 120, 120); x.drawImage(S.src, cx - sz / 2, cy - sz / 2, sz, sz, 0, 0, 120, 120);
+    x.clearRect(0, 0, 120, 120); x.drawImage(vb.src, cx - sz / 2, cy - sz / 2, sz, sz, 0, 0, 120, 120);
   }
   function renderOrigOverlay() { const c = $('mkOrigOverlay'); c.width = S.prev.width; c.height = S.prev.height; c.getContext('2d').drawImage(S.prev, 0, 0); applySplit(); }
   function applySplit() {
@@ -576,6 +577,24 @@
   ];
 
 
+  /* Anteprima taglio: si parte sempre dalla foto originale; «Accetta» la rende definitiva */
+  const HAIR_SNAP_KEYS = ['src', 'pts', 'an', 'engine', 'W', 'H', 'k', 'prev', 'ptsP'];
+  function hairSnapshot() { const o = {}; HAIR_SNAP_KEYS.forEach(k => { o[k] = S[k]; }); return o; }
+  function hairRestore(silent) {
+    if (!S.hairBase) return;
+    const keepLook = S.look, keepStrength = S.strength, keepAdjust = S.adjust;
+    Object.assign(S, S.hairBase); S.hairBase = null; S.hairState = null;
+    if (S.hair) S.hair.baked = false;
+    S.look = keepLook; S.strength = keepStrength; S.adjust = keepAdjust;
+    try { layoutStage(); drawBefore(); renderOrigOverlay(); renderAnalysis(); refreshTop(); renderControls(); renderPreview(); schedule(); } catch (e) {}
+    if (!silent) { status('Foto originale ripristinata.'); toast('Foto originale ripristinata'); }
+  }
+  function hairAccept() {
+    S.hairBase = null; S.hairState = null;
+    try { drawBefore(); renderControls(); } catch (e) {}
+    status('Taglio accettato. Ora puoi continuare con il trucco o salvare.'); toast('Taglio accettato');
+  }
+
   /* Applica taglio capelli via Gemini Image (proxy condiviso o chiave personale) */
   async function applyHaircutViaAI() {
     const H = S.hair || {};
@@ -589,6 +608,7 @@
       status('Carica prima una foto.');
       return;
     }
+    if (S.hairState === 'preview' && S.hairBase) hairRestore(true); // il nuovo taglio parte dalla foto originale, non dal precedente
     let key = '';
     try {
       const inp = document.getElementById('apiKeyInput');
@@ -756,7 +776,11 @@
       const blob = await (await fetch(resultUrl)).blob();
       const file = new File([blob], 'haircut.jpg', { type: out.mime || 'image/jpeg' });
       const keepHair = JSON.parse(JSON.stringify(H));
+      const base = hairSnapshot(), keepLook = S.look, keepStrength = S.strength, keepAdjust = S.adjust;
       await openPhoto(file);
+      if (S.src === base.src) { status('Il taglio generato non mostra un viso riconoscibile: riprova o scegli un altro taglio.'); toast('Taglio non applicato'); return; }
+      S.hairBase = base; S.hairState = 'preview';
+      S.look = keepLook; S.strength = keepStrength; S.adjust = keepAdjust;
       if (S.hair) {
         S.hair.selectedId = keepHair.selectedId;
         S.hair.tab = keepHair.tab;
@@ -765,8 +789,9 @@
         S.hair.amt = keepHair.amt;
         S.hair.baked = true; // il colore è già nell'immagine generata: niente tinta locale sopra
       }
-      status('Taglio applicato' + (preset ? ': ' + preset.name : '') + (colorName ? ' · ' + colorName : '') + '.');
-      toast('Taglio applicato');
+      status('Anteprima' + (preset ? ': ' + preset.name : '') + (colorName ? ' · ' + colorName : '') + '. Accetta il taglio o torna alla foto originale.');
+      toast('Anteprima taglio pronta');
+      try { drawBefore(); schedule(); } catch (e) {}
       try { renderControls(); } catch (e) {}
     } catch (e) {
       const msg = (e && e.message) ? e.message : 'errore';
@@ -818,8 +843,9 @@
       card.innerHTML = (HC ? '<span class="hc-th">' + HC.thumb(p) + '</span>' : '') + '<b>' + esc(p.name) + '</b><small>' + esc(p.desc) + '</small>' + (on ? '<span class="mk-hair-check" aria-hidden="true">✓</span>' : '');
       card.title = p.name + ' — ' + p.desc;
       card.addEventListener('click', () => {
+        if (S.hairState === 'preview' && H.selectedId !== p.id) hairRestore(true); // cambio taglio: la foto torna all'originale
         H.selectedId = p.id; H.variant = 0;
-        status(p.name + ' — premi Applica AI');
+        status(p.name + ' — premi Applica taglio AI');
         renderControls(); schedule();
       });
       strip.appendChild(card);
@@ -843,7 +869,8 @@
     }
 
     const actions = el('div', 'mk-hair-actions');
-    const ok = el('button', 'primary mk-small', 'Applica taglio AI');
+    const preview = S.hairState === 'preview' && !!S.hairBase;
+    const ok = el('button', (preview ? 'secondary' : 'primary') + ' mk-small', preview ? 'Rigenera' : 'Applica taglio AI');
     ok.type = 'button';
     ok.addEventListener('click', async () => {
       if (!H.selectedId) { status('Scegli uno stile.'); toast('Scegli uno stile'); return; }
@@ -852,6 +879,13 @@
       if (H.mode === 'tinta') schedule();
       await applyHaircutViaAI();
     });
+    if (preview) {
+      const acc = el('button', 'primary mk-small', '✓ Accetta taglio'); acc.type = 'button'; acc.id = 'mkHairAccept';
+      acc.addEventListener('click', hairAccept);
+      const rev = el('button', 'secondary mk-small', 'Foto originale'); rev.type = 'button'; rev.id = 'mkHairRevert';
+      rev.addEventListener('click', () => hairRestore(false));
+      actions.appendChild(acc); actions.appendChild(rev);
+    }
     actions.appendChild(ok);
     box.appendChild(actions);
     box.appendChild(el('p', 'sub', 'Taglio reale via proxy AI. La tinta locale è solo anteprima.'));

@@ -67,14 +67,22 @@
     if (intro) intro.insertAdjacentElement('afterend', sub);
     function sync() { if (!st) return; sub.textContent = st.textContent; sub.className = 'sub st-subtitle ' + (st.className || ''); }
     if (st) { new MutationObserver(sync).observe(st, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['class'] }); sync(); }
-    /* barra inferiore: solo conferma/annulla, e solo quando c'è qualcosa da confermare */
-    function idle() {
-      var tray = $('stTray'), ver = $('stVer');
-      var trayOn = tray && !tray.hidden && tray.children.length > 0, verOn = ver && !ver.hidden;
-      if (bar) bar.classList.toggle('ux-idle', !(trayOn || verOn));
+    /* barra inferiore: la mostra/nasconde render() di app.js (solo se c'è qualcosa da confermare o annullare) */
+    /* pulsante «comprimi menù / allarga foto», come nel Trucco */
+    var stage = panel.querySelector('.st-stage'), dock = panel.querySelector('.st-dock');
+    if (stage && dock && !$('stCollapse')) {
+      var hb = document.createElement('button'); hb.type = 'button'; hb.id = 'stCollapse'; hb.className = 'st-collapse'; hb.setAttribute('aria-expanded', 'true');
+      hb.innerHTML = '<span class="st-collapse-ico" aria-hidden="true"></span><span class="st-collapse-tx">Allarga foto</span>';
+      stage.insertAdjacentElement('afterend', hb);
+      var setC = function (on) {
+        panel.classList.toggle('st-collapsed', on); hb.setAttribute('aria-expanded', on ? 'false' : 'true');
+        hb.querySelector('.st-collapse-tx').textContent = on ? 'Mostra capi' : 'Allarga foto';
+        try { sessionStorage.setItem('stylista_fit_collapsed', on ? '1' : '0'); } catch (e) {}
+      };
+      hb.addEventListener('click', function () { setC(!panel.classList.contains('st-collapsed')); });
+      var was = false; try { was = sessionStorage.getItem('stylista_fit_collapsed') === '1'; } catch (e) {}
+      setC(was);
     }
-    ['stTray', 'stVer'].forEach(function (id) { var el = $(id); if (el) new MutationObserver(idle).observe(el, { childList: true, attributes: true, attributeFilter: ['hidden'] }); });
-    idle();
     /* foto caricata: anteprima compatta, più spazio ai capi */
     var ph = $('stPhoto');
     function photo() { panel.classList.toggle('has-photo', !!(ph && !ph.hidden && ph.getAttribute('src'))); }

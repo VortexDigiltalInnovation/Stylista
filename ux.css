@@ -81,3 +81,11 @@
 #mkControls .mk-hair-tabs .mk-pill{flex:0 0 auto}
 .mk-hair-presets .mk-look.on .hc-svg{filter:drop-shadow(0 0 0 var(--gold-line))}
 #mkEditor .mk-hair-actions{position:sticky;bottom:0;z-index:2;background:var(--surface);padding:8px 0 6px;margin-top:6px}
+
+/* Prova capi: comprimi i menù e allarga la foto */
+.st-collapse{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:36px;margin:0;padding:6px 10px;background:transparent;border:0;border-top:1px solid var(--border);border-bottom:1px solid var(--border);color:inherit;font:500 .68rem 'Jost',sans-serif;letter-spacing:.12em;text-transform:uppercase;cursor:pointer}
+.st-collapse-ico{width:8px;height:8px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(-135deg) translate(-2px,-2px)}
+.st-collapse[aria-expanded="false"] .st-collapse-ico{transform:rotate(45deg) translate(-2px,-2px)}
+#panel-fitting.st-collapsed .st-dock,#panel-fitting.st-collapsed .st-zones,#panel-fitting.st-collapsed #stTray{display:none!important}
+#panel-fitting.st-collapsed .st-view,#panel-fitting.st-collapsed.has-photo .st-view{aspect-ratio:auto!important;height:min(68dvh,640px)!important;max-height:min(68dvh,640px)!important}
+#mkEditor .mk-hair-actions{display:flex;flex-wrap:wrap;gap:8px}#mkEditor .mk-hair-actions button{flex:1 1 40%;min-height:44px}
