@@ -158,6 +158,8 @@
       const detCanvas = Math.max(big.width, big.height) > MAX_DET ? scaledCopy(big, MAX_DET / Math.max(big.width, big.height)) : big;
       const det = await E.detect(detCanvas, status);
       let canvas = big, pts = E.toPixels(det.landmarks, big.width, big.height), cropped = false;
+      { const xs = pts.map(q => q.x), ys = pts.map(q => q.y), bw = Math.max.apply(null, xs) - Math.min.apply(null, xs), bh = Math.max.apply(null, ys) - Math.min.apply(null, ys);
+        if (!isFinite(bw) || bw < big.width * .04 || bh < big.height * .04 || Math.min.apply(null, xs) < -big.width * .3 || Math.max.apply(null, xs) > big.width * 1.3 || Math.min.apply(null, ys) < -big.height * .3 || Math.max.apply(null, ys) > big.height * 1.3) { const er = new Error('Nessun viso trovato'); throw er; } }
       const cr = cropAroundFace(big, pts); if (cr) { canvas = cr.canvas; pts = cr.pts; cropped = true; }
       const longSide = Math.max(canvas.width, canvas.height);
       if (longSide > MAX_FULL) { const k = MAX_FULL / longSide; canvas = scaledCopy(canvas, k); pts = pts.map(p => ({ x: p.x * k, y: p.y * k })); }

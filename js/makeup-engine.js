@@ -122,10 +122,15 @@
           const m = await initMesh(onStatus);
           let l = null;
           // Dopo un cambio di dimensione il risultato può arrivare in ritardo: attendo e, se serve, riprovo una volta
-          for (let attempt = 0; attempt < (opt.fast ? 1 : 2) && !l; attempt++) {
+          // Su telefono il primo invio compila il modello e può impiegare diversi secondi: attendo fino a ~20 s finché il motore non è «caldo»,
+          // così un risultato in ritardo non viene scambiato per quello del tentativo successivo (landmark spostati → trucco e «Prima» fuori posto).
+          const cold = !m.warm, maxW = cold ? 500 : (opt.fast ? 30 : 50);
+          for (let attempt = 0; attempt < (opt.fast && !cold ? 1 : 2) && !l; attempt++) {
             m.result = null; await m.fm.send({ image: canvas });
-            for (let w = 0; w < (opt.fast ? 30 : 50) && !m.result; w++) await new Promise(r => setTimeout(r, 40));
+            for (let w = 0; w < maxW && !m.result; w++) await new Promise(r => setTimeout(r, 40));
+            if (m.result) m.warm = true;
             l = m.result && m.result.multiFaceLandmarks && m.result.multiFaceLandmarks[0];
+            if (!l) { await new Promise(r => setTimeout(r, 700)); m.result = null; }
           }
           if (l && l.length >= 468) { rememberEngine('mesh'); return { landmarks: l, engine: 'FaceMesh locale' }; }
           lastErr = new Error('Nessun viso trovato'); noFace = true;
