@@ -150,3 +150,19 @@
 #panel-updates .upd-entry{margin:0 0 10px}
 #panel-updates .upd-entry h4{font:500 var(--h-title)/1.2 var(--font-display);margin:6px 0 4px}
 #dailyOutfitCard #homeAiIdeas{background:transparent;color:var(--text);border:1px solid var(--text)}
+/* dove comprare */
+.mks h4{font:500 var(--h-title)/1.2 var(--font-display);margin:6px 0}
+.mks .mk-pills{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.mks .mk-pill{flex:1 0 auto}
+.mks-hint{margin:6px 0!important;color:var(--muted)}
+.mks-list{list-style:none;margin:0;padding:0}
+.mks-list li{display:flex;flex-direction:column;gap:6px;padding:10px 0;border-top:1px solid var(--hair)}
+.mks-list li b{display:block;font:600 .64rem/1 var(--font-body);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:3px}
+.mks-list li span{font-size:.9rem;line-height:1.3}
+.mks-links{display:flex;gap:6px;flex-wrap:wrap}
+.mks-links a{flex:1 1 auto;text-align:center;min-height:36px;display:flex;align-items:center;justify-content:center;padding:6px 10px;border:1px solid var(--text);color:var(--text);text-decoration:none;font:500 .62rem/1 var(--font-body);letter-spacing:.1em;text-transform:uppercase}
+.mkp-buy,.mk-buy{border-top:1px solid var(--hair);margin:8px 0}
+.mkp-buy>summary,.mk-buy>summary{min-height:40px;display:flex;align-items:center;font-size:.68rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);cursor:pointer}
+/* chip occasione: scorrono davvero e restano nella scheda */
+#dailyOutfitCard{overflow:hidden}
+#dailyOutfitCard #eventChips{overflow-x:auto!important;overflow-y:hidden!important;-webkit-overflow-scrolling:touch;touch-action:pan-x;overscroll-behavior-x:contain;scroll-snap-type:x proximity;max-width:none;width:auto;box-sizing:border-box}
+#dailyOutfitCard #eventChips .event-chip{scroll-snap-align:start}

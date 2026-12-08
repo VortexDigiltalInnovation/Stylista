@@ -1,8 +1,12 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.1.1';
+  const VERSION = '4.1.2';
   const LOG = [
+    { v: '4.1.2', date: '8 dicembre 2026', items: [
+      'Trucco: nuova sezione «Dove comprare». Dal look scelto (colori e finish) ricava i prodotti e li cerca per fascia: accessibile, profumeria, professionale.',
+      'Home: le occasioni (Auto, Giorno, Sera\u2026) ora scorrono con il dito e restano dentro la scheda.'
+    ] },
     { v: '4.1.1', date: '8 dicembre 2026', items: [
       'Meno ripetizioni in tutta l\u2019app: stesse informazioni mostrate una volta sola (occasione, meteo, versione, titoli e introduzioni).',
       'Home: il «perché» del look (meteo, avvisi, note) è raccolto in un solo riquadro ripiegabile.',

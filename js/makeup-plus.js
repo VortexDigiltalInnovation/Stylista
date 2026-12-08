@@ -42,6 +42,17 @@
       'Fine: un velo di cipria sulla zona T, spray fissante se la giornata è lunga.'
     ];
   }
+  var PX = { nude: { lips: '#c9857a', blush: '#f0a48a', shadow: '#e2c9a0', s2: '#a97c50' }, rose: { lips: '#e0788f', blush: '#e98aa0', shadow: '#d8a38e', s2: '#a8707a' }, peach: { lips: '#e99a80', blush: '#f0a48a', shadow: '#e2c9a0', s2: '#c4784a' }, plum: { lips: '#6b2a50', blush: '#b9708b', shadow: '#6a3f5c', s2: '#2e1a34' } };
+  function lookFor(b) {
+    var E = window.StylistaMakeupEngine; if (!E || !E.defaultLook) return null;
+    var l = E.defaultLook(), p = PX[b.palette] || PX.nude, k = { bold: 1, signature: .85, soft: .65, minimal: .45 }[b.strength] || .7, strong = b.strength === 'bold' || b.strength === 'signature';
+    l.base.amt = 40; l.concealer.amt = 30; l.blush = { amt: Math.round(45 * k), color: p.blush };
+    l.lips = Object.assign(l.lips, { amt: Math.round(70 * k), color: p.lips, finish: b.strength === 'bold' ? 'satin' : 'gloss' });
+    l.shadow = Object.assign(l.shadow, { amt: Math.round(60 * k), color: p.shadow, color2: p.s2, mode: strong ? 'two' : 'solid', finish: strong ? 'shimmer' : 'matte' });
+    l.liner = Object.assign(l.liner, { amt: strong ? 60 : 0 }); l.lashes = Object.assign(l.lashes, { amt: Math.round(60 * k), style: strong ? 'volume' : 'natural' }); l.brows.amt = 40;
+    if (strong) { l.contour.amt = 30; l.highlight.amt = 35; }
+    return l;
+  }
   function card(b, wx, compact) {
     var sw = (PAL[b.palette] || PAL.nude).sw.map(function (c) { return '<i style="background:' + c + '"></i>'; }).join('');
     var tp = tips(wx, b.evLabel).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('');
@@ -49,12 +60,14 @@
     return '<div class="mkp-head"><span class="mkp-sw">' + sw + '</span><div><strong>' + esc((PAL[b.palette] || PAL.nude).label) + ' · ' + esc(STR[b.strength] || b.strength) + '</strong><small>' + esc(b.evLabel) + (b.arm ? ' · ' + esc(b.arm.replace(/_/g,' ')) : '') + '</small></div></div>' +
       (tp ? '<ul class="mkp-tips">' + tp + '</ul>' : '') +
       '<details class="mkp-routine"><summary>Routine in 5 passi</summary><ol>' + rt + '</ol></details>' +
+      '<details class="mkp-buy"><summary>Dove comprare</summary><div class="mkp-buy-host"></div></details>' +
       '<div class="mkp-actions"><button type="button" class="secondary" data-mkp="alt">Altra palette</button><button type="button" class="primary" data-mkp="apply">Provala sulla mia foto</button></div>';
   }
   function render(host, compact) {
     if (!host) return; var b = base(); if (!b) return;
     var wx = null; try { wx = window.__stylistaMk.weather(); } catch (e) {}
     host.innerHTML = card(b, wx, compact); host.__mkp = b;
+    try { var bh = host.querySelector('.mkp-buy-host'), lk = lookFor(b); if (bh && lk && window.StylistaMakeupShop) bh.appendChild(window.StylistaMakeupShop.box(lk)); } catch (e) {}
   }
   function ensurePanelCard() {
     var panel = document.getElementById('panel-makeup'); if (!panel) return null;

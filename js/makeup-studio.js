@@ -942,6 +942,7 @@
     const activeLook = (S.activeLookId === 'rec' ? rec.look : (E.LOOKS.find(x => x.id === S.activeLookId) || {}).look) || rec.look;
     const recipe = buildRecipeList(activeLook || S.look);
     box.appendChild(el('div', 'mk-recipe-box', '<h4>Colori e materiali usati</h4>' + recipe));
+    try { if (window.StylistaMakeupShop) { const bx = window.StylistaMakeupShop.box(activeLook || S.look); const dd = el('details', 'mk-buy'); dd.appendChild(el('summary', '', 'Dove comprare i prodotti di questo look')); dd.appendChild(bx); box.appendChild(dd); } } catch (e) { /* facoltativo */ }
     box.appendChild(el('p', 'sub mk-rec-reason', esc(rec.reason)));
     const saved = loadSaved();
     if (saved.length) {
