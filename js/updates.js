@@ -1,8 +1,13 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.1.1';
+  const VERSION = '4.1.2';
   const LOG = [
+    { v: '4.1.2', date: '8 dicembre 2026', items: [
+      'Home «Cosa mi metto oggi»: corretto overflow e scroll orizzontale dei chip e dei capi',
+      'Trucco: «Dove comprarlo» con link diretti a Sephora, Douglas, Notino, Amazon e Google Shopping in base alla composizione',
+      'Prova occhiali: nuova sezione Extra → Occhiali nello studio trucco con montature e posizionamento automatico sugli occhi'
+    ]},
     { v: '4.1.1', date: '8 dicembre 2026', items: [
       'Meno ripetizioni in tutta l\u2019app: stesse informazioni mostrate una volta sola (occasione, meteo, versione, titoli e introduzioni).',
       'Home: il «perché» del look (meteo, avvisi, note) è raccolto in un solo riquadro ripiegabile.',

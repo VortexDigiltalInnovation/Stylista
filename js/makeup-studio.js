@@ -49,7 +49,7 @@
     { id: 'lips', name: 'Labbra' },
     { id: 'hair', name: 'Capelli' },
     { id: 'extra', name: 'Extra', subs: [
-      { id: 'transfer', name: 'Da foto' }, { id: 'paint', name: 'Disegno' }
+      { id: 'transfer', name: 'Da foto' }, { id: 'paint', name: 'Disegno' }, { id: 'glasses', name: 'Occhiali' }
     ]}
   ];
   const CAT_BY_ID = {};
@@ -79,8 +79,26 @@
     showOrig: false, hold: false, split: false, splitPos: 0.5, adjusting: false, selGroup: 'lips', collapsed: false, eraser: false, brush: { size: 0.025, soft: 0.4 }, ref: null, pendingLook: null, busy: false, q: '',
     hair: { mode: 'mine', tab: 'stili', selectedId: null, color: '#4a2f20', amt: 60, variant: 0 }, activeLookId: null,
     zoom: 1, panX: 0, panY: 0 };
-  const snap = () => JSON.stringify({ look: S.look, strength: S.strength, adjust: S.adjust, hair: S.hair });
-  const restore = j => { const o = JSON.parse(j); S.look = o.look; S.strength = o.strength; S.adjust = o.adjust || {}; if (o.hair) S.hair = o.hair; };
+  let _glassesImgCache = null; // mantiene la foto montatura tra undo/redo (non serializzabile)
+  const snap = () => {
+    const look = S.look;
+    // non serializzare Image / blob URL
+    if (look && look.glasses && look.glasses.img) {
+      _glassesImgCache = { img: look.glasses.img, url: look.glasses._url };
+      const g = Object.assign({}, look.glasses); delete g.img; delete g._url;
+      const copy = Object.assign({}, look, { glasses: g });
+      return JSON.stringify({ look: copy, strength: S.strength, adjust: S.adjust, hair: S.hair });
+    }
+    return JSON.stringify({ look: S.look, strength: S.strength, adjust: S.adjust, hair: S.hair });
+  };
+  const restore = j => {
+    const o = JSON.parse(j);
+    S.look = o.look; S.strength = o.strength; S.adjust = o.adjust || {}; if (o.hair) S.hair = o.hair;
+    if (S.look && S.look.glasses && S.look.glasses.id === 'custom' && _glassesImgCache) {
+      S.look.glasses.img = _glassesImgCache.img;
+      S.look.glasses._url = _glassesImgCache.url;
+    }
+  };
   const scaledLook = () => { const l = U.clone(S.look), k = S.strength; for (const key of Object.keys(l)) if (l[key] && typeof l[key].amt === 'number') l[key].amt = clamp(l[key].amt * k, 0, 100); return l; };
   const adaptNow = () => S.an ? (S.autoAdapt ? S.an.adapt : NEUTRAL_ADAPT) : NEUTRAL_ADAPT;
   const pushUndo = before => { if (S.undo[S.undo.length - 1] !== before) { S.undo.push(before); if (S.undo.length > 60) S.undo.shift(); } S.redo = []; };
@@ -183,6 +201,72 @@
     else E.render(c, srcCanvas, pts, scaledLook(), S.an, { adjust: S.adjust, adapt: adaptNow() });
     // Roadmap: simulazione tinta capelli (zona superiore stimata dai landmark)
     if (!(S.showOrig || S.hold)) { try { applyHairTint(c, pts, W, H, srcCanvas); } catch (e) {} }
+    if (!(S.showOrig || S.hold) && S.look && S.look.glasses && S.look.glasses.id) {
+      try { drawGlassesOverlay(c, pts, W, H, S.look.glasses); } catch (e) {}
+    }
+  }
+
+  /* ---------- Prova occhiali (overlay su landmark occhi) ---------- */
+  const GLASSES_FRAMES = [
+    { id: 'round', name: 'Tondi', path: 'M -42 -8 A 22 20 0 1 1 -42 8 A 22 20 0 1 1 -42 -8 M 42 -8 A 22 20 0 1 1 42 8 A 22 20 0 1 1 42 -8 M -20 0 L 20 0' },
+    { id: 'square', name: 'Squadrati', path: 'M -48 -18 h 28 a 6 6 0 0 1 6 6 v 24 a 6 6 0 0 1 -6 6 h -28 a 6 6 0 0 1 -6 -6 v -24 a 6 6 0 0 1 6 -6 Z M 20 -18 h 28 a 6 6 0 0 1 6 6 v 24 a 6 6 0 0 1 -6 6 h -28 a 6 6 0 0 1 -6 -6 v -24 a 6 6 0 0 1 6 -6 Z M -14 0 L 14 0' },
+    { id: 'cat', name: 'Cat-eye', path: 'M -50 -10 C -48 -22 -20 -24 -8 -8 L -4 4 C -2 10 -8 16 -18 14 C -32 12 -48 6 -50 -2 Z M 50 -10 C 48 -22 20 -24 8 -8 L 4 4 C 2 10 8 16 18 14 C 32 12 48 6 50 -2 Z M -12 0 L 12 0' },
+    { id: 'aviator', name: 'Aviator', path: 'M -46 -6 C -48 -20 -20 -28 -6 -10 L -2 6 C 0 14 -10 18 -22 14 C -36 8 -46 2 -46 -6 Z M 46 -6 C 48 -20 20 -28 6 -10 L 2 6 C 0 14 10 18 22 14 C 36 8 46 2 46 -6 Z M -10 0 L 10 0' },
+    { id: 'thin', name: 'Sottili', path: 'M -40 -6 A 18 16 0 1 1 -40 6 A 18 16 0 1 1 -40 -6 M 40 -6 A 18 16 0 1 1 40 6 A 18 16 0 1 1 40 -6 M -22 0 L 22 0' },
+    { id: 'none', name: 'Nessuno', path: '' }
+  ];
+  function drawGlassesOverlay(c, pts, W, H, g) {
+    if (!pts || !g || !g.id || g.id === 'none') return;
+    // Landmark occhi FaceMesh: L outer 33, L inner 133, R outer 263, R inner 362
+    const Lout = pts[33], Lin = pts[133], Rout = pts[263], Rin = pts[362];
+    if (!Lout || !Lin || !Rout || !Rin) return;
+    const lx = (Lout.x + Lin.x) / 2, ly = (Lout.y + Lin.y) / 2;
+    const rx = (Rout.x + Rin.x) / 2, ry = (Rout.y + Rin.y) / 2;
+    const cx = (lx + rx) / 2, cy = (ly + ry) / 2;
+    const dist = Math.hypot(rx - lx, ry - ly) || W * 0.2;
+    const angle = Math.atan2(ry - ly, rx - lx);
+    const ctx = c.getContext('2d');
+    const alpha = typeof g.opacity === 'number' ? g.opacity : 0.92;
+    const userScale = typeof g.scale === 'number' ? g.scale : 1;
+
+    // Foto montatura caricata dall'utente
+    if (g.id === 'custom' && g.img && g.img.complete && g.img.naturalWidth) {
+      const img = g.img;
+      // Larghezza target ≈ distanza interpupillare * 2.15 (montatura tipica)
+      const targetW = dist * 2.15 * userScale;
+      const aspect = img.naturalHeight / img.naturalWidth;
+      const targetH = targetW * aspect;
+      ctx.save();
+      ctx.translate(cx, cy + (g.yOff || 0) * dist * 0.15);
+      ctx.rotate(angle);
+      ctx.globalAlpha = alpha;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, -targetW / 2, -targetH / 2, targetW, targetH);
+      ctx.restore();
+      return;
+    }
+
+    const frame = GLASSES_FRAMES.find(f => f.id === g.id);
+    if (!frame || !frame.path) return;
+    const scale = (dist / 52) * userScale;
+    ctx.save();
+    ctx.translate(cx, cy + (g.yOff || 0) * dist * 0.15);
+    ctx.rotate(angle);
+    ctx.scale(scale, scale);
+    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = g.color || '#1a1a1a';
+    ctx.globalAlpha = alpha;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    const p = new Path2D(frame.path);
+    ctx.stroke(p);
+    // leg stubs
+    ctx.beginPath();
+    ctx.moveTo(-48, -2); ctx.lineTo(-62, -8);
+    ctx.moveTo(48, -2); ctx.lineTo(62, -8);
+    ctx.stroke();
+    ctx.restore();
   }
   /* Maschera dei capelli: pixel simili al colore reale dei capelli, fuori dall'ovale del viso (niente più ellissi sulla fronte) */
   const FACE_OVAL_IDX = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109];
@@ -386,7 +470,7 @@
   }
 
   /* ---------- Cursore verticale di intensità ---------- */
-  const hasSlider = () => { const t = resolveTool(S.cat); return !['transfer', 'hair'].includes(t); };
+  const hasSlider = () => { const t = resolveTool(S.cat); return !['transfer', 'hair', 'glasses', 'paint'].includes(t); };
   function getVal() {
     const t = resolveTool(S.cat);
     if (t === 'look' || S.cat === 'look') return clamp(S.strength / 1.5 * 100, 0, 100);
@@ -494,6 +578,112 @@
       });
     });
   }
+
+  function renderGlasses(box) {
+    if (!S.look.glasses) S.look.glasses = { id: null, color: '#1a1a1a', opacity: 0.92, scale: 1, yOff: 0 };
+    const G = S.look.glasses;
+    box.appendChild(el('p', 'sub', 'Prova occhiali sulla foto. Scegli una montatura pronta oppure carica la foto di un occhiale: si posiziona automaticamente sugli occhi.'));
+
+    // --- Carica foto montatura ---
+    const uploadRow = el('div', 'mk-glasses-upload');
+    const upBtn = el('button', 'secondary', G.id === 'custom' && G.img ? 'Cambia foto occhiale' : 'Carica foto occhiale');
+    upBtn.type = 'button';
+    const fileIn = el('input');
+    fileIn.type = 'file';
+    fileIn.accept = 'image/jpeg,image/png,image/webp';
+    fileIn.hidden = true;
+    upBtn.addEventListener('click', () => fileIn.click());
+    fileIn.addEventListener('change', () => {
+      const f = fileIn.files && fileIn.files[0];
+      if (!f) return;
+      const url = URL.createObjectURL(f);
+      const img = new Image();
+      img.onload = () => {
+        change(() => {
+          if (G._url) try { URL.revokeObjectURL(G._url); } catch (e) {}
+          G.id = 'custom';
+          G.img = img;
+          G._url = url;
+          G.opacity = typeof G.opacity === 'number' ? G.opacity : 0.95;
+          G.scale = typeof G.scale === 'number' ? G.scale : 1;
+          G.yOff = typeof G.yOff === 'number' ? G.yOff : 0;
+        });
+        renderControls();
+        schedule();
+      };
+      img.onerror = () => { try { URL.revokeObjectURL(url); } catch (e) {} toast('Impossibile caricare l’immagine degli occhiali.'); };
+      img.src = url;
+      fileIn.value = '';
+    });
+    uploadRow.appendChild(upBtn);
+    uploadRow.appendChild(fileIn);
+    if (G.id === 'custom' && G.img) {
+      const clearBtn = el('button', 'ghost', 'Rimuovi foto');
+      clearBtn.type = 'button';
+      clearBtn.addEventListener('click', () => {
+        change(() => {
+          if (G._url) try { URL.revokeObjectURL(G._url); } catch (e) {}
+          G.id = null; G.img = null; G._url = null;
+        });
+        renderControls();
+        schedule();
+      });
+      uploadRow.appendChild(clearBtn);
+    }
+    box.appendChild(uploadRow);
+    box.appendChild(el('p', 'sub', 'Consiglio: foto frontale dell’occhiale su sfondo chiaro o trasparente (PNG).'));
+
+    // --- Montature predefinite ---
+    const row = el('div', 'mk-pills mk-glasses-frames');
+    GLASSES_FRAMES.forEach(f => {
+      const active = (G.id === f.id) || (!G.id && f.id === 'none');
+      const b = el('button', 'mk-pill' + (active ? ' on' : ''), f.name);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', active ? 'true' : 'false');
+      b.addEventListener('click', () => {
+        change(() => {
+          if (G.id === 'custom' && G._url) try { URL.revokeObjectURL(G._url); } catch (e) {}
+          G.id = f.id === 'none' ? null : f.id;
+          G.img = null; G._url = null;
+        });
+        renderControls();
+        schedule();
+      });
+      row.appendChild(b);
+    });
+    box.appendChild(row);
+
+    // Controlli comuni (opacità, scala, offset verticale) se c'è una montatura attiva
+    if (G.id && G.id !== 'none') {
+      if (G.id !== 'custom') {
+        const colors = [['#1a1a1a','Nero'],['#4a3728','Tortora'],['#c0c0c0','Argento'],['#d4af37','Oro'],['#1e3a5f','Blu'],['#5c1a1a','Bordeaux']];
+        const crow = el('div', 'mk-sw-row');
+        crow.appendChild(el('span', 'mk-sw-label', 'Colore montatura'));
+        colors.forEach(([hex, name]) => {
+          crow.appendChild(swatch(hex, name, (G.color || '').toLowerCase() === hex, () => {
+            change(() => { G.color = hex; });
+            renderControls();
+            schedule();
+          }, 'matte'));
+        });
+        box.appendChild(crow);
+      }
+      const mkRange = (label, min, max, value, fmt, apply) => {
+        const w = el('label', 'mk-range', '<span>' + label + '</span>');
+        const i = el('input'); i.type = 'range'; i.min = min; i.max = max; i.value = value;
+        const v = el('b', '', fmt(value));
+        i.addEventListener('pointerdown', beginDrag);
+        i.addEventListener('input', () => { apply(+i.value); v.textContent = fmt(+i.value); schedule(); });
+        i.addEventListener('change', endDrag);
+        i.addEventListener('pointerup', endDrag);
+        w.appendChild(i); w.appendChild(v); return w;
+      };
+      box.appendChild(mkRange('Opacità', 30, 100, Math.round((G.opacity || 0.92) * 100), n => n + '%', n => { G.opacity = n / 100; }));
+      box.appendChild(mkRange('Dimensione', 60, 160, Math.round((G.scale || 1) * 100), n => n + '%', n => { G.scale = n / 100; }));
+      box.appendChild(mkRange('Altezza', -40, 40, Math.round((G.yOff || 0) * 20), n => (n > 0 ? '+' : '') + n, n => { G.yOff = n / 20; }));
+    }
+  }
+
   function renderControls() {
     saveControlScrolls();
     const box = $('mkControls'); if (!box) return; box.innerHTML = ''; box.hidden = S.collapsed;
@@ -516,6 +706,7 @@
     if (S.cat === 'look' || cat === 'look') { renderLooks(box); restoreControlScrolls(); return; }
     if (cat === 'transfer') { renderTransfer(box); restoreControlScrolls(); return; }
     if (cat === 'paint') { renderPaint(box); restoreControlScrolls(); return; }
+    if (cat === 'glasses') { renderGlasses(box); restoreControlScrolls(); return; }
     if (S.cat === 'hair' || cat === 'hair') { renderHair(box); restoreControlScrolls(); return; }
     const title = (group && group.subs ? (group.subs.find(s => s.id === cat) || {}).name : (group || {}).name) || cat;
     box.appendChild(row('mk-ctl-head', el('b', '', esc(title)), el('span', 'sub', esc(HINT[cat] || ''))));
