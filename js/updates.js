@@ -1,8 +1,11 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.0.1';
+  const VERSION = '4.0.2';
   const LOG = [
+    { v: '4.0.2', date: '8 dicembre 2026', items: [
+      'Corretto l\u2019errore che faceva comparire l\u2019avviso «funzione non caricata» quando i suggerimenti d\u2019acquisto sono attivi.'
+    ] },
     { v: '4.0.1', date: '8 dicembre 2026', items: [
       'Home riprogettata: molto più corta. Meteo in una riga (toccalo per le ore), outfit in griglia 2×2, motivazioni e mancanze ripiegate, tre bottoni uguali.',
       'Un solo stile: stessi font, stessi titoli e stessi bottoni in tutta la Home.',

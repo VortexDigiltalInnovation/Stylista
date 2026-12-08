@@ -187,6 +187,7 @@
     return D.detect(typed || 'smart casual');
   }
   function analyze(det, opts) {
+    opts = opts || {};
     const ctx = makeCtx(det, opts);
     const owned = (opts.wardrobe || st().wardrobe || []).filter(it => usable(it) && !(it._e && it._e.excluded));
     const out = { det, per: ctx.per, season: ctx.season, gaps: [], optional: [], complete: true, skipped: false };

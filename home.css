@@ -91,3 +91,16 @@
 #dailyOutfitCard .daily-actions #dailyMakeupApply{display:none!important}
 #homeAdvancedDetails>summary{letter-spacing:.08em;font-size:.62rem}
 #dailyOutfitCard .shopping-toggle input{flex:0 0 auto}
+/* scheda acquisto compatta */
+#dailyGapBox .gap-card{padding:10px 12px;margin:8px 0 0;border:1px solid var(--hair);background:transparent}
+#dailyGapBox .gap-card h3,#dailyGapBox .gap-card .gap-title,#dailyGapBox .gap-card>strong{font:500 var(--h-title)/1.25 var(--font-display)!important;margin:2px 0}
+#dailyGapBox .gap-card .gap-kicker,#dailyGapBox .gap-card .ui-kicker{font-size:.6rem;letter-spacing:.16em}
+#dailyGapBox .gap-card .gap-owned,#dailyGapBox .gap-card .gap-reason,#dailyGapBox .gap-card .gap-query{font-size:var(--h-body);margin:4px 0}
+#dailyGapBox .gap-card .gap-query em{font:400 var(--h-body)/1.4 var(--font-display)}
+#dailyGapBox .gap-card .chip,#dailyGapBox .gap-card .gap-tags,#dailyGapBox .gap-card [class*=tag]{display:none}
+#dailyGapBox .gap-card .gap-owned{display:none}
+#dailyGapBox .gap-card .gap-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+#dailyGapBox .gap-card .gap-actions>*{min-height:40px;font-size:.62rem;letter-spacing:.1em;margin:0}
+#dailyGapBox .gap-card .gap-add{grid-column:1/-1}
+#dailyGapBox .gap-card .gap-actions a:nth-child(n+4){display:none}
+#dailyGapBox details.gap-optional>summary{font-size:var(--h-meta);letter-spacing:.14em;min-height:36px;display:flex;align-items:center}
