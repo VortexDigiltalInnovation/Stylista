@@ -89,7 +89,7 @@
     catch (e) { api = await import('https://esm.sh/@mediapipe/tasks-vision@' + TASKS_VER); }
     const files = await api.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@' + TASKS_VER + '/wasm');
     const android = /android/i.test(navigator.userAgent);
-    const options = { baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task', delegate: android ? 'CPU' : 'GPU' }, runningMode: 'IMAGE', numFaces: 1, minFaceDetectionConfidence: 0.5, minFacePresenceConfidence: 0.5 };
+    const options = { baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task', delegate: android ? 'CPU' : 'GPU' }, runningMode: 'IMAGE', numFaces: 1, minFaceDetectionConfidence: 0.4, minFacePresenceConfidence: 0.4 };
     let lm;
     try { lm = await api.FaceLandmarker.createFromOptions(files, options); }
     catch (e) { options.baseOptions.delegate = options.baseOptions.delegate === 'GPU' ? 'CPU' : 'GPU'; lm = await api.FaceLandmarker.createFromOptions(files, options); }
@@ -100,32 +100,45 @@
     onStatus && onStatus('Preparo il rilevatore locale del viso…');
     if (!window.FaceMesh) await loadScript('./vendor/face_mesh/face_mesh.js');
     const fm = new window.FaceMesh({ locateFile: f => './vendor/face_mesh/' + f });
-    fm.setOptions({ maxNumFaces: 1, refineLandmarks: true, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+    fm.setOptions({ maxNumFaces: 1, refineLandmarks: true, minDetectionConfidence: 0.4, minTrackingConfidence: 0.4 });
     detectors.mesh = { fm, result: null };
     fm.onResults(r => { detectors.mesh.result = r; });
+    // Inizializza esplicitamente il grafo (carica WASM + assets ~10 MB) così il primo send non scade
+    try { await fm.initialize(); } catch (e) { /* alcune build inizializzano al primo send */ }
     return detectors.mesh;
   }
   // canvas → { landmarks:[{x,y,z}...478] normalizzati, engine }
   async function detect(canvas, onStatus) {
-    const order = detectors.last === 'mesh' ? ['mesh', 'tasks'] : ['tasks', 'mesh'];
+    // Preferisci sempre il locale se già usato o se offline; altrimenti prova online poi locale
+    const preferMesh = detectors.last === 'mesh' || (typeof navigator !== 'undefined' && navigator.onLine === false);
+    const order = preferMesh ? ['mesh', 'tasks'] : ['tasks', 'mesh'];
     let lastErr = null, noFace = false; const errs = [];
     for (const eng of order) {
       try {
         if (eng === 'tasks') {
-          const lm = await Promise.race([initTasks(onStatus), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout rilevatore online')), 12000))]);
+          const lm = await Promise.race([initTasks(onStatus), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout rilevatore online')), 15000))]);
           const r = lm.detect(canvas);
           if (r && r.faceLandmarks && r.faceLandmarks[0] && r.faceLandmarks[0].length >= 468) { rememberEngine('tasks'); return { landmarks: r.faceLandmarks[0], engine: 'FaceLandmarker (IMAGE)' }; }
           lastErr = new Error('Nessun viso trovato'); noFace = true;
         } else {
           const m = await initMesh(onStatus);
           let l = null;
-          // Dopo un cambio di dimensione il risultato può arrivare in ritardo: attendo e, se serve, riprovo una volta
-          for (let attempt = 0; attempt < 2 && !l; attempt++) {
-            m.result = null; await m.fm.send({ image: canvas });
-            for (let w = 0; w < 50 && !m.result; w++) await new Promise(r => setTimeout(r, 40));
+          // Attesa più lunga al primo utilizzo (caricamento WASM/assets) e fino a 3 tentativi
+          const maxWait = (detectors.mesh && detectors.mesh._warmed) ? 50 : 150; // ~2s o ~6s
+          for (let attempt = 0; attempt < 3 && !l; attempt++) {
+            m.result = null;
+            try { await m.fm.send({ image: canvas }); } catch (sendErr) { lastErr = sendErr; continue; }
+            for (let w = 0; w < maxWait && !m.result; w++) await new Promise(r => setTimeout(r, 40));
             l = m.result && m.result.multiFaceLandmarks && m.result.multiFaceLandmarks[0];
+            if (l && l.length >= 468) break;
+            // piccolo delay tra tentativi
+            if (!l && attempt < 2) await new Promise(r => setTimeout(r, 150));
           }
-          if (l && l.length >= 468) { rememberEngine('mesh'); return { landmarks: l, engine: 'FaceMesh locale' }; }
+          if (l && l.length >= 468) {
+            if (detectors.mesh) detectors.mesh._warmed = true;
+            rememberEngine('mesh');
+            return { landmarks: l, engine: 'FaceMesh locale' };
+          }
           lastErr = new Error('Nessun viso trovato'); noFace = true;
         }
       } catch (e) { lastErr = e; errs.push((eng === 'tasks' ? 'FaceLandmarker' : 'FaceMesh') + ': ' + String(e && e.message || e).slice(0, 90)); }

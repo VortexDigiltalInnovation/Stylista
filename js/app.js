@@ -693,7 +693,7 @@
       Object.values(LS_KEYS).forEach(k => localStorage.removeItem(k));
       localStorage.removeItem('wardrobe_mvp_wardrobe');
       localStorage.removeItem('stylista_studio_history');
-      ['stylista_profile_inputs_v1','stylista_persona','stylista_onboarding_done'].forEach(k => localStorage.removeItem(k));
+      ['stylista_profile_inputs_v1','stylista_persona','stylista_onboarding_done','stylista_starter_seeded'].forEach(k => localStorage.removeItem(k));
       try { await clearAllImagesFromIDB(); } catch {}
       state = {
         aiProxyUrl: WORKER_CFG.proxyUrl || '',

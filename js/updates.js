@@ -1,8 +1,16 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.1.2';
+  const VERSION = '4.1.4';
   const LOG = [
+    { v: '4.1.4', date: '8 dicembre 2026', items: [
+      'Primo avvio: dopo la scelta Uomo/Donna il sesso non si può più cambiare.',
+      'Guardaroba iniziale automatico (versione Uomo o Donna) così puoi generare outfit subito, senza aggiungere capi.',
+      'Riquadro di benvenuto reso più robusto (icone di fallback e testo chiaro).'
+    ] },
+    { v: '4.1.3', date: '8 dicembre 2026', items: [
+      'Trucco su foto: corretto il riconoscimento dei volti. Il rilevatore locale si inizializza meglio, attende più a lungo al primo caricamento e ha soglie di confidenza più tolleranti.'
+    ] },
     { v: '4.1.2', date: '8 dicembre 2026', items: [
       'Trucco: nuova sezione «Dove comprare». Dal look scelto (colori e finish) ricava i prodotti e li cerca per fascia: accessibile, profumeria, professionale.',
       'Home: le occasioni (Auto, Giorno, Sera\u2026) ora scorrono con il dito e restano dentro la scheda.'
