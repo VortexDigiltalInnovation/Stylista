@@ -1,8 +1,14 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.0.0';
+  const VERSION = '4.0.1';
   const LOG = [
+    { v: '4.0.1', date: '8 dicembre 2026', items: [
+      'Home riprogettata: molto più corta. Meteo in una riga (toccalo per le ore), outfit in griglia 2×2, motivazioni e mancanze ripiegate, tre bottoni uguali.',
+      'Un solo stile: stessi font, stessi titoli e stessi bottoni in tutta la Home.',
+      'Trucco: ora c\u2019è sempre nella Home, anche senza outfit. Nuovo «Trucco di oggi»: palette e intensità per occasione, meteo e armocromia, consigli (pioggia, freddo, caldo), routine in 5 passi, cambio palette e prova sulla tua foto.',
+      'Messaggi sul meteo senza gergo tecnico. Se compare l\u2019avviso di funzione non caricata, ora mostra anche il dettaglio dell\u2019errore.'
+    ] },
     { v: '4.0.0', date: '7 dicembre 2026', items: [
       'Outfit: nuovo motore con vincoli rigidi. Un capo non adatto all\u2019occasione o al meteo (la tuta a una cerimonia, i sandali con la pioggia) non entra più nelle proposte.',
       'Outfit: colori valutati a coppie (oltre all\u2019armocromia), calore dei capi in clo e rotazione per non riproporre sempre gli stessi capi.',
