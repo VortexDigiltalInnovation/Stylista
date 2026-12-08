@@ -272,8 +272,8 @@
     if (wx.feels != null) {
       const diff = total - targetClo(wx.feels);
       thermal = clamp(1 - Math.abs(diff) / .8, 0, 1);
-      if (diff < -.35) notes.push(Math.round(wx.feels) + '°C percepiti: look un po\' leggero, porta uno strato in più');
-      if (diff > .45) notes.push(Math.round(wx.feels) + '°C percepiti: look un po\' pesante, scegli tessuti più leggeri');
+      if (diff < -.35) notes.push('Un po\' leggero per il freddo: aggiungi uno strato');
+      if (diff > .45) notes.push('Un po\' pesante per la temperatura: meglio tessuti leggeri');
     }
     if (wx.rain) {
       const wo = items.some(i => i._e.slot === 'outer' && i._e.water);
@@ -445,8 +445,8 @@
       if (compromise) {
         const low = items.filter(x => !['acc', 'hat'].includes(x._e.slot) && x.formality < ctx.det.floor).map(x => x.sub_category);
         warnings = warnings.filter(w => !/troppo informale/.test(w));
-        if (low.length) warnings.unshift('Sotto la formalità richiesta (' + ctx.det.floor + '/5): ' + low.join(', ') + '.');
-        warnings.unshift('Soluzione di ripiego: nel tuo armadio non ci sono capi pienamente adatti a «' + ctx.det.label + '».');
+        if (low.length) warnings.unshift('Sotto il livello richiesto: ' + low.join(', ') + '.');
+        warnings.unshift('Ripiego: nessun capo pienamente adatto a «' + ctx.det.label + '».');
       }
       return {
         title: compromise ? 'Ripiego' : (i === 0 ? 'Proposta migliore' : 'Alternativa ' + i),

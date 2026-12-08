@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var CX = 32;
-  var HAIR = 'var(--hc-hair,#4b3a31)', SKIN = 'var(--hc-skin,#f3e6da)', CLOTH = 'var(--hc-cloth,#d9d2c6)', LINE = 'var(--hc-line,#9a8c7c)';
+  var HAIR = 'var(--hc-hair,#4b3a31)', SKIN = 'var(--hc-skin,#f3e6da)', CLOTH = 'var(--hc-cloth,#2b2b30)', LINE = 'var(--hc-line,#9a8c7c)';
   var LEN = { ear: 43, chin: 51, jaw: 55, shoulder: 63, chest: 71, waist: 77 };
   var f1 = function (n) { return (Math.round(n * 10) / 10); };
 
@@ -212,34 +212,50 @@
   }
 
   /* ---------- miniatura ---------- */
+  function features() {
+    return '<g class="hc-face">' +
+      '<ellipse cx="26" cy="38" rx="3.2" ry="2" fill="#e9a79a" opacity=".35"/><ellipse cx="38" cy="38" rx="3.2" ry="2" fill="#e9a79a" opacity=".35"/>' +
+      '<path d="M23 31.4Q26.5 29.8 30 31.2M34 31.2Q37.5 29.8 41 31.4" stroke="#4a3a31" stroke-width=".9" fill="none" stroke-linecap="round"/>' +
+      '<ellipse cx="26.6" cy="34" rx="1.7" ry="1.05" fill="#fff"/><ellipse cx="37.4" cy="34" rx="1.7" ry="1.05" fill="#fff"/>' +
+      '<circle cx="26.6" cy="34" r=".95" fill="#4a3426"/><circle cx="37.4" cy="34" r=".95" fill="#4a3426"/>' +
+      '<path d="M32 35.5Q31 39 32.2 40.2" stroke="#c9a08c" stroke-width=".6" fill="none" stroke-linecap="round"/>' +
+      '<path d="M28.6 43.6Q32 45.6 35.4 43.6Q32 44.4 28.6 43.6Z" fill="#c4686f"/>' +
+      '</g>';
+  }
   function thumb(g) {
-    var s = '<svg class="hc-svg" viewBox="0 -6 64 83" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">';
-    var bm = { back: '', front: '' }, up = null, mn = null, frontCap = '';
+    var s = '<svg class="hc-svg" viewBox="0 -6 64 83" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">' +
+      '<defs><linearGradient id="hcSheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset=".45" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></linearGradient>' +
+      '<linearGradient id="hcSkin" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".25"/><stop offset="1" stop-color="#b07a58" stop-opacity=".22"/></linearGradient></defs>';
+    var bm = { back: '', front: '' }, up = null, mn = null, hp = [];
+    var H = function (x) { hp.push(x); return x; };
     if (g.m) {
       mn = men(g);
-      if (g.m === 'afro') { s += mn.pre; } else { s += mn.pre || ''; }
+      s += H(mn.pre || '');
       if (g.len) bm = backMass(g);
-      s += bm.back;
+      s += H(bm.back);
     } else if (g.up) {
       up = updo(g); if (g.len) bm = backMass(g);
-      s += up.before + bm.back;
+      s += H(up.before) + H(bm.back);
     } else {
       bm = backMass(g);
-      s += bm.back;
+      s += H(bm.back);
     }
     s += '<path d="M6 77Q8 61 27 58L37 58Q56 61 58 77Z" fill="' + CLOTH + '"/>';
-    s += '<path d="M28 46L28 58Q32 62 36 58L36 46Z" fill="' + SKIN + '"/>';
-    s += '<ellipse cx="' + CX + '" cy="35" rx="12" ry="15" fill="' + SKIN + '" stroke="' + LINE + '" stroke-width=".5"/>';
+    s += '<path d="M28 46L28 58Q32 62 36 58L36 46Z" fill="' + SKIN + '"/><path d="M28 50L28 58Q32 62 36 58L36 50Q32 54 28 50Z" fill="#000" opacity=".1"/>';
+    s += '<ellipse cx="' + CX + '" cy="35" rx="12" ry="15" fill="' + SKIN + '" stroke="' + LINE + '" stroke-width=".4"/>';
+    s += features();
     if (g.m) {
-      s += mn.cap + (g.len ? bm.front : '');
+      s += H(mn.cap) + H(g.len ? bm.front : '');
     } else if (g.up) {
-      s += cap(g, up.kind, { top: 12, hw: 12.8 }) + bm.front + up.after;
+      s += H(cap(g, up.kind, { top: 12, hw: 12.8 })) + H(bm.front) + H(up.after);
     } else {
       var kind = g.bang || (g.part === 's' ? 'side' : g.part === 'slick' ? 'slick' : 'centre');
       var jag = !!g.jag;
-      s += cap(g, kind, { jag: jag, scallop: (g.wave >= 3) });
-      s += bm.front;
+      s += H(cap(g, kind, { jag: jag, scallop: (g.wave >= 3) }));
+      s += H(bm.front);
     }
+    var tags = (hp.join('').match(/<(path|ellipse|circle|rect)[^>]*>/g) || []).filter(function (t) { return t.indexOf(HAIR) >= 0 && !/opacity/.test(t); });
+    s += '<g class="hc-sheen">' + tags.join('').split(HAIR).join('url(#hcSheen)') + '</g>';
     return s + '</svg>';
   }
 

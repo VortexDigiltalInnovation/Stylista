@@ -1,8 +1,20 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.0.2';
+  const VERSION = '4.1.1';
   const LOG = [
+    { v: '4.1.1', date: '8 dicembre 2026', items: [
+      'Meno ripetizioni in tutta l\u2019app: stesse informazioni mostrate una volta sola (occasione, meteo, versione, titoli e introduzioni).',
+      'Home: il «perché» del look (meteo, avvisi, note) è raccolto in un solo riquadro ripiegabile.',
+      'Armadio: capi in griglia a due colonne invece di schede a tutta pagina.',
+      'Aggiornamenti: si vedono le ultime 3 versioni, le altre sono ripiegate.'
+    ] },
+    { v: '4.1.0', date: '8 dicembre 2026', items: [
+      'Capelli: 12 colori diventano oltre 55, divisi per famiglia (neri e castani, biondi, rossi e rame, grigi e bianchi, fantasia).',
+      'Capelli: oltre 50 nuovi tagli e acconciature (hime cut, taper e skin fade, ballerina bun, onde a S, ricci a cavatappi e altri), con il badge Nuovo. Interruttore Femminile / Maschile.',
+      'Miniature nuove: volto con luci e ombre, griglia a 4 colonne.',
+      'Trucco: 20 nuovi look (clean girl, latte makeup, glazed skin, siren eyes, cut crease, halo eye, bridal soft glam, mob wife, Y2K e altri), filtrabili per Giorno, Sera, Occhi, Labbra, Tendenze.'
+    ] },
     { v: '4.0.2', date: '8 dicembre 2026', items: [
       'Corretto l\u2019errore che faceva comparire l\u2019avviso «funzione non caricata» quando i suggerimenti d\u2019acquisto sono attivi.'
     ] },

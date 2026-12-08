@@ -104,3 +104,49 @@
 #dailyGapBox .gap-card .gap-add{grid-column:1/-1}
 #dailyGapBox .gap-card .gap-actions a:nth-child(n+4){display:none}
 #dailyGapBox details.gap-optional>summary{font-size:var(--h-meta);letter-spacing:.14em;min-height:36px;display:flex;align-items:center}
+/* Capelli: griglia di miniature */
+#mkControls .mk-hair-presets{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:10px 8px!important;overflow:visible!important}
+#mkControls .mk-hair-presets .mk-look{min-width:0!important;width:auto!important;padding:0!important;background:none!important;border:0!important;box-shadow:none!important;display:flex;flex-direction:column;align-items:stretch;gap:5px;text-align:center;position:relative}
+#mkControls .mk-hair-presets .hc-th{display:block;aspect-ratio:3/4;border-radius:12px;overflow:hidden;background:radial-gradient(120% 90% at 50% 25%,#fbf8f4 0%,#e9e3da 70%,#d9d2c6 100%);border:2px solid transparent;box-shadow:inset 0 0 0 1px rgba(0,0,0,.06)}
+#mkControls .mk-hair-presets .mk-look.on .hc-th{border-color:var(--text);box-shadow:none}
+#mkControls .mk-hair-presets .hc-svg{width:100%;height:100%;display:block}
+#mkControls .mk-hair-presets .mk-look b{font:500 .72rem/1.2 var(--font-body);letter-spacing:0;text-transform:none;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.4em}
+#mkControls .mk-hair-presets .mk-look small{display:none}
+.hc-new{position:absolute;top:0;left:0;z-index:2;background:#e0457b;color:#fff;font:600 .58rem/1 var(--font-body);letter-spacing:.04em;padding:4px 7px;border-radius:12px 0 10px 0}
+#mkControls .mk-hair-presets .mk-hair-check{top:6px;right:6px}
+#mkControls .mk-look .hc-new{top:0;left:0}
+.mk-hair-gender{margin:6px 0}
+.mk-hair-gender .mk-pill{flex:1;justify-content:center}
+.mk-hair-fam,.mk-look-cats{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:6px 0}
+.mk-hair-fam::-webkit-scrollbar,.mk-look-cats::-webkit-scrollbar{display:none}
+.mk-hair-fam .mk-pill,.mk-look-cats .mk-pill{flex:0 0 auto;white-space:nowrap}
+.mk-sw-wrap{flex-wrap:wrap!important;overflow:visible!important;gap:10px!important}
+/* ===== Meno ripetizioni (4.1.1) ===== */
+.screen-intro>p.sub{display:none}
+#dailyOutfitBody .daily-badge{display:none}
+#dailyGapBox .gap-head,#dailyGapBox .gap-card .gap-kicker{display:none}
+#dailyOutfitCard details.why .whyDyn{margin:2px 0 6px}
+#dailyOutfitCard details.why .whyDyn p{margin:4px 0;color:var(--muted)}
+#dailyOutfitBody .daily-warn.is-key{color:var(--text)}
+/* trucco: un solo titolo */
+#mkStudio #mkEmpty .ui-kicker,#mkStudio #mkEmpty h3{display:none}
+#panel-makeup.active{display:flex!important;flex-direction:column;gap:10px}
+#panel-makeup>*{margin:0}
+#panel-makeup>.screen-intro{order:0}#panel-makeup>#mkTabs{order:1}#panel-makeup>#mkpToday{order:2}#panel-makeup>:not(.screen-intro):not(#mkTabs):not(#mkpToday){order:3}
+/* provare capi: niente doppia istruzione */
+#studio.is-empty #stStatus{display:none}
+/* armadio: griglia compatta */
+#panel-wardrobe h2.ux-toggle+*{}
+#wardrobeGrid{display:grid!important;grid-template-columns:1fr 1fr!important;gap:10px!important}
+#wardrobeGrid .item-card{padding:0!important;margin:0!important;display:flex;flex-direction:column;min-width:0}
+#wardrobeGrid .item-card>img{width:100%!important;height:auto!important;aspect-ratio:3/4;object-fit:cover!important;margin:0!important;border-radius:0}
+#wardrobeGrid .item-body{padding:8px 10px 10px}
+#wardrobeGrid .item-body strong,#wardrobeGrid .item-body h3,#wardrobeGrid .item-body .item-name{font:500 .85rem/1.25 var(--font-body)!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#wardrobeGrid .item-body summary{font-size:.62rem!important;letter-spacing:.1em!important;min-height:32px;padding:0!important}
+#wardrobeGrid .item-body details[open]{grid-column:1/-1}
+/* aggiornamenti */
+.upd-older{margin-top:6px;border-top:1px solid var(--hair)}
+.upd-older>summary{min-height:40px;display:flex;align-items:center;font-size:.68rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);cursor:pointer}
+#panel-updates .upd-entry{margin:0 0 10px}
+#panel-updates .upd-entry h4{font:500 var(--h-title)/1.2 var(--font-display);margin:6px 0 4px}
+#dailyOutfitCard #homeAiIdeas{background:transparent;color:var(--text);border:1px solid var(--text)}

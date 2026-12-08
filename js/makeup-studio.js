@@ -569,12 +569,29 @@
   const HAIR_TABS = HC ? HC.tabs : [{ id: 'stili', label: 'Stili' }];
   const HAIR_PRESETS = HC ? HC.presets : { stili: [{ id: 's1', name: 'Lisci medi', desc: 'Spalle' }] };
   const findPreset = id => { for (const k of Object.keys(HAIR_PRESETS)) { const f = HAIR_PRESETS[k].find(p => p.id === id); if (f) return f; } return null; };
-  const HAIR_COLORS = [
-    ['Nero', '#1a1210'], ['Castano scuro', '#3b2418'], ['Castano', '#5c3a24'],
-    ['Castano chiaro', '#8a5a34'], ['Caramello', '#b07840'], ['Biondo miele', '#d4b06a'],
-    ['Biondo platino', '#e8d9b5'], ['Rame', '#c45a30'], ['Rosso', '#7a2a1c'],
-    ['Grigio', '#7a7a7e'], ['Viola', '#5a3a6a'], ['Rosa', '#c9959a']
+  const HAIR_FAMILIES = [
+    { id: 'neri', label: 'Neri e castani', colors: [
+      ['Nero corvino', '#14100e'], ['Nero blu', '#1b1b24'], ['Nero caldo', '#241713'], ['Castano molto scuro', '#2e1b12'],
+      ['Castano scuro', '#3b2418'], ['Castano cioccolato', '#4a2c1a'], ['Castano medio', '#5c3a24'], ['Castano cenere', '#5a4a40'],
+      ['Castano dorato', '#7a5230'], ['Castano chiaro', '#8a5a34'], ['Castano nocciola', '#94683f'], ['Castano caffè', '#43291d'] ] },
+    { id: 'biondi', label: 'Biondi', colors: [
+      ['Biondo scuro', '#9a7448'], ['Biondo caramello', '#b07840'], ['Biondo dorato', '#c9a15a'], ['Biondo miele', '#d4b06a'],
+      ['Biondo sabbia', '#cdb48a'], ['Biondo cenere', '#c2b49a'], ['Biondo beige', '#d6c3a0'], ['Biondo champagne', '#e3d0a8'],
+      ['Biondo chiaro', '#e9d9a8'], ['Biondo platino', '#eee3c6'], ['Biondo ghiaccio', '#ece8dc'], ['Biondo fragola', '#d9a080'] ] },
+    { id: 'rossi', label: 'Rossi e rame', colors: [
+      ['Rame', '#c45a30'], ['Rame chiaro', '#d27a46'], ['Ramato intenso', '#a8441f'], ['Rosso mogano', '#6e2418'],
+      ['Rosso', '#7a2a1c'], ['Rosso fuoco', '#b3261a'], ['Rosso ciliegia', '#8a1a2a'], ['Borgogna', '#5a1228'],
+      ['Rosso viola', '#6a1f45'], ['Bordeaux', '#481420'], ['Zenzero', '#c8682c'], ['Rosso rubino', '#9c1830'] ] },
+    { id: 'grigi', label: 'Grigi e bianchi', colors: [
+      ['Grigio antracite', '#4e4e54'], ['Grigio', '#7a7a7e'], ['Grigio perla', '#a8a8b0'], ['Grigio argento', '#c4c4ca'],
+      ['Bianco', '#eeeeee'], ['Sale e pepe', '#8a8680'], ['Argento caldo', '#bdb6aa'], ['Grigio fumo', '#62626c'] ] },
+    { id: 'fantasia', label: 'Fantasia', colors: [
+      ['Viola', '#5a3a6a'], ['Lavanda', '#a898c8'], ['Lilla', '#c3a8d6'], ['Rosa', '#c9959a'],
+      ['Rosa pastello', '#e8bcc6'], ['Rosa confetto', '#e48aa6'], ['Fucsia', '#c42a78'], ['Corallo', '#e8705a'],
+      ['Blu notte', '#1c2a58'], ['Blu elettrico', '#2a5ad0'], ['Azzurro ghiaccio', '#9cc4e0'], ['Turchese', '#27a3a0'],
+      ['Verde smeraldo', '#1d7a54'], ['Verde menta', '#9ad4b4'], ['Verde bosco', '#254a34'], ['Pesca', '#f0b090'] ] }
   ];
+  const HAIR_COLORS = [].concat(...HAIR_FAMILIES.map(f => f.colors));
 
 
   /* Anteprima taglio: si parte sempre dalla foto originale; «Accetta» la rende definitiva */
@@ -823,15 +840,26 @@
     });
     box.appendChild(modeRow);
 
+    if (!H.gender) { let per2 = ''; try { per2 = localStorage.getItem('stylista_persona') || ''; } catch (e) {} H.gender = per2 === 'uomo' || H.tab === 'uomo' ? 'm' : 'f'; }
+    const genRow = el('div', 'mk-pills mk-hair-gender');
+    [['f', 'Femminile'], ['m', 'Maschile']].forEach(([gid, glabel]) => {
+      const gb = el('button', 'mk-pill' + (H.gender === gid ? ' on' : ''), glabel);
+      gb.type = 'button'; gb.setAttribute('aria-pressed', H.gender === gid ? 'true' : 'false');
+      gb.addEventListener('click', () => { H.gender = gid; H.tab = gid === 'm' ? 'uomo' : ((HAIR_TABS.find(t => t.id !== 'uomo') || {}).id || 'lunghi'); renderControls(); });
+      genRow.appendChild(gb);
+    });
+    box.appendChild(genRow);
+    if (H.gender === 'm' && H.tab !== 'uomo') H.tab = 'uomo';
+    if (H.gender === 'f' && H.tab === 'uomo') H.tab = (HAIR_TABS.find(t => t.id !== 'uomo') || {}).id || 'lunghi';
     const tabRow = el('div', 'mk-pills mk-hair-tabs');
-    HAIR_TABS.forEach(t => {
+    HAIR_TABS.filter(t => H.gender === 'm' ? t.id === 'uomo' : t.id !== 'uomo').forEach(t => {
       const b = el('button', 'mk-pill' + (H.tab === t.id ? ' on' : ''), t.label);
       b.type = 'button';
       b.setAttribute('aria-pressed', H.tab === t.id ? 'true' : 'false');
       b.addEventListener('click', () => { H.tab = t.id; renderControls(); });
       tabRow.appendChild(b);
     });
-    box.appendChild(tabRow);
+    if (tabRow.children.length > 1) box.appendChild(tabRow);
 
     const presets = HAIR_PRESETS[H.tab] || [];
     const strip = el('div', 'mk-looks mk-hair-presets');
@@ -840,7 +868,7 @@
       const card = el('button', 'mk-look' + (on ? ' on' : ''));
       card.type = 'button';
       card.setAttribute('aria-pressed', on ? 'true' : 'false');
-      card.innerHTML = (HC ? '<span class="hc-th">' + HC.thumb(p) + '</span>' : '') + '<b>' + esc(p.name) + '</b><small>' + esc(p.desc) + '</small>' + (on ? '<span class="mk-hair-check" aria-hidden="true">✓</span>' : '');
+      card.innerHTML = (HC ? '<span class="hc-th">' + HC.thumb(p) + '</span>' : '') + (p.isNew ? '<span class="hc-new">Nuovo</span>' : '') + '<b>' + esc(p.name) + '</b><small>' + esc(p.desc) + '</small>' + (on ? '<span class="mk-hair-check" aria-hidden="true">✓</span>' : '');
       card.title = p.name + ' — ' + p.desc;
       card.addEventListener('click', () => {
         if (S.hairState === 'preview' && H.selectedId !== p.id) hairRestore(true); // cambio taglio: la foto torna all'originale
@@ -853,9 +881,10 @@
     box.appendChild(strip);
 
     if (H.mode === 'tinta') {
-      const r = el('div', 'mk-sw-row');
-      r.appendChild(el('span', 'mk-sw-label', 'Colore'));
-      HAIR_COLORS.forEach(([n, h]) => {
+      if (!H.fam) { const cf = HAIR_FAMILIES.find(f => f.colors.some(c => c[1].toLowerCase() === (H.color || '').toLowerCase())); H.fam = cf ? cf.id : 'neri'; }
+      box.appendChild(pills(HAIR_FAMILIES.map(f => [f.id, f.label]), H.fam, id => { H.fam = id; renderControls(); }, 'mk-pills mk-hair-fam'));
+      const r = el('div', 'mk-sw-row mk-sw-wrap');
+      (HAIR_FAMILIES.find(f => f.id === H.fam) || HAIR_FAMILIES[0]).colors.forEach(([n, h]) => {
         r.appendChild(swatch(h, n, (H.color || '').toLowerCase() === h.toLowerCase(), () => {
           H.color = h; H.baked = false; renderControls(); schedule();
         }, 'matte'));
@@ -891,19 +920,23 @@
     box.appendChild(el('p', 'sub', 'Taglio reale via proxy AI. La tinta locale è solo anteprima.'));
   }
 
+  const isNewLook = id => { const l = E.LOOKS.find(x => x.id === id); return !!(l && l.isNew); };
   function renderLooks(box) {
     const rec = E.recommend(S.an, Object.assign({ season: seasonNow() }, currentCode()));
     const strip = el('div', 'mk-looks');
     const card = (id, name, mood, dots, fn, extra) => {
       const isOn = S.activeLookId === id;
-      const b = el('button', 'mk-look' + (extra ? ' ' + extra : '') + (isOn ? ' on' : ''), '<span class="mk-look-dots">' + dots + '</span><b>' + esc(name) + '</b><small>' + esc(mood) + '</small>');
+      const b = el('button', 'mk-look' + (extra ? ' ' + extra : '') + (isOn ? ' on' : ''), '<span class="mk-look-dots">' + dots + '</span>' + (isNewLook(id) ? '<span class="hc-new">Nuovo</span>' : '') + '<b>' + esc(name) + '</b><small>' + esc(mood) + '</small>');
       b.type = 'button'; b.setAttribute('aria-pressed', isOn ? 'true' : 'false');
       b.addEventListener('click', () => { S.activeLookId = id; fn(); renderControls(); });
       return b;
     };
     strip.appendChild(card('rec', 'Consigliato per te', rec.label, lookDots(rec.look), () => { applyLook(rec.look, 1); toast('Look consigliato applicato. Colori e finish elencati nel riepilogo.'); }, 'is-rec'));
-    E.LOOKS.forEach(l => strip.appendChild(card(l.id, l.name, l.mood, lookDots(l.look), () => applyLook(l.look, 1))));
-    box.appendChild(row('mk-ctl-head', el('b', '', 'Look'), el('span', 'sub', 'Scegli un look, poi ritocca da Pelle → Occhi → Labbra → Capelli.')));
+    const LCATS = ['Tutti', 'Giorno', 'Sera', 'Occhi', 'Labbra', 'Tendenze'];
+    if (!S.lookCat) S.lookCat = 'Tutti';
+    E.LOOKS.filter(l => S.lookCat === 'Tutti' || l.cat === S.lookCat).forEach(l => strip.appendChild(card(l.id, l.name, l.mood, lookDots(l.look), () => applyLook(l.look, 1))));
+    box.appendChild(row('mk-ctl-head', el('b', '', 'Look'), el('span', 'sub', E.LOOKS.length + ' look · poi ritocca da Pelle → Occhi → Labbra → Capelli.')));
+    box.appendChild(pills(LCATS.map(c => [c, c]), S.lookCat, id => { S.lookCat = id; renderControls(); }, 'mk-pills mk-look-cats'));
     box.appendChild(strip);
     // Elenco colori e materiali del look attivo / consigliato
     const activeLook = (S.activeLookId === 'rec' ? rec.look : (E.LOOKS.find(x => x.id === S.activeLookId) || {}).look) || rec.look;
