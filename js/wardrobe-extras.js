@@ -747,26 +747,15 @@
     const palette = recipe.palette || 'nude';
     const cat = PRODUCT_CATALOG[palette] || PRODUCT_CATALOG.nude;
     const all = [].concat(cat.base || [], cat.eyes || [], cat.cheeks || [], cat.lips || []);
-    const swatches = (recipe.swatches || []).slice(0, 3);
-    const colorHint = swatches.length ? ' (toni ' + swatches.join(', ') + ')' : '';
     box.hidden = false;
     box.replaceChildren();
     const h = document.createElement('h4');
-    h.textContent = 'Dove comprare per questa composizione';
+    h.textContent = 'Lista prodotti consigliati';
     box.appendChild(h);
     const intro = document.createElement('p');
     intro.className = 'sub';
-    intro.textContent = 'Prodotti allineati alla palette ' + (recipe.paletteLabel || palette) + colorHint + '. Link di ricerca (non affiliati). Scegli la fascia di prezzo adatta a te.';
+    intro.textContent = 'Prodotti equivalenti per fascia di prezzo. Tocca un link per cercare online. Non sono affiliati né raccomandazioni di marca obbligatorie.';
     box.appendChild(intro);
-
-    function storeLinks(q) {
-      const eq = encodeURIComponent(q);
-      return ' — <a href="https://www.google.com/search?tbm=shop&q=' + eq + '" target="_blank" rel="noopener">Shopping</a>' +
-        ' · <a href="https://www.sephora.it/search?q=' + eq + '" target="_blank" rel="noopener">Sephora</a>' +
-        ' · <a href="https://www.douglas.it/it/search?q=' + eq + '" target="_blank" rel="noopener">Douglas</a>' +
-        ' · <a href="https://www.notino.it/search/?q=' + eq + '" target="_blank" rel="noopener">Notino</a>' +
-        ' · <a href="https://www.amazon.it/s?k=' + eq + '+makeup" target="_blank" rel="noopener">Amazon</a>';
-    }
 
     ['essenziale', 'medio', 'professionale'].forEach(tier => {
       const section = document.createElement('div');
@@ -783,8 +772,10 @@
       ul.className = 'st-recipe-list';
       all.filter(p => (p.tier || []).includes(tier)).forEach(p => {
         const li = document.createElement('li');
-        const q = (p.search || p.name) + (swatches[0] ? ' ' + (window.StylistaColorName ? window.StylistaColorName(swatches[0]) : '') : '');
-        li.innerHTML = '<strong>' + p.type + '</strong>: ' + p.name + ' · ' + p.finish + storeLinks(q);
+        const q = encodeURIComponent(p.search || p.name);
+        li.innerHTML = '<strong>' + p.type + '</strong>: ' + p.name + ' · ' + p.finish +
+          ' — <a href="https://www.google.com/search?q=' + q + '" target="_blank" rel="noopener">Cerca</a>' +
+          ' · <a href="https://www.google.com/search?q=' + q + '+site:sephora.it+OR+site:douglas.it+OR+site:notino.it" target="_blank" rel="noopener">Beauty IT</a>';
         ul.appendChild(li);
       });
       if (ul.children.length) section.appendChild(ul);

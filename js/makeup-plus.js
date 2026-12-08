@@ -42,21 +42,6 @@
       'Fine: un velo di cipria sulla zona T, spray fissante se la giornata è lunga.'
     ];
   }
-  function buyLinks(b) {
-    var p = (PAL[b.palette] || PAL.nude).label;
-    var q = 'trucco ' + p.toLowerCase() + ' rossetto blush ombretto';
-    var stores = [
-      ['Notino', 'https://www.notino.it/search.asp?q=' + encodeURIComponent(q)],
-      ['Sephora', 'https://www.sephora.it/search?text=' + encodeURIComponent(q)],
-      ['Douglas', 'https://www.douglas.it/it/search?q=' + encodeURIComponent(q)],
-      ['Google Shopping', 'https://www.google.com/search?tbm=shop&q=' + encodeURIComponent(q + ' makeup')]
-    ];
-    return '<details class="mkp-buy"><summary>Dove comprare</summary>' +
-      '<p class="sub">Cerca prodotti nella palette <strong>' + esc(p) + '</strong> (composizione colori suggerita). Controlla sempre gli ingredienti (INCI) se hai allergie o preferenze clean.</p>' +
-      '<div class="mkp-shops">' + stores.map(function (s) {
-        return '<a class="wish-link" href="' + s[1] + '" target="_blank" rel="noopener noreferrer">' + s[0] + '</a>';
-      }).join('') + '</div></details>';
-  }
   function card(b, wx, compact) {
     var sw = (PAL[b.palette] || PAL.nude).sw.map(function (c) { return '<i style="background:' + c + '"></i>'; }).join('');
     var tp = tips(wx, b.evLabel).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('');
@@ -64,7 +49,6 @@
     return '<div class="mkp-head"><span class="mkp-sw">' + sw + '</span><div><strong>' + esc((PAL[b.palette] || PAL.nude).label) + ' · ' + esc(STR[b.strength] || b.strength) + '</strong><small>' + esc(b.evLabel) + (b.arm ? ' · ' + esc(b.arm.replace(/_/g,' ')) : '') + '</small></div></div>' +
       (tp ? '<ul class="mkp-tips">' + tp + '</ul>' : '') +
       '<details class="mkp-routine"><summary>Routine in 5 passi</summary><ol>' + rt + '</ol></details>' +
-      buyLinks(b) +
       '<div class="mkp-actions"><button type="button" class="secondary" data-mkp="alt">Altra palette</button><button type="button" class="primary" data-mkp="apply">Provala sulla mia foto</button></div>';
   }
   function render(host, compact) {
