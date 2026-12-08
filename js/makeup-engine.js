@@ -89,7 +89,7 @@
     catch (e) { api = await import('https://esm.sh/@mediapipe/tasks-vision@' + TASKS_VER); }
     const files = await api.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@' + TASKS_VER + '/wasm');
     const android = /android/i.test(navigator.userAgent);
-    const options = { baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task', delegate: android ? 'CPU' : 'GPU' }, runningMode: 'IMAGE', numFaces: 1, minFaceDetectionConfidence: 0.4, minFacePresenceConfidence: 0.4 };
+    const options = { baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task', delegate: android ? 'CPU' : 'GPU' }, runningMode: 'IMAGE', numFaces: 1, minFaceDetectionConfidence: 0.5, minFacePresenceConfidence: 0.5 };
     let lm;
     try { lm = await api.FaceLandmarker.createFromOptions(files, options); }
     catch (e) { options.baseOptions.delegate = options.baseOptions.delegate === 'GPU' ? 'CPU' : 'GPU'; lm = await api.FaceLandmarker.createFromOptions(files, options); }
@@ -100,50 +100,91 @@
     onStatus && onStatus('Preparo il rilevatore locale del viso…');
     if (!window.FaceMesh) await loadScript('./vendor/face_mesh/face_mesh.js');
     const fm = new window.FaceMesh({ locateFile: f => './vendor/face_mesh/' + f });
-    fm.setOptions({ maxNumFaces: 1, refineLandmarks: true, minDetectionConfidence: 0.4, minTrackingConfidence: 0.4 });
+    fm.setOptions({ maxNumFaces: 1, refineLandmarks: true, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
     detectors.mesh = { fm, result: null };
     fm.onResults(r => { detectors.mesh.result = r; });
-    // Inizializza esplicitamente il grafo (carica WASM + assets ~10 MB) così il primo send non scade
-    try { await fm.initialize(); } catch (e) { /* alcune build inizializzano al primo send */ }
     return detectors.mesh;
   }
   // canvas → { landmarks:[{x,y,z}...478] normalizzati, engine }
-  async function detect(canvas, onStatus) {
-    // Preferisci sempre il locale se già usato o se offline; altrimenti prova online poi locale
-    const preferMesh = detectors.last === 'mesh' || (typeof navigator !== 'undefined' && navigator.onLine === false);
-    const order = preferMesh ? ['mesh', 'tasks'] : ['tasks', 'mesh'];
+  async function detectOnce(canvas, onStatus, opt) {
+    opt = opt || {};
+    let order = detectors.last === 'mesh' || detectors.tasksDead ? ['mesh', 'tasks'] : ['tasks', 'mesh'];
+    if (detectors.tasksDead || opt.fast) order = ['mesh'];
     let lastErr = null, noFace = false; const errs = [];
     for (const eng of order) {
       try {
         if (eng === 'tasks') {
-          const lm = await Promise.race([initTasks(onStatus), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout rilevatore online')), 15000))]);
+          const lm = await Promise.race([initTasks(onStatus), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout rilevatore online')), 8000))]);
           const r = lm.detect(canvas);
           if (r && r.faceLandmarks && r.faceLandmarks[0] && r.faceLandmarks[0].length >= 468) { rememberEngine('tasks'); return { landmarks: r.faceLandmarks[0], engine: 'FaceLandmarker (IMAGE)' }; }
           lastErr = new Error('Nessun viso trovato'); noFace = true;
         } else {
           const m = await initMesh(onStatus);
           let l = null;
-          // Attesa più lunga al primo utilizzo (caricamento WASM/assets) e fino a 3 tentativi
-          const maxWait = (detectors.mesh && detectors.mesh._warmed) ? 50 : 150; // ~2s o ~6s
-          for (let attempt = 0; attempt < 3 && !l; attempt++) {
-            m.result = null;
-            try { await m.fm.send({ image: canvas }); } catch (sendErr) { lastErr = sendErr; continue; }
-            for (let w = 0; w < maxWait && !m.result; w++) await new Promise(r => setTimeout(r, 40));
+          // Dopo un cambio di dimensione il risultato può arrivare in ritardo: attendo e, se serve, riprovo una volta
+          for (let attempt = 0; attempt < (opt.fast ? 1 : 2) && !l; attempt++) {
+            m.result = null; await m.fm.send({ image: canvas });
+            for (let w = 0; w < (opt.fast ? 30 : 50) && !m.result; w++) await new Promise(r => setTimeout(r, 40));
             l = m.result && m.result.multiFaceLandmarks && m.result.multiFaceLandmarks[0];
-            if (l && l.length >= 468) break;
-            // piccolo delay tra tentativi
-            if (!l && attempt < 2) await new Promise(r => setTimeout(r, 150));
           }
-          if (l && l.length >= 468) {
-            if (detectors.mesh) detectors.mesh._warmed = true;
-            rememberEngine('mesh');
-            return { landmarks: l, engine: 'FaceMesh locale' };
-          }
+          if (l && l.length >= 468) { rememberEngine('mesh'); return { landmarks: l, engine: 'FaceMesh locale' }; }
           lastErr = new Error('Nessun viso trovato'); noFace = true;
         }
-      } catch (e) { lastErr = e; errs.push((eng === 'tasks' ? 'FaceLandmarker' : 'FaceMesh') + ': ' + String(e && e.message || e).slice(0, 90)); }
+      } catch (e) { lastErr = e; if (eng === 'tasks') detectors.tasksDead = true; errs.push((eng === 'tasks' ? 'FaceLandmarker' : 'FaceMesh') + ': ' + String(e && e.message || e).slice(0, 90)); }
     }
     const out = new Error(noFace ? 'Nessun viso trovato nella foto' : 'Rilevamento non riuscito'); out.details = errs.join(' | '); throw out;
+  }
+  /* Rilevamento robusto: foto intera → foto schiarita → finestre sulle zone con pelle (viso piccolo o lontano) → rotazioni */
+  function cloneCanvas(c, f) { const o = document.createElement('canvas'); o.width = c.width; o.height = c.height; const x = o.getContext('2d'); if (f) x.filter = f; x.drawImage(c, 0, 0); return o; }
+  function skinGrid(c) {
+    const k = 64 / Math.max(c.width, c.height), w = Math.max(8, Math.round(c.width * k)), h = Math.max(8, Math.round(c.height * k));
+    const t = document.createElement('canvas'); t.width = w; t.height = h; const x = t.getContext('2d'); x.drawImage(c, 0, 0, w, h);
+    const d = x.getImageData(0, 0, w, h).data, g = new Uint8Array(w * h);
+    for (let i = 0; i < w * h; i++) { const r = d[i * 4], gr = d[i * 4 + 1], b = d[i * 4 + 2]; const cb = 128 - .168736 * r - .331264 * gr + .5 * b, cr = 128 + .5 * r - .418688 * gr - .081312 * b; g[i] = (cb > 77 && cb < 135 && cr > 133 && cr < 180 && r > 60) ? 1 : 0; }
+    return { g, w, h };
+  }
+  function windows(c) {
+    const sg = skinGrid(c), M = Math.min(c.width, c.height), out = [];
+    [.62, .42, .3].forEach(fr => {
+      const side = Math.max(120, Math.round(M * fr)), step = Math.max(40, Math.round(side * .5));
+      for (let y = 0; y + side <= c.height + step / 2; y += step) for (let x = 0; x + side <= c.width + step / 2; x += step) {
+        const X = Math.min(x, c.width - side), Y = Math.min(y, c.height - side); if (X < 0 || Y < 0) continue;
+        let hit = 0, tot = 0; const sx = sg.w / c.width, sy = sg.h / c.height;
+        for (let yy = Math.floor(Y * sy); yy < Math.min(sg.h, Math.ceil((Y + side) * sy)); yy++) for (let xx = Math.floor(X * sx); xx < Math.min(sg.w, Math.ceil((X + side) * sx)); xx++) { tot++; hit += sg.g[yy * sg.w + xx]; }
+        out.push({ X, Y, side, score: tot ? hit / tot : 0 });
+      }
+    });
+    return out.filter(o => o.score > .12).sort((a, b) => b.score - a.score).slice(0, 12);
+  }
+  async function detect(canvas, onStatus) {
+    let first;
+    try { return await detectOnce(canvas, onStatus); } catch (e) { first = e; if (!/Nessun viso/.test(e.message)) throw e; }
+    try {
+      onStatus && onStatus('Provo con la foto più luminosa…');
+      const det = await detectOnce(cloneCanvas(canvas, 'brightness(1.25) contrast(1.15)'), onStatus, { fast: true }); return det;
+    } catch (e) { /* continua */ }
+    const W = canvas.width, H = canvas.height; let n = 0;
+    for (const w of windows(canvas)) {
+      n++; onStatus && onStatus('Cerco il viso più da vicino (' + n + ')…');
+      const sub = document.createElement('canvas'); const out = Math.min(640, Math.max(320, w.side)); sub.width = out; sub.height = out;
+      const sx = sub.getContext('2d'); sx.filter = 'brightness(1.15) contrast(1.1)'; sx.drawImage(canvas, w.X, w.Y, w.side, w.side, 0, 0, out, out);
+      try {
+        const det = await detectOnce(sub, null, { fast: true });
+        const lm = det.landmarks.map(p => ({ x: (w.X + p.x * w.side) / W, y: (w.Y + p.y * w.side) / H, z: p.z }));
+        const xs = lm.map(p => p.x), ys = lm.map(p => p.y);
+        if (Math.max.apply(null, xs) - Math.min.apply(null, xs) > .02 && Math.max.apply(null, ys) - Math.min.apply(null, ys) > .02) return { landmarks: lm, engine: det.engine + ' (zoom)' };
+      } catch (e) { /* prossima finestra */ }
+    }
+    for (const deg of [90, -90]) {
+      try {
+        onStatus && onStatus('Provo a ruotare la foto…');
+        const r = document.createElement('canvas'); r.width = H; r.height = W; const x = r.getContext('2d'); x.translate(r.width / 2, r.height / 2); x.rotate(deg * Math.PI / 180); x.drawImage(canvas, -W / 2, -H / 2);
+        const det = await detectOnce(r, null, { fast: true });
+        const lm = det.landmarks.map(p => deg === 90 ? { x: p.y, y: 1 - p.x, z: p.z } : { x: 1 - p.y, y: p.x, z: p.z });
+        return { landmarks: lm, engine: det.engine + ' (ruotata)' };
+      } catch (e) { /* niente */ }
+    }
+    throw first;
   }
   const toPixels = (lms, W, H) => lms.map(p => ({ x: p.x * W, y: p.y * H }));
 

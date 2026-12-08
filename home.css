@@ -166,3 +166,13 @@
 #dailyOutfitCard{overflow:hidden}
 #dailyOutfitCard #eventChips{overflow-x:auto!important;overflow-y:hidden!important;-webkit-overflow-scrolling:touch;touch-action:pan-x;overscroll-behavior-x:contain;scroll-snap-type:x proximity;max-width:none;width:auto;box-sizing:border-box}
 #dailyOutfitCard #eventChips .event-chip{scroll-snap-align:start}
+
+/* prova occhiali */
+.mk-gl-styles .mk-look{min-width:92px}.mk-gl-styles .mk-look canvas{width:84px;height:40px;display:block;margin:0 auto 4px}
+.mk-gl-none{display:flex;align-items:center;justify-content:center}
+.mk-gl-lab{font-size:12px;opacity:.7;margin:10px 0 6px}
+.mk-gl-sw{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;-webkit-overflow-scrolling:touch;touch-action:pan-x}
+.mk-gl-dot{flex:0 0 auto;width:30px;height:30px;border-radius:50%;border:2px solid rgba(128,128,128,.35);padding:0}
+.mk-gl-dot.on{outline:2px solid currentColor;outline-offset:2px}
+.mk-gl-sl{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:12px}.mk-gl-sl span{min-width:110px}.mk-gl-sl input{flex:1}
+.mk-gl-tip{margin:6px 0}

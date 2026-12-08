@@ -48,6 +48,7 @@
     ]},
     { id: 'lips', name: 'Labbra' },
     { id: 'hair', name: 'Capelli' },
+    { id: 'glasses', name: 'Occhiali' },
     { id: 'extra', name: 'Extra', subs: [
       { id: 'transfer', name: 'Da foto' }, { id: 'paint', name: 'Disegno' }
     ]}
@@ -69,7 +70,7 @@
     lashes: 'Rima più piena e ciuffetti irregolari che si curvano verso l\u2019esterno.', brows: 'Riempimento e peli diagonali, più intensi verso la coda.',
     lips: 'Pigmento in modalità colore con riflesso separato in screen: scegli finish e colore.', shadow: 'Gradiente dall\u2019angolo esterno verso l\u2019interno; con 2 colori la palpebra e la piega hanno tinte diverse.',
     eyeColor: 'Colora l\u2019iride mantenendo pupilla e riflessi naturali della luce.', paint: 'Disegna sul viso: il tratto resta dentro il contorno e si annulla con Annulla.',
-    hair: 'Scegli stile → colore opzionale → Applica AI.'
+    hair: 'Scegli stile → colore opzionale → Applica AI.', glasses: 'Scegli montatura, colore e lenti.'
   };
   const hexName = hex => { for (const k of Object.keys(E.SW)) for (const s of E.SW[k]) if (s[1] && s[1].toLowerCase() === String(hex).toLowerCase()) return s[0]; return (window.StylistaColorName && window.StylistaColorName(hex)) || hex; };
 
@@ -78,9 +79,10 @@
   const S = { src: null, prev: null, pts: null, ptsP: null, an: null, engine: '', W: 0, H: 0, k: 1, look: E.defaultLook(), strength: 1, adjust: {}, cat: 'look', sub: 'base', undo: [], redo: [], autoAdapt: true,
     showOrig: false, hold: false, split: false, splitPos: 0.5, adjusting: false, selGroup: 'lips', collapsed: false, eraser: false, brush: { size: 0.025, soft: 0.4 }, ref: null, pendingLook: null, busy: false, q: '',
     hair: { mode: 'mine', tab: 'stili', selectedId: null, color: '#4a2f20', amt: 60, variant: 0 }, activeLookId: null,
+    glasses: { style: null, frame: 'nero', tint: 'chiare', size: 0, dy: 0 },
     zoom: 1, panX: 0, panY: 0 };
-  const snap = () => JSON.stringify({ look: S.look, strength: S.strength, adjust: S.adjust, hair: S.hair });
-  const restore = j => { const o = JSON.parse(j); S.look = o.look; S.strength = o.strength; S.adjust = o.adjust || {}; if (o.hair) S.hair = o.hair; };
+  const snap = () => JSON.stringify({ look: S.look, strength: S.strength, adjust: S.adjust, hair: S.hair, glasses: S.glasses });
+  const restore = j => { const o = JSON.parse(j); S.look = o.look; S.strength = o.strength; S.adjust = o.adjust || {}; if (o.hair) S.hair = o.hair; if (o.glasses) S.glasses = o.glasses; };
   const scaledLook = () => { const l = U.clone(S.look), k = S.strength; for (const key of Object.keys(l)) if (l[key] && typeof l[key].amt === 'number') l[key].amt = clamp(l[key].amt * k, 0, 100); return l; };
   const adaptNow = () => S.an ? (S.autoAdapt ? S.an.adapt : NEUTRAL_ADAPT) : NEUTRAL_ADAPT;
   const pushUndo = before => { if (S.undo[S.undo.length - 1] !== before) { S.undo.push(before); if (S.undo.length > 60) S.undo.shift(); } S.redo = []; };
@@ -183,6 +185,7 @@
     else E.render(c, srcCanvas, pts, scaledLook(), S.an, { adjust: S.adjust, adapt: adaptNow() });
     // Roadmap: simulazione tinta capelli (zona superiore stimata dai landmark)
     if (!(S.showOrig || S.hold)) { try { applyHairTint(c, pts, W, H, srcCanvas); } catch (e) {} }
+    if (!(S.showOrig || S.hold) && S.glasses && S.glasses.style && window.StylistaGlasses) { try { window.StylistaGlasses.apply(c.getContext('2d'), pts, S.glasses); } catch (e) { console.warn('occhiali', e); } }
   }
   /* Maschera dei capelli: pixel simili al colore reale dei capelli, fuori dall'ovale del viso (niente più ellissi sulla fronte) */
   const FACE_OVAL_IDX = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109];
@@ -516,6 +519,7 @@
     if (S.cat === 'look' || cat === 'look') { renderLooks(box); restoreControlScrolls(); return; }
     if (cat === 'transfer') { renderTransfer(box); restoreControlScrolls(); return; }
     if (cat === 'paint') { renderPaint(box); restoreControlScrolls(); return; }
+    if (S.cat === 'glasses') { renderGlasses(box); restoreControlScrolls(); return; }
     if (S.cat === 'hair' || cat === 'hair') { renderHair(box); restoreControlScrolls(); return; }
     const title = (group && group.subs ? (group.subs.find(s => s.id === cat) || {}).name : (group || {}).name) || cat;
     box.appendChild(row('mk-ctl-head', el('b', '', esc(title)), el('span', 'sub', esc(HINT[cat] || ''))));
@@ -825,6 +829,42 @@
     }
   }
 
+  function renderGlasses(box) {
+    const G = window.StylistaGlasses, g = S.glasses || (S.glasses = { style: null, frame: 'nero', tint: 'chiare', size: 0, dy: 0 });
+    box.appendChild(row('mk-ctl-head', el('b', '', 'Occhiali'), el('span', 'sub', 'Montatura, colore e lenti: si adattano a pupille e inclinazione del viso.')));
+    if (!G) { box.appendChild(el('p', 'sub', 'Modulo occhiali non disponibile.')); return; }
+    const shape = S.pts ? G.faceShape(S.pts) : 'ovale', rec = G.recommend(shape);
+    box.appendChild(el('p', 'sub mk-gl-tip', 'Viso ' + esc(shape) + ' (stima indicativa). ' + esc(G.SHAPE_TIP[shape] || '')));
+    const strip = el('div', 'mk-looks mk-gl-styles');
+    const none = el('button', 'mk-look mk-gl-none' + (!g.style ? ' on' : ''), '<span>Nessuno</span>'); none.type = 'button';
+    none.addEventListener('click', () => { change(() => { g.style = null; }); renderControls(); }); strip.appendChild(none);
+    G.STYLES.forEach(st => {
+      const b = el('button', 'mk-look' + (g.style === st.id ? ' on' : ''), ''); b.type = 'button';
+      const cv = document.createElement('canvas'); G.thumb(cv, st.id, g.frame, g.tint); b.appendChild(cv);
+      b.appendChild(el('span', '', esc(st.name) + (rec.indexOf(st.id) >= 0 ? ' \u2605' : '')));
+      b.addEventListener('click', () => { change(() => { g.style = st.id; }); renderControls(); }); strip.appendChild(b);
+    });
+    box.appendChild(strip);
+    box.appendChild(el('p', 'sub', '\u2605 = consigliati per la forma del tuo viso'));
+    const sw = (label, items, key, css) => {
+      box.appendChild(el('div', 'mk-gl-lab', esc(label)));
+      const r = el('div', 'mk-gl-sw');
+      items.forEach(it => {
+        const b = el('button', 'mk-gl-dot' + (g[key] === it[0] ? ' on' : ''), ''); b.type = 'button'; b.title = it[1]; b.setAttribute('aria-label', it[1]); b.setAttribute('aria-pressed', g[key] === it[0] ? 'true' : 'false');
+        b.style.background = css(it);
+        b.addEventListener('click', () => { change(() => { g[key] = it[0]; }); renderControls(); }); r.appendChild(b);
+      });
+      box.appendChild(r);
+    };
+    const FC = { tort: 'linear-gradient(135deg,#8a5524,#2a1608 55%,#d69640)', gold: 'linear-gradient(135deg,#f6e4a2,#b8912e)', silver: 'linear-gradient(135deg,#f2f4f6,#8a9098)', clear: 'repeating-linear-gradient(45deg,#e8edf2 0 4px,#fff 4px 8px)' };
+    sw('Colore montatura', G.FRAMES, 'frame', it => FC[it[2]] || it[2]);
+    sw('Lenti', G.TINTS, 'tint', it => it[3] === 'grad' ? 'linear-gradient(#333,#ddd)' : it[3] === 'mirror' ? 'linear-gradient(135deg,#96c8eb,#c8aadc)' : (it[2] || '#e6eef5'));
+    const sl = (label, key, min, max) => {
+      const w = el('label', 'mk-gl-sl', '<span>' + esc(label) + '</span>'); const i = document.createElement('input'); i.type = 'range'; i.min = min; i.max = max; i.value = g[key] || 0;
+      i.addEventListener('pointerdown', beginDrag); i.addEventListener('input', () => { g[key] = +i.value; schedule(); }); i.addEventListener('change', endDrag); w.appendChild(i); box.appendChild(w);
+    };
+    sl('Grandezza', 'size', -25, 30); sl('Altezza sul naso', 'dy', -20, 25);
+  }
   function renderHair(box) {
     const H = S.hair || (S.hair = { mode: 'mine', tab: 'stili', selectedId: null, color: '#4a2f20', amt: 60, variant: 0 });
     if (!HAIR_PRESETS[H.tab]) { let per = ''; try { per = localStorage.getItem('stylista_persona') || ''; } catch (e) {} H.tab = per === 'uomo' ? 'uomo' : (HAIR_TABS[0] && HAIR_TABS[0].id) || 'stili'; }
