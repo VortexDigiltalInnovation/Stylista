@@ -1,9 +1,16 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.6.11';
+  const VERSION = '4.6.13';
   const LOG = [
-    { v: '4.6.11', date: '9 dicembre 2026', items: [
+    { v: '4.6.13', date: '9 dicembre 2026', items: [
+      'Prova capi: il cambio di tessuto resta nella zona scelta (Superiore o Inferiore); il resto della foto viene rimesso identico all’originale.'
+    ] },
+    { v: '4.6.13', date: '9 dicembre 2026', items: [
+      'Occhiali da foto: le stanghette visibili in trasparenza dietro le lenti vengono tolte.',
+      'Cursore intensità nella foto: sottile e quasi trasparente, si evidenzia solo mentre lo trascini.'
+    ] },
+    { v: '4.6.13', date: '9 dicembre 2026', items: [
       'Matita occhi: segue la rima ciliare e la codina prolunga la linea dell’occhio (più corta e rastremata).',
       'Indietro dall’editor trucco: niente più blocco, la conferma è un dialogo dell’app e il gesto/tasto Indietro chiude solo l’editor.',
       'Occhiali più realistici: ombre dal lato giusto, riflessi e colore della montatura adattati alla luce della foto, lenti con leggera rifrazione, aste che sfumano verso l’orecchio.',

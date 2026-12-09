@@ -843,3 +843,13 @@ main,
 /* «Applica taglio AI»: pulsante compatto, non copre più le miniature */
 #mkEditor .mk-hair-actions{position:sticky;bottom:6px;z-index:2;display:flex;flex-wrap:nowrap;justify-content:flex-end;gap:6px;background:transparent!important;padding:0!important;margin:8px 0 0!important;pointer-events:none}
 #mkEditor .mk-hair-actions button{pointer-events:auto;flex:0 0 auto!important;width:auto!important;min-height:34px!important;padding:0 14px!important;font-size:.72rem!important;letter-spacing:.06em;border-radius:999px;box-shadow:0 6px 16px -8px rgba(0,0,0,.5)}
+
+/* cursore intensità nella foto: sottile, quasi trasparente, si evidenzia solo mentre lo trascini */
+#mkEditor .mk-vs{right:0;top:30%;bottom:34%;width:30px;opacity:.3;transition:opacity .25s}
+#mkEditor .mk-vs.on{opacity:1}
+#mkEditor .mk-vs-track{width:1px;background:rgba(255,255,255,.35)}
+#mkEditor .mk-vs-fill{width:1px}
+#mkEditor .mk-vs-knob{width:14px;height:14px;border-width:1px;box-shadow:none}
+#mkEditor .mk-vs-knob b{display:none}
+#mkEditor .mk-vs.on .mk-vs-knob{width:20px;height:20px}
+#mkEditor .mk-vs.on .mk-vs-knob b{display:block}

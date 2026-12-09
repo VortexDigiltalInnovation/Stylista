@@ -406,7 +406,39 @@
     // padding 2px per non tagliare il bordo feathered
     x0 = Math.max(0, x0 - 2); y0 = Math.max(0, y0 - 2); x1 = Math.min(w - 1, x1 + 2); y1 = Math.min(h - 1, y1 + 2);
     var cw = x1 - x0 + 1, ch = y1 - y0 + 1; if (cw < w * .06 || ch < h * .025) return null;
-    var o2 = document.createElement('canvas'); o2.width = cw; o2.height = ch; o2.getContext('2d').drawImage(c, x0, y0, cw, ch, 0, 0, cw, ch); return o2;
+    var o2 = document.createElement('canvas'); o2.width = cw; o2.height = ch; o2.getContext('2d').drawImage(c, x0, y0, cw, ch, 0, 0, cw, ch); try { cleanLensArms(o2); } catch (eC) { } return o2;
+  }
+
+  /* Foto prodotto: le stanghette si vedono in trasparenza dietro le lenti. Le riconosco (tratti scuri sottili, circondati da lente su entrambi i lati)
+     e le ridipingo con il colore medio della lente vicina; la montatura spessa non viene toccata. */
+  function morph(src, w, h, r, isMin) {
+    var tmp = new Uint8Array(w * h), out = new Uint8Array(w * h), x, y, k, v;
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) { v = isMin ? 1 : 0; for (k = -r; k <= r; k++) { var xx = x + k; if (xx < 0 || xx >= w) { if (isMin) { v = 0; break; } continue; } var q = src[y * w + xx]; if (isMin ? !q : q) { v = isMin ? 0 : 1; break; } } tmp[y * w + x] = v; }
+    for (x = 0; x < w; x++) for (y = 0; y < h; y++) { v = isMin ? 1 : 0; for (k = -r; k <= r; k++) { var yy = y + k; if (yy < 0 || yy >= h) { if (isMin) { v = 0; break; } continue; } var q2 = tmp[yy * w + x]; if (isMin ? !q2 : q2) { v = isMin ? 0 : 1; break; } } out[y * w + x] = v; }
+    return out;
+  }
+  function cleanLensArms(cv) {
+    var w = cv.width, h = cv.height, n = w * h; if (n > 2200000) return;
+    var cx = cv.getContext('2d', { willReadFrequently: true }), im = cx.getImageData(0, 0, w, h), d = im.data, i;
+    var r = Math.max(2, Math.round(w * .012)), dark = new Uint8Array(n), lens = new Uint8Array(n);
+    for (i = 0; i < n; i++) { var a = d[i * 4 + 3]; if (a < 150) continue; var l = .299 * d[i * 4] + .587 * d[i * 4 + 1] + .114 * d[i * 4 + 2]; if (l < 48) dark[i] = 1; else if (a > 200) lens[i] = 1; }
+    var opened = morph(morph(dark, w, h, r, true), w, h, r, false), T = new Uint8Array(n), D = 2 * r + 2, cnt = 0, x, y;
+    var L = function (xx, yy) { return xx >= 0 && yy >= 0 && xx < w && yy < h && lens[yy * w + xx]; };
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+      i = y * w + x; if (!dark[i] || opened[i]) continue;
+      if ((L(x - D, y) ? 1 : 0) + (L(x + D, y) ? 1 : 0) + (L(x, y - D) ? 1 : 0) + (L(x, y + D) ? 1 : 0) >= 3) { T[i] = 1; cnt++; }
+    }
+    if (cnt < 20) return;
+    var T2 = new Uint8Array(T), k, j;
+    for (var pass = 0; pass < 2; pass++) { var src = pass ? T2.slice() : T; for (y = 1; y < h - 1; y++) for (x = 1; x < w - 1; x++) { i = y * w + x; if (src[i]) continue; if ((src[i - 1] || src[i + 1] || src[i - w] || src[i + w]) && !opened[i] && d[i * 4 + 3] > 150) T2[i] = 1; } }
+    var R = 3 * r, out = new Uint8ClampedArray(d);
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+      i = y * w + x; if (!T2[i]) continue;
+      var sr = 0, sg = 0, sb = 0, c = 0;
+      for (var yy = Math.max(0, y - R); yy <= Math.min(h - 1, y + R); yy += 2) for (var xx = Math.max(0, x - R); xx <= Math.min(w - 1, x + R); xx += 2) { j = yy * w + xx; if (lens[j] && !T2[j]) { sr += d[j * 4]; sg += d[j * 4 + 1]; sb += d[j * 4 + 2]; c++; } }
+      if (c > 4) { out[i * 4] = sr / c; out[i * 4 + 1] = sg / c; out[i * 4 + 2] = sb / c; }
+    }
+    im.data.set(out); cx.putImageData(im, 0, 0);
   }
   function build(m) { return loadImg(m.src).then(function (img) { var sc = document.createElement('canvas'); sc.width = img.naturalWidth; sc.height = img.naturalHeight; sc.getContext('2d').drawImage(img, 0, 0); SRC[m.id] = sc; var k = keyOut(sc, m.tol, m.cut); CACHE[m.id] = k ? { c: k } : null; }); }
   function ready() { if (!readyP) readyP = dbDo('readonly', function (st) { return st.getAll(); }).then(function (all) { MODELS = (all || []).sort(function (a, b) { return a.t - b.t; }); return Promise.all(MODELS.map(build)); }).then(function () { fire(); }, function () { }); return readyP; }

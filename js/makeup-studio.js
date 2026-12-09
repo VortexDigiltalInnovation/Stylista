@@ -485,9 +485,9 @@
   function wireSlider() {
     const vs = $('mkVs'); let active = false;
     const fromEvent = ev => { const r = vs.querySelector('.mk-vs-track').getBoundingClientRect(); return clamp(100 * (1 - (ev.clientY - r.top) / r.height), 0, 100); };
-    vs.addEventListener('pointerdown', ev => { active = true; vs.setPointerCapture(ev.pointerId); beginDrag(); setVal(fromEvent(ev)); paintSlider(); schedule(); ev.preventDefault(); });
+    vs.addEventListener('pointerdown', ev => { active = true; vs.classList.add('on'); vs.setPointerCapture(ev.pointerId); beginDrag(); setVal(fromEvent(ev)); paintSlider(); schedule(); ev.preventDefault(); });
     vs.addEventListener('pointermove', ev => { if (!active) return; setVal(fromEvent(ev)); paintSlider(); schedule(); });
-    const end = () => { if (!active) return; active = false; endDrag(); };
+    const end = () => { if (!active) return; active = false; vs.classList.remove('on'); endDrag(); };
     vs.addEventListener('pointerup', end); vs.addEventListener('pointercancel', end);
     vs.addEventListener('keydown', ev => { const d = ev.key === 'ArrowUp' || ev.key === 'ArrowRight' ? 5 : ev.key === 'ArrowDown' || ev.key === 'ArrowLeft' ? -5 : 0; if (!d) return; ev.preventDefault(); change(() => setVal(getVal() + d)); paintSlider(); });
   }

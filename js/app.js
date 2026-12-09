@@ -5259,7 +5259,7 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
           }
         }catch(e){}
         const z=ZONES[S.zone];
-        const matClause=mat?(' Change only the fabric of the '+z.en+' to '+mat.en+'. '+(keep?'Keep its original color and pattern; change only texture, sheen and drape.':'Use the material tone ('+mat.tone+').')+' Keep cut, length and fit.'):'';
+        const matClause=mat?(' Change only the fabric of the '+z.en+' to '+mat.en+'. '+(keep?'Keep its original color and pattern; change only texture, sheen and drape.':'Use the material tone ('+mat.tone+').')+' Keep cut, length and fit.'+(S.zone==='top'||S.zone==='bottom'?(' Do NOT touch the '+(S.zone==='top'?ZONES.bottom.en:ZONES.top.en)+' or anything else outside that area: it must stay pixel-identical to image 1 (same fabric, color, texture and sheen).'):'')):'';
         // Prompt corto e prioritizzato: i modelli immagine seguono meglio 2-3 vincoli chiari + mappa immagine→capo
         const idLock='Keep the exact same person as in image 1: same face, skin, hair, body, pose, hands, background and lighting. No beautify, no face swap, no new identity.';
         const faceRef=opts.hasFaceRef?' The last image is a face close-up of this person — match that face on the body.':'';
@@ -5273,6 +5273,24 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
           return idLock+garmentLock+faceRef+' Image 1 is the person. '+mapped+' Dress the person in ALL of these exact garments together. Replace only clothing regions; everything else stays identical. '+place+matClause+bodyNote+' No text overlays, watermarks or extra people. Single photorealistic full-frame image.';
         }
         return idLock+faceRef+' The image shows a person.'+matClause+' Keep face, identity, hair, body, pose, skin, background, lighting and every other garment unchanged.'+bodyNote+' No text or extra people. Single photorealistic full-frame image.';
+      }
+      /** Il modello AI può «sbordare» e cambiare anche i capi vicini: fuori dalla zona scelta rimetto i pixel della foto originale (bordo sfumato). */
+      async function restrictToZone(origSrc,out,y0,y1){
+        try{
+          const load=u=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=u;});
+          const [a,b]=await Promise.all([load(origSrc),load('data:'+out.mime+';base64,'+out.data)]);
+          const W=b.naturalWidth,H=b.naturalHeight;if(!W||!H||!a.naturalWidth)return out;
+          const ra=a.naturalWidth/a.naturalHeight,rb=W/H;if(Math.abs(ra-rb)/rb>0.04)return out;
+          const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.drawImage(a,0,0,W,H);
+          const t=document.createElement('canvas');t.width=W;t.height=H;const tx=t.getContext('2d');tx.drawImage(b,0,0,W,H);
+          const f=Math.max(6,H*0.025),Y0=Math.max(0,y0*H),Y1=Math.min(H,y1*H),L=(Y1-Y0)+2*f;
+          const g=tx.createLinearGradient(0,Y0-f,0,Y1+f);
+          g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(Math.min(.49,f/L),'rgba(0,0,0,1)');
+          if(y1>=.995){g.addColorStop(1,'rgba(0,0,0,1)');}else{g.addColorStop(Math.max(.51,1-f/L),'rgba(0,0,0,1)');g.addColorStop(1,'rgba(0,0,0,0)');}
+          tx.globalCompositeOperation='destination-in';tx.fillStyle=g;tx.fillRect(0,0,W,H);
+          x.drawImage(t,0,0);
+          return {mime:'image/jpeg',data:c.toDataURL('image/jpeg',0.93).split(',')[1]};
+        }catch(e){console.warn('Ripristino fuori zona non riuscito:',e);return out;}
       }
       /** Ritaglio stretto del volto da canvas + landmark normalizzati → dataURL jpeg (per riferimento identità) */
       function cropFaceRef(canvas, landmarks){
@@ -5360,7 +5378,7 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
           }
           if(items.length&&!names.length)throw new Error('I capi scelti non hanno una foto utilizzabile.');
           // Rilevamento locale volto + postura → ritaglio volto come riferimento identità e hint corpo
-          let hasFaceRef=false,bodyNote='';
+          let hasFaceRef=false,bodyNote='',zoneBox=null;
           try{
             say('Riconosco volto e postura per mantenere la tua identità…');
             const Eng=window.StylistaMakeupEngine;
@@ -5386,6 +5404,7 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
                 if(Eng.detectPose){
                   const poseDet=await Eng.detectPose(c,m=>say(m||'Rilevamento postura…'));
                   if(poseDet&&poseDet.landmarks)bodyNote=bodyNoteFromPose(poseDet.landmarks,c.width,c.height)||'';
+                  try{const L=poseDet&&poseDet.landmarks;if(L&&L[11]&&L[12]&&L[23]&&L[24]){const sh=(L[11].y+L[12].y)/2,hp=(L[23].y+L[24].y)/2,to=hp-sh;if(to>0.05){zoneBox=S.zone==='top'?[Math.max(0,sh-0.14*to),Math.min(1,hp+0.06*to)]:S.zone==='bottom'?[Math.max(0,sh+0.55*to),1]:null;}}}catch(ze){}
                 }
               }catch(pe){console.warn('Rilevamento postura:',pe);}
             }
@@ -5393,8 +5412,10 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
           const prompt=buildPrompt(names,S.mat,$('stKeepColor').checked,{hasFaceRef,bodyNote});
           say(key?'Genero con '+model+'… può richiedere fino a un minuto.':'Genero con i motori AI gratuiti… può richiedere fino a due minuti.');
           const out=await callGeminiImage(model,key,prompt,images,S.controller.signal,small);
+          let outF=out;
+          if(S.zone!=='full'){say('Limito la modifica alla zona «'+zoneLabel(S.zone)+'»…');const zb=zoneBox||ZONES[S.zone].y;outF=await restrictToZone(base.src,out,zb[0],zb[1]);}
           S.counter++;
-          S.versions.push({src:'data:'+out.mime+';base64,'+out.data,label:'Prova '+S.counter,kind:'ai',saved:false,meta:{ids:items.map(i=>String(i.id)),material:S.mat?S.mat.label:'',zone:S.zone}});
+          S.versions.push({src:'data:'+outF.mime+';base64,'+outF.data,label:'Prova '+S.counter,kind:'ai',saved:false,meta:{ids:items.map(i=>String(i.id)),material:S.mat?S.mat.label:'',zone:S.zone}});
           if(S.versions.length>9){let k=S.versions.findIndex((v,i)=>i>0&&v.saved);if(k<1)k=1;S.versions.splice(k,1);}
           S.idx=S.versions.length-1;
           status('Prova pronta. Conferma con ✓ per salvarla.','ok');
