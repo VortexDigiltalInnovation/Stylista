@@ -615,3 +615,46 @@ html.tutor-open{overflow:hidden}
 }
 .mk-look .hc-photo, .mk-looks .hc-photo{width:100%;height:92px;border-radius:10px}
 .mk-look .hc-svg, .hc-svg{max-width:72px}
+
+/* Barra categorie trucco: scroll orizzontale libero */
+#mkEditor .mk-catwrap{
+  overflow:visible!important;
+  touch-action:pan-x pan-y;
+}
+#mkEditor .mk-catbar,
+.mk-catbar{
+  display:flex!important;
+  flex-wrap:nowrap!important;
+  overflow-x:auto!important;
+  overflow-y:hidden!important;
+  -webkit-overflow-scrolling:touch!important;
+  overscroll-behavior-x:contain;
+  touch-action:pan-x!important;
+  scroll-snap-type:none!important;
+  scrollbar-width:thin;
+  max-width:100%;
+  min-width:0;
+  flex:1 1 auto!important;
+}
+#mkEditor .mk-catbar::-webkit-scrollbar{height:3px}
+#mkEditor .mk-cat{
+  flex:0 0 auto!important;
+  pointer-events:auto;
+}
+/* non bloccare lo scroll del dock/controlli sotto */
+#mkEditor .mk-dock-scroll,
+#mkControls{
+  overflow-x:auto!important;
+  overflow-y:auto!important;
+  -webkit-overflow-scrolling:touch;
+  touch-action:pan-x pan-y;
+}
+#mkControls .mk-pills,
+#mkControls .mk-looks,
+#mkControls .mk-sw-row{
+  overflow-x:auto!important;
+  flex-wrap:nowrap!important;
+  -webkit-overflow-scrolling:touch;
+  touch-action:pan-x;
+  scrollbar-width:thin;
+}

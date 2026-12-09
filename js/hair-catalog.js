@@ -239,9 +239,7 @@
     o13: 'assets/hair/waves.jpg'
   };
   function thumb(g, presetId) {
-    if (presetId && PHOTO[presetId]) {
-      return '<img class="hc-photo" src="' + PHOTO[presetId] + '" alt="" loading="lazy" decoding="async"/>';
-    }
+    // Solo silhouettes SVG: niente foto con volti
 
     var s = '<svg class="hc-svg" viewBox="0 -6 64 83" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">' +
       '<defs><linearGradient id="hcSheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset=".45" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></linearGradient>' +
@@ -429,5 +427,5 @@
       byId[p.id] = p; return p;
     });
   });
-  window.StylistaHairCatalog = { tabs: T, presets: presets, byId: byId, photo: PHOTO, thumb: function (p) { var id = p && p.id; return thumb(p.g || p, id); } };
+  window.StylistaHairCatalog = { tabs: T, presets: presets, byId: byId, thumb: function (p) { return thumb(p.g || p); } };
 })();

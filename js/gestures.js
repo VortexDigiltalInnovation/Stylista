@@ -64,27 +64,7 @@
         }
       }
     });
-
-    // Swipe categorie
-    var bar = document.getElementById('mkCatbar');
-    if (bar) {
-      track(bar, {
-        onEnd: function (g) {
-          if (g.ay > g.ax * 0.85) return;
-          if (g.ax < MIN) return;
-          var cats = Array.prototype.map.call(bar.querySelectorAll('.mk-cat'), function (b) { return b.dataset.cat; });
-          if (!cats.length) return;
-          var on = bar.querySelector('.mk-cat.on');
-          var cur = on ? on.dataset.cat : cats[0];
-          var i = cats.indexOf(cur);
-          if (i < 0) i = 0;
-          var next = g.dx < 0 ? Math.min(cats.length - 1, i + 1) : Math.max(0, i - 1);
-          if (next === i) return;
-          var btn = bar.querySelector('.mk-cat[data-cat="' + cats[next] + '"]');
-          if (btn) btn.click();
-        }
-      });
-    }
+    // categorie: scroll nativo (niente hijack gesture)
 
     // Swipe down sul dock → comprimi
     var dock = document.getElementById('mkDock') || editor.querySelector('.mk-dock');
