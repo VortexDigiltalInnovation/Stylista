@@ -225,6 +225,94 @@
       return compositeBlobOntoSolidBackground(cutoutBlob, contrastBg, 1024, 0.85);
     }
 
+    /** Raddrizza un capo storto: stima l'asse dominante dei pixel di primo piano (PCA 2D) e ruota se inclinazione > ~2.5°. */
+    async function straightenGarmentDataUrl(dataUrl, maxSide = 1200) {
+      try {
+        const blob = await (await fetch(dataUrl)).blob();
+        const bmp = await createImageBitmap(blob);
+        let W = bmp.width, H = bmp.height;
+        if (W < 40 || H < 40) { if (bmp.close) bmp.close(); return dataUrl; }
+        // downsample per analisi
+        const s = 160;
+        const sc = document.createElement('canvas'); sc.width = s; sc.height = s;
+        const sx = sc.getContext('2d', { willReadFrequently: true });
+        sx.drawImage(bmp, 0, 0, s, s);
+        const d = sx.getImageData(0, 0, s, s).data;
+        // stima sfondo dai 4 angoli
+        const corner = (x, y) => { const i = (y * s + x) * 4; return [d[i], d[i + 1], d[i + 2]]; };
+        const corners = [corner(2, 2), corner(s - 3, 2), corner(2, s - 3), corner(s - 3, s - 3)];
+        const br = corners.reduce((a, c) => a + c[0], 0) / 4;
+        const bg = corners.reduce((a, c) => a + c[1], 0) / 4;
+        const bb = corners.reduce((a, c) => a + c[2], 0) / 4;
+        const pts = [];
+        for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
+          const i = (y * s + x) * 4, a = d[i + 3];
+          if (a < 40) continue;
+          const dr = d[i] - br, dg = d[i + 1] - bg, dbv = d[i + 2] - bb;
+          if (Math.sqrt(dr * dr + dg * dg + dbv * dbv) < 28 && a > 200) continue; // sfondo
+          // luminanza bassa o saturazione → capo
+          pts.push(x, y);
+        }
+        if (pts.length < 80) { if (bmp.close) bmp.close(); return dataUrl; }
+        // centroid
+        let cx = 0, cy = 0, n = pts.length / 2;
+        for (let i = 0; i < pts.length; i += 2) { cx += pts[i]; cy += pts[i + 1]; }
+        cx /= n; cy /= n;
+        // covariance
+        let cxx = 0, cyy = 0, cxy = 0;
+        for (let i = 0; i < pts.length; i += 2) {
+          const dx = pts[i] - cx, dy = pts[i + 1] - cy;
+          cxx += dx * dx; cyy += dy * dy; cxy += dx * dy;
+        }
+        cxx /= n; cyy /= n; cxy /= n;
+        // eigenvector principale
+        const trace = cxx + cyy, det = cxx * cyy - cxy * cxy;
+        const tmp = Math.sqrt(Math.max(0, trace * trace / 4 - det));
+        const l1 = trace / 2 + tmp;
+        let vx = cxy, vy = l1 - cxx;
+        if (Math.abs(vx) + Math.abs(vy) < 1e-9) { vx = l1 - cyy; vy = cxy; }
+        const ang = Math.atan2(vy, vx); // radianti
+        // vogliamo l'asse lungo del capo verticale (≈ ±90°) oppure già vicino a 0 se è orizzontale (scarpe)
+        // per abiti/pantaloni l'asse principale è spesso verticale → angolo ~ ±π/2
+        // inclinazione = scostamento dal multiplo di 90° più vicino
+        let deg = ang * 180 / Math.PI;
+        // normalizza in [-90, 90]
+        while (deg > 90) deg -= 180;
+        while (deg < -90) deg += 180;
+        // distanza dal multiplo di 90 più vicino
+        let nearest = 0;
+        if (Math.abs(deg) > 45) nearest = deg > 0 ? 90 : -90;
+        let tilt = deg - nearest;
+        // se l'asse è quasi orizzontale (scarpe/cintura) non forzare a verticale
+        const aspect = Math.sqrt(l1 / Math.max(1e-9, trace - l1));
+        if (aspect < 1.25 && Math.abs(tilt) < 8) { if (bmp.close) bmp.close(); return dataUrl; }
+        // solo se storto in modo evidente
+        if (Math.abs(tilt) < 2.5 || Math.abs(tilt) > 40) { if (bmp.close) bmp.close(); return dataUrl; }
+        // ruota in senso opposto
+        const rot = -tilt * Math.PI / 180;
+        // output a piena risoluzione (cap)
+        let ow = W, oh = H;
+        if (Math.max(ow, oh) > maxSide) {
+          const k = maxSide / Math.max(ow, oh); ow = Math.round(ow * k); oh = Math.round(oh * k);
+        }
+        const cos = Math.cos(rot), sin = Math.sin(rot);
+        const nw = Math.ceil(Math.abs(ow * cos) + Math.abs(oh * sin));
+        const nh = Math.ceil(Math.abs(ow * sin) + Math.abs(oh * cos));
+        const out = document.createElement('canvas'); out.width = nw; out.height = nh;
+        const ox = out.getContext('2d');
+        ox.fillStyle = '#f1ede6'; ox.fillRect(0, 0, nw, nh);
+        ox.translate(nw / 2, nh / 2); ox.rotate(rot);
+        ox.drawImage(bmp, -ow / 2, -oh / 2, ow, oh);
+        if (bmp.close) bmp.close();
+        // preferisci png se c'era trasparenza, altrimenti jpeg
+        const isPng = /image\/png/i.test(blob.type) || String(dataUrl).indexOf('image/png') >= 0;
+        return out.toDataURL(isPng ? 'image/png' : 'image/jpeg', isPng ? undefined : 0.92);
+      } catch (e) {
+        console.warn('straightenGarmentDataUrl', e);
+        return dataUrl;
+      }
+    }
+
     // --- STORAGE & STATE (Metadata in localStorage, Images in IndexedDB) ---
     const LS_KEYS = {
       API_KEY: 'wardrobe_mvp_api_key',
@@ -2803,6 +2891,12 @@ Restituisci JSON con:
       let processedUrl = dataUrl;
       let bgFallback = false;
 
+      // Raddrizza capi storti prima di catalogare / rimuovere sfondo
+      try {
+        setStatus(statusEl, `${prefixMsg}Allineo il capo ${indexTag}...`);
+        processedUrl = await straightenGarmentDataUrl(processedUrl);
+      } catch (stErr) { console.warn('Straighten skip', stErr); }
+
       if (shouldRemoveBg) {
         setStatus(statusEl, `${prefixMsg}Rimozione sfondo ${indexTag}...`);
         try {
@@ -4860,6 +4954,39 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
 
       // ---------- Selezione capi + riconoscimento automatico zona corpo ----------
       const PRIORITY={full:0,top:1,bottom:2,outer:3,shoes:4,acc:5,base:6};
+      // Punteggio interno: riusa criteri già presenti (fit, formality, warmth, disponibilità, preferenza profilo)
+      function garmentScore(it){
+        if(!it)return -1e9;
+        let s=0;
+        const fit=Number(it.body_suitability_score); if(isFinite(fit)) s+=fit*12;
+        const avail=String(it.availability||'available');
+        if(avail==='available')s+=30; else if(avail==='wash')s-=40; else s-=80;
+        const prof=state.profile||{};
+        const pref=String(prof.fit_preference||'').toLowerCase();
+        const cut=String(it.fit_cut||'regular').toLowerCase();
+        if(pref&&cut){ if(cut===pref)s+=18; else if((pref==='slim'&&cut==='regular')||(pref==='oversize'&&cut==='regular'))s+=6; else if(cut!=='regular')s-=8; }
+        const season=String(prof.color_season||'').toLowerCase();
+        const col=String(it.primary_color||'').toLowerCase();
+        if(season&&col){
+          // hint leggeri già usati in catalogazione
+          if(season.indexOf('inverno')>=0&&/(nero|bianco|blu notte|antracite|borgogna|smeraldo)/.test(col))s+=6;
+          if(season.indexOf('estate')>=0&&/(avio|perla|tortora|cipria|lavanda|salvia|latte)/.test(col))s+=6;
+          if(season.indexOf('autunno')>=0&&/(cammello|moro|oliva|bosco|terracotta|senape|ottanio|panna)/.test(col))s+=6;
+          if(season.indexOf('primavera')>=0&&/(beige|avorio|navy|corallo|pesca|mela|turchese)/.test(col))s+=6;
+        }
+        const form=Number(it.formality); if(isFinite(form)) s+=form; // leggero bias verso pezzi più definiti
+        const warm=Number(it.warmth_level); if(isFinite(warm)) s+=0.5; // presenza dato
+        // completeness metadati
+        if(it.sub_category)s+=4; if(it.fiber)s+=2; if(it.layering_role)s+=2;
+        return s;
+      }
+      function rankGarments(list){
+        return (list||[]).slice().sort((a,b)=>{
+          const ds=garmentScore(b)-garmentScore(a);
+          if(ds)return ds;
+          return String(itemName(a)).localeCompare(String(itemName(b)),'it');
+        });
+      }
       // Determina automaticamente la zona del corpo (top/bottom/full) dal tipo di capo.
       // Priorità: full-body > combinazione top+bottom > singolo primary slot > lascia la zona corrente.
       function autoZoneFromSelection(preferredSlot){
@@ -4879,10 +5006,32 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
         let justAdded=null;
         if(i>=0){S.sel.splice(i,1);}
         else{
+          if(String(it.availability||'available')==='unavailable'){
+            status('Questo capo risulta non disponibile: selezionalo solo se vuoi provarlo lo stesso.','err');
+          }
           const s=slotOf(it);
-          S.sel=S.sel.filter(x=>{const t=slotOf(x);if(s==='acc')return true;if(t===s)return false;if(s==='full'&&(t==='top'||t==='bottom'||t==='outer'))return false;if((s==='top'||s==='bottom'||s==='outer')&&t==='full')return false;return true;});
-          if(s==='acc'&&S.sel.filter(x=>slotOf(x)==='acc').length>=3){const k=S.sel.findIndex(x=>slotOf(x)==='acc');S.sel.splice(k,1);}
+          // sostituisci il concorrente nello stesso slot, tenendo quello con score più alto se multipli fossero in lista
+          S.sel=S.sel.filter(x=>{
+            const t=slotOf(x);
+            if(s==='acc')return true;
+            if(t===s)return false;
+            if(s==='full'&&(t==='top'||t==='bottom'||t==='outer'))return false;
+            if((s==='top'||s==='bottom'||s==='outer')&&t==='full')return false;
+            // outer + top possono coesistere (giacca sopra maglia); se però formality fortemente discordanti, preferisci coerenza
+            return true;
+          });
+          if(s==='acc'&&S.sel.filter(x=>slotOf(x)==='acc').length>=3){
+            // togli l'accessorio con score più basso
+            const accs=S.sel.filter(x=>slotOf(x)==='acc').sort((a,b)=>garmentScore(a)-garmentScore(b));
+            if(accs[0]){const k=S.sel.findIndex(x=>String(x.id)===String(accs[0].id));if(k>=0)S.sel.splice(k,1);}
+          }
           S.sel.push(it);
+          // riordina selezione per PRIORITY + score (stabile in generazione)
+          S.sel=S.sel.slice().sort((a,b)=>{
+            const pa=PRIORITY[slotOf(a)]-PRIORITY[slotOf(b)];
+            if(pa)return pa;
+            return garmentScore(b)-garmentScore(a);
+          });
           justAdded=s;
         }
         const prevZone=S.zone;
@@ -4929,7 +5078,7 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
         const add=el('button','st-tile st-add');add.type='button';add.setAttribute('aria-label','Carica un nuovo capo');
         add.append(svgI('<path d="M12 5v14M5 12h14"/>'),el('span','','Carica'));
         add.addEventListener('click',()=>{$('stFileGarment').value='';$('stFileGarment').click();});grid.append(add);
-        const list=(state.wardrobe||[]).filter(i=>S.macro==='all'||macroKey(i)===S.macro);
+        const list=rankGarments((state.wardrobe||[]).filter(i=>S.macro==='all'||macroKey(i)===S.macro));
         list.forEach(it=>{
           const on=S.sel.some(x=>String(x.id)===String(it.id));
           const t=el('button','st-tile'+(on?' on':''));t.type='button';t._item=it;t.setAttribute('aria-pressed',String(on));t.setAttribute('aria-label',itemName(it)+(on?', selezionato':''));

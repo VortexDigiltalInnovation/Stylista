@@ -230,3 +230,53 @@ h2,h3,.mk-ctl-head b{font-family:var(--font-display),'Bodoni Moda',serif;font-we
   border-radius:10px 10px 0 0;
   box-shadow:inset 0 2px 0 #b8955a;
 }
+
+/* ===== Anti scroll orizzontale globale ===== */
+html,body{overflow-x:hidden!important;max-width:100vw}
+#app,main,.panel,.card{max-width:100%;box-sizing:border-box}
+.panel{overflow-x:clip}
+
+/* ===== Profilo razionalizzato ===== */
+#panel-profile{display:flex;flex-direction:column;gap:10px}
+#panel-profile .screen-intro{padding:2px 2px 0;margin:0}
+#panel-profile .screen-intro h2{font-size:1.15rem;margin:0 0 2px}
+#panel-profile .screen-intro .sub{font-size:.86rem;margin:0;line-height:1.4}
+#panel-profile .card{padding:12px 14px;margin:0}
+#panel-profile #threadCard{order:0}
+#panel-profile #threadCard h3{font-size:1rem;margin:0 0 4px}
+#panel-profile #threadSummary{font-size:.86rem;line-height:1.4;margin:0 0 6px}
+#panel-profile #threadBadges{gap:6px;margin:4px 0 8px!important}
+#panel-profile #threadBadges span,
+#panel-profile #threadBadges .badge,
+#panel-profile #threadBadges i{
+  display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;
+  border:1px solid var(--border,rgba(180,160,130,.35));font-size:.72rem;letter-spacing:.04em
+}
+#panel-profile #profileEditBtn{width:100%;margin-top:4px}
+#panel-profile #profileResultCard{order:1}
+#panel-profile #profileResultCard>h2{font-size:1rem;margin:0 0 8px}
+#panel-profile #profileSummary{font-size:.88rem;line-height:1.45}
+#panel-profile #profileSummary .row-2,
+#panel-profile .profile-editor .row-2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#panel-profile .profile-editor{margin-top:10px;padding:0;border:1px solid var(--hair,rgba(180,160,130,.25));border-radius:12px;background:transparent}
+#panel-profile .profile-editor>summary{
+  list-style:none;cursor:pointer;padding:10px 12px;font-size:.78rem;letter-spacing:.08em;
+  text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:8px
+}
+#panel-profile .profile-editor>summary::-webkit-details-marker{display:none}
+#panel-profile .profile-editor>summary::after{content:"+";margin-left:auto;font-size:1rem}
+#panel-profile .profile-editor[open]>summary::after{content:"–"}
+#panel-profile .profile-editor[open]>summary{border-bottom:1px solid var(--hair,rgba(180,160,130,.25))}
+#panel-profile .profile-editor>*:not(summary){padding-left:12px;padding-right:12px}
+#panel-profile .profile-editor>p.sub{padding-top:8px;margin:0 0 8px}
+#panel-profile .profile-editor label{font-size:.78rem;margin-top:8px;display:block}
+#panel-profile .profile-editor input,
+#panel-profile .profile-editor select{min-height:40px;width:100%;box-sizing:border-box;font-size:.9rem}
+#panel-profile .profile-editor .checkbox-row{margin-top:8px!important;font-size:.86rem;text-transform:none;letter-spacing:0}
+#panel-profile #analyzeProfileBtn{width:100%;margin:10px 0 8px}
+#panel-profile #profileStatus{margin:0 0 8px;font-size:.84rem}
+#panel-profile .persona-host{margin:4px 0 8px}
+@media (max-width:400px){
+  #panel-profile .profile-editor .row-2,
+  #panel-profile #profileSummary .row-2{grid-template-columns:1fr}
+}

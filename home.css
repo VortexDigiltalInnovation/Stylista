@@ -24,11 +24,23 @@
 #homeWeatherBox .hw-head .hw-main :first-child{font:500 1.35rem/1 var(--font-display)!important}
 #homeWeatherBox .hw-icon svg{width:26px;height:26px}
 #homeWeatherBox .home-weather-actions button{min-height:var(--h-btn)}
-/* chip occasione su una riga scorrevole */
-#dailyOutfitCard #eventChips{display:flex!important;flex-wrap:nowrap;overflow-x:auto;gap:6px;margin:6px -14px 8px;padding:0 14px 2px;scrollbar-width:none}
-#dailyOutfitCard #eventChips::-webkit-scrollbar{display:none}
+/* chip occasione: scroll solo DENTRO la barra, senza far scorrere tutta la pagina */
+#dailyOutfitCard{overflow-x:clip;max-width:100%}
+#dailyOutfitCard #eventChips{
+  display:flex!important;flex-wrap:nowrap;gap:6px;
+  margin:6px 0 8px;padding:0 2px 4px;
+  max-width:100%;width:100%;
+  overflow-x:auto;overflow-y:hidden;
+  -webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;
+  scrollbar-width:thin
+}
+#dailyOutfitCard #eventChips::-webkit-scrollbar{height:3px}
 #dailyOutfitCard #eventChips .event-chip{flex:0 0 auto;min-height:36px;padding:6px 12px;font-size:var(--h-meta);white-space:nowrap}
 #dailyOutfitCard #eventChips .event-chip svg{width:14px;height:14px}
+/* contenimento anti-scroll orizzontale home */
+#panel-home,#panel-home .card,#panel-home #dailyOutfitBody{max-width:100%;overflow-x:clip}
+#panel-home #dailyOutfitBody .daily-piece{min-width:0}
+#panel-home #dailyOutfitBody .dp-info{min-width:0;overflow:hidden}
 #dailyOutfitCard label[for=homeOccasionInput]{display:none}
 #homeOccasionInput{min-height:40px;font-size:var(--h-body);margin:0 0 6px}
 #dailyOutfitCard .shopping-toggle{display:flex;align-items:center;gap:10px;margin:2px 0 6px;font-size:var(--h-body);letter-spacing:0;text-transform:none;color:var(--text);min-height:32px}

@@ -1,8 +1,16 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.4.7';
+  const VERSION = '4.4.9';
   const LOG = [
+    { v: '4.4.9', date: '9 dicembre 2026', items: [
+      'Home: eliminato lo scroll orizzontale della pagina causato dalla barra «Cosa mi metto oggi» (chip contenute).',
+      'Profilo: layout razionalizzato, meno spazio morto, editor più compatto e leggibile.'
+    ] },
+    { v: '4.4.8', date: '9 dicembre 2026', items: [
+      'Acquisizione capi: raddrizzamento automatico se la foto è storta (asse dominante / PCA).',
+      'Prova capi: selezione interna potenziata con score su fit, disponibilità, preferenza profilo, armocromia e completezza metadati; griglia ordinata per rilevanza.'
+    ] },
     { v: '4.4.7', date: '9 dicembre 2026', items: [
       'Occhiali: sagome più pulite in acquisizione (rimozione alone, morfologia bordi, feather).',
       'Pulsanti superiori allineati ai colori di quelli inferiori (oro / scuro attivo).'
