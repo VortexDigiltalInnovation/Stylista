@@ -1,8 +1,14 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.4.2';
+  const VERSION = '4.4.3';
   const LOG = [
+    { v: '4.4.3', date: '9 dicembre 2026', items: [
+      'Prova abito: il capo scelto resta fedele (colore, stampa, taglio); non viene più ridisegnato dall’AI.',
+      'Primo avvio: riconoscimento foto corpo e volto più affidabile (orientamento EXIF, riprove con esposizione e scala diverse).',
+      'Prova abito: tolto il messaggio sul motore AI usato.',
+      'Occhiali: si regolano da soli sul viso (grandezza e altezza); resta il pulsante «Adatta al viso» e le regolazioni manuali.'
+    ] },
     { v: '4.4.2', date: '9 dicembre 2026', items: [
       'Prova abito AI: il volto del soggetto non deve più cambiare. Prompt di identità rafforzato, ritaglio automatico del volto come immagine di riferimento e hint di postura dal rilevatore corpo.',
       'Rilevamento volto e corpo più robusti (confidence, coda Pose, tolleranza landmark).'

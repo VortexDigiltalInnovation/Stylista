@@ -861,7 +861,7 @@
     fi.addEventListener('change', async () => {
       const files = Array.from(fi.files || []); fi.value = ''; let last = null;
       for (const f of files) { try { status('Importo ' + f.name + '…'); last = await G.importFile(f); } catch (e) { status(String(e && e.message || e)); toast('Foto non utilizzabile'); } }
-      if (last) { change(() => { g.style = 'img:' + last.id; }); status('Montatura importata. Regola grandezza e altezza se serve.'); renderControls(); }
+      if (last) { change(() => { g.style = 'img:' + last.id; if (G.autoFit && S.pts) { const af = G.autoFit(S.pts, g.style); g.size = af.size; g.dy = af.dy; g._auto = true; } }); status('Montatura importata e regolata sul viso.'); renderControls(); }
     });
     strip0.appendChild(imp);
     const none = el('button', 'mk-look mk-gl-none' + (!g.style ? ' on' : ''), '<span>Nessuno</span>'); none.type = 'button';
@@ -873,7 +873,7 @@
       const del = el('button', 'mk-gl-del', '×'); del.type = 'button'; del.setAttribute('aria-label', 'Elimina ' + m.name);
       del.addEventListener('click', ev => { ev.stopPropagation(); if (!confirm('Eliminare «' + m.name + '» dai tuoi modelli?')) return; if (curId === m.id) change(() => { g.style = null; }); G.removeModel(m.id); });
       b.appendChild(del);
-      const pick = () => { change(() => { g.style = 'img:' + m.id; }); renderControls(); };
+      const pick = () => { change(() => { g.style = 'img:' + m.id; if (G.autoFit && S.pts) { const af = G.autoFit(S.pts, g.style); g.size = af.size; g.dy = af.dy; g._auto = true; } }); renderControls(); };
       b.addEventListener('click', pick); b.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick(); } });
       strip0.appendChild(b);
     });
@@ -887,8 +887,11 @@
     if (g.style) {
       const sl = (label, key, min, max) => {
         const w = el('label', 'mk-gl-sl', '<span>' + esc(label) + '</span>'); const i = document.createElement('input'); i.type = 'range'; i.min = min; i.max = max; i.value = g[key] || 0;
-        i.addEventListener('pointerdown', beginDrag); i.addEventListener('input', () => { g[key] = +i.value; schedule(); }); i.addEventListener('change', endDrag); w.appendChild(i); box.appendChild(w);
+        i.addEventListener('pointerdown', beginDrag); i.addEventListener('input', () => { g[key] = +i.value; g._auto = false; schedule(); }); i.addEventListener('change', endDrag); w.appendChild(i); box.appendChild(w);
       };
+      const autoBtn = el('button', 'secondary mk-small', 'Adatta al viso'); autoBtn.type = 'button';
+      autoBtn.addEventListener('click', () => { if (!G.autoFit || !S.pts) return; change(() => { const af = G.autoFit(S.pts, g.style); g.size = af.size; g.dy = af.dy; g._auto = true; }); renderControls(); });
+      box.appendChild(autoBtn);
       sl('Grandezza', 'size', -25, 30); sl('Altezza sul naso', 'dy', -20, 25);
     }
     /* --- Montature disegnate (alternativa) --- */
@@ -901,7 +904,7 @@
       const b = el('button', 'mk-look' + (g.style === st.id ? ' on' : ''), ''); b.type = 'button';
       const cv = document.createElement('canvas'); G.thumb(cv, st.id, g.frame, g.tint); b.appendChild(cv);
       b.appendChild(el('span', '', esc(st.name) + (rec.indexOf(st.id) >= 0 ? ' \u2605' : '')));
-      b.addEventListener('click', () => { change(() => { g.style = st.id; }); renderControls(); }); strip.appendChild(b);
+      b.addEventListener('click', () => { change(() => { g.style = st.id; if (G.autoFit && S.pts) { const af = G.autoFit(S.pts, st.id); g.size = af.size; g.dy = af.dy; g._auto = true; } }); renderControls(); }); strip.appendChild(b);
     });
     dt.appendChild(strip);
     dt.appendChild(el('p', 'sub', '\u2605 = consigliati per la forma del tuo viso'));

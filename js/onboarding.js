@@ -108,13 +108,24 @@
   }
 
   /* ---------- Analisi foto ---------- */
-  function fileToCanvas(file, max) {
+  async function fileToCanvas(file, max) {
+    var bmp = null;
+    try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e1) {
+      try { bmp = await createImageBitmap(file); } catch (e2) { bmp = null; }
+    }
+    if (bmp) {
+      var k = Math.min(1, max / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
+      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+      if (bmp.close) try { bmp.close(); } catch (e) { }
+      return c;
+    }
     return new Promise(function (res, rej) {
       var url = URL.createObjectURL(file), i = new Image();
       i.onload = function () {
-        var k = Math.min(1, max / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas');
-        c.width = Math.max(1, Math.round(i.naturalWidth * k)); c.height = Math.max(1, Math.round(i.naturalHeight * k));
-        c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c);
+        var k2 = Math.min(1, max / Math.max(i.naturalWidth, i.naturalHeight)), c2 = document.createElement('canvas');
+        c2.width = Math.max(1, Math.round(i.naturalWidth * k2)); c2.height = Math.max(1, Math.round(i.naturalHeight * k2));
+        c2.getContext('2d').drawImage(i, 0, 0, c2.width, c2.height); URL.revokeObjectURL(url); res(c2);
       };
       i.onerror = function () { URL.revokeObjectURL(url); rej(new Error('Foto non leggibile')); }; i.src = url;
     });
@@ -169,15 +180,46 @@
       var f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
       var E = window.StylistaMakeupEngine; o.querySelectorAll('button,label').forEach(function (b) { b.style.pointerEvents = 'none'; b.style.opacity = '.5'; });
       try {
-        setSt('Analizzo la foto…'); var cv = await fileToCanvas(f, 960), msg = function (m) { setSt(m || 'Analizzo la foto…'); };
+        setSt('Analizzo la foto…'); var cv = await fileToCanvas(f, 1100), msg = function (m) { setSt(m || 'Analizzo la foto…'); };
+        if (!E) throw new Error('Motore di analisi non caricato. Ricarica la pagina e riprova');
         if (isBody) {
-          if (!E || !E.detectPose || !E.analyzeBody) throw new Error('Analisi non disponibile');
-          var pd = await E.detectPose(cv, msg), ba = pd && pd.landmarks ? E.analyzeBody(pd.landmarks, cv.width, cv.height) : null;
-          if (!ba || !ba.body_shape) throw new Error('Non vedo tutta la figura');
+          if (!E.detectPose || !E.analyzeBody) throw new Error('Analisi del corpo non disponibile');
+          var pd = null, ba = null, tries = [cv];
+          // foto schiarita e versione più piccola: su telefono la posa fallisce spesso con immagini scure o troppo grandi
+          try {
+            var bright = document.createElement('canvas'); bright.width = cv.width; bright.height = cv.height;
+            var bx = bright.getContext('2d'); bx.filter = 'brightness(1.2) contrast(1.1)'; bx.drawImage(cv, 0, 0); tries.push(bright);
+          } catch (eB) { }
+          if (Math.max(cv.width, cv.height) > 720) {
+            var k = 720 / Math.max(cv.width, cv.height), small = document.createElement('canvas');
+            small.width = Math.round(cv.width * k); small.height = Math.round(cv.height * k);
+            small.getContext('2d').drawImage(cv, 0, 0, small.width, small.height); tries.push(small);
+          }
+          for (var ti = 0; ti < tries.length && !ba; ti++) {
+            try {
+              msg(ti === 0 ? 'Riconosco la figura…' : 'Riprovo con un’altra esposizione…');
+              pd = await E.detectPose(tries[ti], msg);
+              if (pd && pd.landmarks) ba = E.analyzeBody(pd.landmarks, tries[ti].width, tries[ti].height);
+            } catch (eT) { console.warn('Pose tentativo', ti, eT); }
+          }
+          if (!ba || !ba.body_shape) throw new Error('Non vedo tutta la figura: foto frontale a corpo intero, buona luce, braccia leggermente staccate');
           S.body = ba; done('Silhouette riconosciuta: ' + String(ba.body_shape).replace(/_/g, ' ') + '.');
         } else {
-          if (!E || !E.detect || !E.analyze) throw new Error('Analisi non disponibile');
-          var det = await E.detect(cv, msg), pts = E.toPixels(det.landmarks, cv.width, cv.height), fa = E.analyze(cv, pts);
+          if (!E.detect || !E.analyze) throw new Error('Analisi del volto non disponibile');
+          var det = null, lastFaceErr = null;
+          try { det = await E.detect(cv, msg); } catch (eF) { lastFaceErr = eF; }
+          if (!det || !det.landmarks || det.landmarks.length < 468) {
+            try {
+              msg('Riprovo sul volto…');
+              var fb = document.createElement('canvas'); fb.width = cv.width; fb.height = cv.height;
+              var fx = fb.getContext('2d'); fx.filter = 'brightness(1.25) contrast(1.15)'; fx.drawImage(cv, 0, 0);
+              det = await E.detect(fb, msg);
+            } catch (eF2) { lastFaceErr = eF2; }
+          }
+          if (!det || !det.landmarks || det.landmarks.length < 468) {
+            throw new Error((lastFaceErr && lastFaceErr.message) ? lastFaceErr.message : 'Non vedo un volto: selfie frontale, viso intero e ben illuminato');
+          }
+          var pts = E.toPixels(det.landmarks, cv.width, cv.height), fa = E.analyze(cv, pts);
           S.face = fa; var big = await fileToCanvas(f, 1280); S.faceUrl = big.toDataURL('image/jpeg', .9);
           done('Viso riconosciuto' + (fa && fa.shape ? ' · forma ' + fa.shape : '') + (fa && fa.season ? ' · stagione ' + fa.season : '') + '.');
         }

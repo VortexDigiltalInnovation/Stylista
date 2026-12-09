@@ -124,6 +124,42 @@
     });
     ctx.restore();
   }
+  /**
+   * Calcola grandezza e altezza sul naso dai landmark del viso.
+   * Larghezza ideale ≈ 95% della larghezza zigomo (234–454); altezza allineata al ponte nasale.
+   */
+  function autoFit(pts, styleId) {
+    var out = { size: 0, dy: 0 };
+    try {
+      if (!pts || pts.length < 468) return out;
+      var a = pts[468] || mid(pts[33], pts[133]), b = pts[473] || mid(pts[263], pts[362]);
+      if (!a || !b) return out;
+      if (a.x > b.x) { var tmp = a; a = b; b = tmp; }
+      var unit = dist(a, b); if (!unit || unit < 4) return out;
+      var eL = pts[234], eR = pts[454];
+      var faceW = (eL && eR) ? dist(eL, eR) : unit * 2.2;
+      var st = styleOf(styleId);
+      // larghezza totale montatura in unità IPD: ~ 2 * spacing + w  (spacing = 0.55 * sz)
+      // target: faceW * 0.92 ≈ unit * (w * sz + 1.1 * sz) → sz ≈ faceW*0.92 / (unit * (w+1.1))
+      var baseSpan = (st && st.single) ? (st.w || 1.2) : ((st && st.w || 1) + 1.1);
+      var target = faceW * 0.92;
+      var sz = target / (unit * Math.max(0.5, baseSpan));
+      out.size = Math.max(-25, Math.min(30, Math.round((sz - 1) * 100)));
+      // altezza: allinea il centro montatura al punto tra pupille e radice del naso (landmark 6 / 168)
+      var bridge = pts[6] || pts[168] || pts[1];
+      if (bridge) {
+        var midY = (a.y + b.y) / 2;
+        var ang = Math.atan2(b.y - a.y, b.x - a.x);
+        var nx = -Math.sin(ang), ny = Math.cos(ang);
+        // proiezione del ponte sull'asse perpendicolare agli occhi (verso il basso del viso = +)
+        var along = ((bridge.x - (a.x + b.x) / 2) * nx + (bridge.y - midY) * ny) / unit;
+        // default interno .04; vogliamo centrare circa along - 0.02
+        var dyU = along - 0.02 - 0.04;
+        out.dy = Math.max(-20, Math.min(25, Math.round(dyU * 100)));
+      }
+    } catch (e) { }
+    return out;
+  }
   function apply(ctx, pts, o) {
     if (!o || !o.style) return;
     if (String(o.style).indexOf('img:') === 0) return applyModel(ctx, pts, o, String(o.style).slice(4));
@@ -132,8 +168,14 @@
     if (!a || !b) return;
     if (a.x > b.x) { var tmp = a; a = b; b = tmp; }
     var unit = dist(a, b); if (!unit || unit < 8) return;
+    // se size/dy non sono stati impostati manualmente (auto), calcola dal viso
+    var oo = o;
+    if (o.auto !== false && (o.size == null || o._auto)) {
+      var af = autoFit(pts, o.style);
+      oo = Object.assign({}, o, { size: af.size, dy: af.dy, _auto: true });
+    }
     var ang = Math.atan2(b.y - a.y, b.x - a.x), cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
-    var dyU = ((o.dy || 0) / 100) + .04;
+    var dyU = ((oo.dy || 0) / 100) + .04;
     var nx = -Math.sin(ang), ny = Math.cos(ang);
     cx += nx * unit * dyU; cy += ny * unit * dyU;
     var nose = pts[1] || { x: cx, y: cy }, eL = pts[234], eR = pts[454], sxL = 1, sxR = 1, ears = null;
@@ -142,7 +184,7 @@
       var toLocal = function (p) { var dx = p.x - cx, dy = p.y - cy; return { x: (dx * Math.cos(-ang) - dy * Math.sin(-ang)) / unit, y: (dx * Math.sin(-ang) + dy * Math.cos(-ang)) / unit }; };
       var lL = toLocal(eL), lR = toLocal(eR); ears = [{ x: lL.x * .98, y: lL.y - .05 }, { x: lR.x * .98, y: lR.y - .05 }];
     }
-    drawGlasses(ctx, st, o, cx, cy, unit, ang, sxL, sxR, ears);
+    drawGlasses(ctx, st, oo, cx, cy, unit, ang, sxL, sxR, ears);
   }
 
   /* ---------- Modelli reali: foto di montature importate dall'utente (restano sul dispositivo, in IndexedDB) ---------- */
@@ -217,6 +259,6 @@
     var W = canvas.width = 150, H = canvas.height = 70, x = canvas.getContext('2d'); x.clearRect(0, 0, W, H);
     var st = styleOf(styleId); drawGlasses(x, st, { frame: frame || 'nero', tint: tint || 'chiare', size: 0 }, W / 2, H / 2 + 2, 52, 0, 1, 1, null);
   }
-  window.StylistaGlasses = { get models() { return MODELS; }, ready: ready, importFile: importFile, removeModel: removeModel, setTol: setTol, modelThumb: modelThumb, hasModel: function (id) { return !!CACHE[id]; }, onChange: function (f) { listeners.push(f); }, STYLES: STYLES, FRAMES: FRAMES, TINTS: TINTS, apply: apply, thumb: thumb, faceShape: faceShape, recommend: recommend, SHAPE_TIP: SHAPE_TIP, styleOf: styleOf };
+  window.StylistaGlasses = { get models() { return MODELS; }, ready: ready, importFile: importFile, removeModel: removeModel, setTol: setTol, modelThumb: modelThumb, hasModel: function (id) { return !!CACHE[id]; }, onChange: function (f) { listeners.push(f); }, STYLES: STYLES, FRAMES: FRAMES, TINTS: TINTS, apply: apply, autoFit: autoFit, thumb: thumb, faceShape: faceShape, recommend: recommend, SHAPE_TIP: SHAPE_TIP, styleOf: styleOf };
   ready();
 })();
