@@ -48,7 +48,6 @@
     ]},
     { id: 'lips', name: 'Labbra' },
     { id: 'hair', name: 'Capelli' },
-    { id: 'glasses', name: 'Occhiali' },
     { id: 'extra', name: 'Extra', subs: [
       { id: 'transfer', name: 'Da foto' }, { id: 'paint', name: 'Disegno' }
     ]}
@@ -70,7 +69,7 @@
     lashes: 'Rima più piena e ciuffetti irregolari che si curvano verso l\u2019esterno.', brows: 'Riempimento e peli diagonali, più intensi verso la coda.',
     lips: 'Pigmento in modalità colore con riflesso separato in screen: scegli finish e colore.', shadow: 'Gradiente dall\u2019angolo esterno verso l\u2019interno; con 2 colori la palpebra e la piega hanno tinte diverse.',
     eyeColor: 'Colora l\u2019iride mantenendo pupilla e riflessi naturali della luce.', paint: 'Disegna sul viso: il tratto resta dentro il contorno e si annulla con Annulla.',
-    hair: 'Scegli stile → colore opzionale → Applica AI.', glasses: 'Scegli montatura, colore e lenti.'
+    hair: 'Scegli stile → colore opzionale → Applica AI.'
   };
   const hexName = hex => { for (const k of Object.keys(E.SW)) for (const s of E.SW[k]) if (s[1] && s[1].toLowerCase() === String(hex).toLowerCase()) return s[0]; return (window.StylistaColorName && window.StylistaColorName(hex)) || hex; };
 
@@ -79,10 +78,9 @@
   const S = { src: null, prev: null, pts: null, ptsP: null, an: null, engine: '', W: 0, H: 0, k: 1, look: E.defaultLook(), strength: 1, adjust: {}, cat: 'look', sub: 'base', undo: [], redo: [], autoAdapt: true,
     showOrig: false, hold: false, split: false, splitPos: 0.5, adjusting: false, selGroup: 'lips', collapsed: false, eraser: false, brush: { size: 0.025, soft: 0.4 }, ref: null, pendingLook: null, busy: false, q: '',
     hair: { mode: 'mine', tab: 'stili', selectedId: null, color: '#4a2f20', amt: 60, variant: 0 }, activeLookId: null,
-    glasses: { style: null, frame: 'nero', tint: 'chiare', size: 0, dy: 0 },
     zoom: 1, panX: 0, panY: 0 };
-  const snap = () => JSON.stringify({ look: S.look, strength: S.strength, adjust: S.adjust, hair: S.hair, glasses: S.glasses });
-  const restore = j => { const o = JSON.parse(j); S.look = o.look; S.strength = o.strength; S.adjust = o.adjust || {}; if (o.hair) S.hair = o.hair; if (o.glasses) S.glasses = o.glasses; };
+  const snap = () => JSON.stringify({ look: S.look, strength: S.strength, adjust: S.adjust, hair: S.hair });
+  const restore = j => { const o = JSON.parse(j); S.look = o.look; S.strength = o.strength; S.adjust = o.adjust || {}; if (o.hair) S.hair = o.hair; };
   const scaledLook = () => { const l = U.clone(S.look), k = S.strength; for (const key of Object.keys(l)) if (l[key] && typeof l[key].amt === 'number') l[key].amt = clamp(l[key].amt * k, 0, 100); return l; };
   const adaptNow = () => S.an ? (S.autoAdapt ? S.an.adapt : NEUTRAL_ADAPT) : NEUTRAL_ADAPT;
   const pushUndo = before => { if (S.undo[S.undo.length - 1] !== before) { S.undo.push(before); if (S.undo.length > 60) S.undo.shift(); } S.redo = []; };
@@ -158,8 +156,6 @@
       const detCanvas = Math.max(big.width, big.height) > MAX_DET ? scaledCopy(big, MAX_DET / Math.max(big.width, big.height)) : big;
       const det = await E.detect(detCanvas, status);
       let canvas = big, pts = E.toPixels(det.landmarks, big.width, big.height), cropped = false;
-      { const xs = pts.map(q => q.x), ys = pts.map(q => q.y), bw = Math.max.apply(null, xs) - Math.min.apply(null, xs), bh = Math.max.apply(null, ys) - Math.min.apply(null, ys);
-        if (!isFinite(bw) || bw < big.width * .04 || bh < big.height * .04 || Math.min.apply(null, xs) < -big.width * .3 || Math.max.apply(null, xs) > big.width * 1.3 || Math.min.apply(null, ys) < -big.height * .3 || Math.max.apply(null, ys) > big.height * 1.3) { const er = new Error('Nessun viso trovato'); throw er; } }
       const cr = cropAroundFace(big, pts); if (cr) { canvas = cr.canvas; pts = cr.pts; cropped = true; }
       const longSide = Math.max(canvas.width, canvas.height);
       if (longSide > MAX_FULL) { const k = MAX_FULL / longSide; canvas = scaledCopy(canvas, k); pts = pts.map(p => ({ x: p.x * k, y: p.y * k })); }
@@ -187,7 +183,6 @@
     else E.render(c, srcCanvas, pts, scaledLook(), S.an, { adjust: S.adjust, adapt: adaptNow() });
     // Roadmap: simulazione tinta capelli (zona superiore stimata dai landmark)
     if (!(S.showOrig || S.hold)) { try { applyHairTint(c, pts, W, H, srcCanvas); } catch (e) {} }
-    if (!(S.showOrig || S.hold) && S.glasses && S.glasses.style && window.StylistaGlasses) { try { window.StylistaGlasses.apply(c.getContext('2d'), pts, S.glasses); } catch (e) { console.warn('occhiali', e); } }
   }
   /* Maschera dei capelli: pixel simili al colore reale dei capelli, fuori dall'ovale del viso (niente più ellissi sulla fronte) */
   const FACE_OVAL_IDX = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109];
@@ -354,20 +349,9 @@
   }
   function drawBefore() {
     const vb = (S.hairState === 'preview' && S.hairBase) ? S.hairBase : S;
-    const c = $('mkBefore'), x = c.getContext('2d'), p = vb.pts, src = vb.src; if (!src) return;
-    x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.clearRect(0, 0, 120, 120);
-    let sx = 0, sy = 0, sw = src.width, sh = src.height;
-    try {
-      const xs = [p[234].x, p[454].x], ys = [p[10].y, p[152].y];
-      const cx = (xs[0] + xs[1]) / 2, cy = (ys[0] + ys[1]) / 2, sz = Math.max(Math.abs(xs[1] - xs[0]), Math.abs(ys[1] - ys[0])) * 1.25;
-      if (isFinite(cx + cy + sz) && sz > 8) {
-        // ritaglio quadrato attorno al viso, sempre contenuto nella foto
-        const side = Math.min(sz, src.width, src.height), x0 = Math.max(0, Math.min(src.width - side, cx - side / 2)), y0 = Math.max(0, Math.min(src.height - side, cy - side / 2));
-        sx = x0; sy = y0; sw = side; sh = side;
-      }
-    } catch (e) { }
-    if (sw === src.width && sh === src.height) { const m = Math.min(src.width, src.height); sx = (src.width - m) / 2; sy = (src.height - m) / 2; sw = sh = m; }
-    x.drawImage(src, sx, sy, sw, sh, 0, 0, 120, 120);
+    const c = $('mkBefore'), x = c.getContext('2d'), p = vb.pts, xs = [p[234].x, p[454].x], ys = [p[10].y, p[152].y];
+    const cx = (xs[0] + xs[1]) / 2, cy = (ys[0] + ys[1]) / 2, sz = Math.max(Math.abs(xs[1] - xs[0]), Math.abs(ys[1] - ys[0])) * 1.25;
+    x.clearRect(0, 0, 120, 120); x.drawImage(vb.src, cx - sz / 2, cy - sz / 2, sz, sz, 0, 0, 120, 120);
   }
   function renderOrigOverlay() { const c = $('mkOrigOverlay'); c.width = S.prev.width; c.height = S.prev.height; c.getContext('2d').drawImage(S.prev, 0, 0); applySplit(); }
   function applySplit() {
@@ -532,7 +516,6 @@
     if (S.cat === 'look' || cat === 'look') { renderLooks(box); restoreControlScrolls(); return; }
     if (cat === 'transfer') { renderTransfer(box); restoreControlScrolls(); return; }
     if (cat === 'paint') { renderPaint(box); restoreControlScrolls(); return; }
-    if (S.cat === 'glasses') { renderGlasses(box); restoreControlScrolls(); return; }
     if (S.cat === 'hair' || cat === 'hair') { renderHair(box); restoreControlScrolls(); return; }
     const title = (group && group.subs ? (group.subs.find(s => s.id === cat) || {}).name : (group || {}).name) || cat;
     box.appendChild(row('mk-ctl-head', el('b', '', esc(title)), el('span', 'sub', esc(HINT[cat] || ''))));
@@ -586,29 +569,12 @@
   const HAIR_TABS = HC ? HC.tabs : [{ id: 'stili', label: 'Stili' }];
   const HAIR_PRESETS = HC ? HC.presets : { stili: [{ id: 's1', name: 'Lisci medi', desc: 'Spalle' }] };
   const findPreset = id => { for (const k of Object.keys(HAIR_PRESETS)) { const f = HAIR_PRESETS[k].find(p => p.id === id); if (f) return f; } return null; };
-  const HAIR_FAMILIES = [
-    { id: 'neri', label: 'Neri e castani', colors: [
-      ['Nero corvino', '#14100e'], ['Nero blu', '#1b1b24'], ['Nero caldo', '#241713'], ['Castano molto scuro', '#2e1b12'],
-      ['Castano scuro', '#3b2418'], ['Castano cioccolato', '#4a2c1a'], ['Castano medio', '#5c3a24'], ['Castano cenere', '#5a4a40'],
-      ['Castano dorato', '#7a5230'], ['Castano chiaro', '#8a5a34'], ['Castano nocciola', '#94683f'], ['Castano caffè', '#43291d'] ] },
-    { id: 'biondi', label: 'Biondi', colors: [
-      ['Biondo scuro', '#9a7448'], ['Biondo caramello', '#b07840'], ['Biondo dorato', '#c9a15a'], ['Biondo miele', '#d4b06a'],
-      ['Biondo sabbia', '#cdb48a'], ['Biondo cenere', '#c2b49a'], ['Biondo beige', '#d6c3a0'], ['Biondo champagne', '#e3d0a8'],
-      ['Biondo chiaro', '#e9d9a8'], ['Biondo platino', '#eee3c6'], ['Biondo ghiaccio', '#ece8dc'], ['Biondo fragola', '#d9a080'] ] },
-    { id: 'rossi', label: 'Rossi e rame', colors: [
-      ['Rame', '#c45a30'], ['Rame chiaro', '#d27a46'], ['Ramato intenso', '#a8441f'], ['Rosso mogano', '#6e2418'],
-      ['Rosso', '#7a2a1c'], ['Rosso fuoco', '#b3261a'], ['Rosso ciliegia', '#8a1a2a'], ['Borgogna', '#5a1228'],
-      ['Rosso viola', '#6a1f45'], ['Bordeaux', '#481420'], ['Zenzero', '#c8682c'], ['Rosso rubino', '#9c1830'] ] },
-    { id: 'grigi', label: 'Grigi e bianchi', colors: [
-      ['Grigio antracite', '#4e4e54'], ['Grigio', '#7a7a7e'], ['Grigio perla', '#a8a8b0'], ['Grigio argento', '#c4c4ca'],
-      ['Bianco', '#eeeeee'], ['Sale e pepe', '#8a8680'], ['Argento caldo', '#bdb6aa'], ['Grigio fumo', '#62626c'] ] },
-    { id: 'fantasia', label: 'Fantasia', colors: [
-      ['Viola', '#5a3a6a'], ['Lavanda', '#a898c8'], ['Lilla', '#c3a8d6'], ['Rosa', '#c9959a'],
-      ['Rosa pastello', '#e8bcc6'], ['Rosa confetto', '#e48aa6'], ['Fucsia', '#c42a78'], ['Corallo', '#e8705a'],
-      ['Blu notte', '#1c2a58'], ['Blu elettrico', '#2a5ad0'], ['Azzurro ghiaccio', '#9cc4e0'], ['Turchese', '#27a3a0'],
-      ['Verde smeraldo', '#1d7a54'], ['Verde menta', '#9ad4b4'], ['Verde bosco', '#254a34'], ['Pesca', '#f0b090'] ] }
+  const HAIR_COLORS = [
+    ['Nero', '#1a1210'], ['Castano scuro', '#3b2418'], ['Castano', '#5c3a24'],
+    ['Castano chiaro', '#8a5a34'], ['Caramello', '#b07840'], ['Biondo miele', '#d4b06a'],
+    ['Biondo platino', '#e8d9b5'], ['Rame', '#c45a30'], ['Rosso', '#7a2a1c'],
+    ['Grigio', '#7a7a7e'], ['Viola', '#5a3a6a'], ['Rosa', '#c9959a']
   ];
-  const HAIR_COLORS = [].concat(...HAIR_FAMILIES.map(f => f.colors));
 
 
   /* Anteprima taglio: si parte sempre dalla foto originale; «Accetta» la rende definitiva */
@@ -842,42 +808,6 @@
     }
   }
 
-  function renderGlasses(box) {
-    const G = window.StylistaGlasses, g = S.glasses || (S.glasses = { style: null, frame: 'nero', tint: 'chiare', size: 0, dy: 0 });
-    box.appendChild(row('mk-ctl-head', el('b', '', 'Occhiali'), el('span', 'sub', 'Montatura, colore e lenti: si adattano a pupille e inclinazione del viso.')));
-    if (!G) { box.appendChild(el('p', 'sub', 'Modulo occhiali non disponibile.')); return; }
-    const shape = S.pts ? G.faceShape(S.pts) : 'ovale', rec = G.recommend(shape);
-    box.appendChild(el('p', 'sub mk-gl-tip', 'Viso ' + esc(shape) + ' (stima indicativa). ' + esc(G.SHAPE_TIP[shape] || '')));
-    const strip = el('div', 'mk-looks mk-gl-styles');
-    const none = el('button', 'mk-look mk-gl-none' + (!g.style ? ' on' : ''), '<span>Nessuno</span>'); none.type = 'button';
-    none.addEventListener('click', () => { change(() => { g.style = null; }); renderControls(); }); strip.appendChild(none);
-    G.STYLES.forEach(st => {
-      const b = el('button', 'mk-look' + (g.style === st.id ? ' on' : ''), ''); b.type = 'button';
-      const cv = document.createElement('canvas'); G.thumb(cv, st.id, g.frame, g.tint); b.appendChild(cv);
-      b.appendChild(el('span', '', esc(st.name) + (rec.indexOf(st.id) >= 0 ? ' \u2605' : '')));
-      b.addEventListener('click', () => { change(() => { g.style = st.id; }); renderControls(); }); strip.appendChild(b);
-    });
-    box.appendChild(strip);
-    box.appendChild(el('p', 'sub', '\u2605 = consigliati per la forma del tuo viso'));
-    const sw = (label, items, key, css) => {
-      box.appendChild(el('div', 'mk-gl-lab', esc(label)));
-      const r = el('div', 'mk-gl-sw');
-      items.forEach(it => {
-        const b = el('button', 'mk-gl-dot' + (g[key] === it[0] ? ' on' : ''), ''); b.type = 'button'; b.title = it[1]; b.setAttribute('aria-label', it[1]); b.setAttribute('aria-pressed', g[key] === it[0] ? 'true' : 'false');
-        b.style.background = css(it);
-        b.addEventListener('click', () => { change(() => { g[key] = it[0]; }); renderControls(); }); r.appendChild(b);
-      });
-      box.appendChild(r);
-    };
-    const FC = { tort: 'linear-gradient(135deg,#8a5524,#2a1608 55%,#d69640)', gold: 'linear-gradient(135deg,#f6e4a2,#b8912e)', silver: 'linear-gradient(135deg,#f2f4f6,#8a9098)', clear: 'repeating-linear-gradient(45deg,#e8edf2 0 4px,#fff 4px 8px)' };
-    sw('Colore montatura', G.FRAMES, 'frame', it => FC[it[2]] || it[2]);
-    sw('Lenti', G.TINTS, 'tint', it => it[3] === 'grad' ? 'linear-gradient(#333,#ddd)' : it[3] === 'mirror' ? 'linear-gradient(135deg,#96c8eb,#c8aadc)' : (it[2] || '#e6eef5'));
-    const sl = (label, key, min, max) => {
-      const w = el('label', 'mk-gl-sl', '<span>' + esc(label) + '</span>'); const i = document.createElement('input'); i.type = 'range'; i.min = min; i.max = max; i.value = g[key] || 0;
-      i.addEventListener('pointerdown', beginDrag); i.addEventListener('input', () => { g[key] = +i.value; schedule(); }); i.addEventListener('change', endDrag); w.appendChild(i); box.appendChild(w);
-    };
-    sl('Grandezza', 'size', -25, 30); sl('Altezza sul naso', 'dy', -20, 25);
-  }
   function renderHair(box) {
     const H = S.hair || (S.hair = { mode: 'mine', tab: 'stili', selectedId: null, color: '#4a2f20', amt: 60, variant: 0 });
     if (!HAIR_PRESETS[H.tab]) { let per = ''; try { per = localStorage.getItem('stylista_persona') || ''; } catch (e) {} H.tab = per === 'uomo' ? 'uomo' : (HAIR_TABS[0] && HAIR_TABS[0].id) || 'stili'; }
@@ -893,26 +823,15 @@
     });
     box.appendChild(modeRow);
 
-    if (!H.gender) { let per2 = ''; try { per2 = localStorage.getItem('stylista_persona') || ''; } catch (e) {} H.gender = per2 === 'uomo' || H.tab === 'uomo' ? 'm' : 'f'; }
-    const genRow = el('div', 'mk-pills mk-hair-gender');
-    [['f', 'Femminile'], ['m', 'Maschile']].forEach(([gid, glabel]) => {
-      const gb = el('button', 'mk-pill' + (H.gender === gid ? ' on' : ''), glabel);
-      gb.type = 'button'; gb.setAttribute('aria-pressed', H.gender === gid ? 'true' : 'false');
-      gb.addEventListener('click', () => { H.gender = gid; H.tab = gid === 'm' ? 'uomo' : ((HAIR_TABS.find(t => t.id !== 'uomo') || {}).id || 'lunghi'); renderControls(); });
-      genRow.appendChild(gb);
-    });
-    box.appendChild(genRow);
-    if (H.gender === 'm' && H.tab !== 'uomo') H.tab = 'uomo';
-    if (H.gender === 'f' && H.tab === 'uomo') H.tab = (HAIR_TABS.find(t => t.id !== 'uomo') || {}).id || 'lunghi';
     const tabRow = el('div', 'mk-pills mk-hair-tabs');
-    HAIR_TABS.filter(t => H.gender === 'm' ? t.id === 'uomo' : t.id !== 'uomo').forEach(t => {
+    HAIR_TABS.forEach(t => {
       const b = el('button', 'mk-pill' + (H.tab === t.id ? ' on' : ''), t.label);
       b.type = 'button';
       b.setAttribute('aria-pressed', H.tab === t.id ? 'true' : 'false');
       b.addEventListener('click', () => { H.tab = t.id; renderControls(); });
       tabRow.appendChild(b);
     });
-    if (tabRow.children.length > 1) box.appendChild(tabRow);
+    box.appendChild(tabRow);
 
     const presets = HAIR_PRESETS[H.tab] || [];
     const strip = el('div', 'mk-looks mk-hair-presets');
@@ -921,7 +840,7 @@
       const card = el('button', 'mk-look' + (on ? ' on' : ''));
       card.type = 'button';
       card.setAttribute('aria-pressed', on ? 'true' : 'false');
-      card.innerHTML = (HC ? '<span class="hc-th">' + HC.thumb(p) + '</span>' : '') + (p.isNew ? '<span class="hc-new">Nuovo</span>' : '') + '<b>' + esc(p.name) + '</b><small>' + esc(p.desc) + '</small>' + (on ? '<span class="mk-hair-check" aria-hidden="true">✓</span>' : '');
+      card.innerHTML = (HC ? '<span class="hc-th">' + HC.thumb(p) + '</span>' : '') + '<b>' + esc(p.name) + '</b><small>' + esc(p.desc) + '</small>' + (on ? '<span class="mk-hair-check" aria-hidden="true">✓</span>' : '');
       card.title = p.name + ' — ' + p.desc;
       card.addEventListener('click', () => {
         if (S.hairState === 'preview' && H.selectedId !== p.id) hairRestore(true); // cambio taglio: la foto torna all'originale
@@ -934,10 +853,9 @@
     box.appendChild(strip);
 
     if (H.mode === 'tinta') {
-      if (!H.fam) { const cf = HAIR_FAMILIES.find(f => f.colors.some(c => c[1].toLowerCase() === (H.color || '').toLowerCase())); H.fam = cf ? cf.id : 'neri'; }
-      box.appendChild(pills(HAIR_FAMILIES.map(f => [f.id, f.label]), H.fam, id => { H.fam = id; renderControls(); }, 'mk-pills mk-hair-fam'));
-      const r = el('div', 'mk-sw-row mk-sw-wrap');
-      (HAIR_FAMILIES.find(f => f.id === H.fam) || HAIR_FAMILIES[0]).colors.forEach(([n, h]) => {
+      const r = el('div', 'mk-sw-row');
+      r.appendChild(el('span', 'mk-sw-label', 'Colore'));
+      HAIR_COLORS.forEach(([n, h]) => {
         r.appendChild(swatch(h, n, (H.color || '').toLowerCase() === h.toLowerCase(), () => {
           H.color = h; H.baked = false; renderControls(); schedule();
         }, 'matte'));
@@ -973,29 +891,24 @@
     box.appendChild(el('p', 'sub', 'Taglio reale via proxy AI. La tinta locale è solo anteprima.'));
   }
 
-  const isNewLook = id => { const l = E.LOOKS.find(x => x.id === id); return !!(l && l.isNew); };
   function renderLooks(box) {
     const rec = E.recommend(S.an, Object.assign({ season: seasonNow() }, currentCode()));
     const strip = el('div', 'mk-looks');
     const card = (id, name, mood, dots, fn, extra) => {
       const isOn = S.activeLookId === id;
-      const b = el('button', 'mk-look' + (extra ? ' ' + extra : '') + (isOn ? ' on' : ''), '<span class="mk-look-dots">' + dots + '</span>' + (isNewLook(id) ? '<span class="hc-new">Nuovo</span>' : '') + '<b>' + esc(name) + '</b><small>' + esc(mood) + '</small>');
+      const b = el('button', 'mk-look' + (extra ? ' ' + extra : '') + (isOn ? ' on' : ''), '<span class="mk-look-dots">' + dots + '</span><b>' + esc(name) + '</b><small>' + esc(mood) + '</small>');
       b.type = 'button'; b.setAttribute('aria-pressed', isOn ? 'true' : 'false');
       b.addEventListener('click', () => { S.activeLookId = id; fn(); renderControls(); });
       return b;
     };
     strip.appendChild(card('rec', 'Consigliato per te', rec.label, lookDots(rec.look), () => { applyLook(rec.look, 1); toast('Look consigliato applicato. Colori e finish elencati nel riepilogo.'); }, 'is-rec'));
-    const LCATS = ['Tutti', 'Giorno', 'Sera', 'Occhi', 'Labbra', 'Tendenze'];
-    if (!S.lookCat) S.lookCat = 'Tutti';
-    E.LOOKS.filter(l => S.lookCat === 'Tutti' || l.cat === S.lookCat).forEach(l => strip.appendChild(card(l.id, l.name, l.mood, lookDots(l.look), () => applyLook(l.look, 1))));
-    box.appendChild(row('mk-ctl-head', el('b', '', 'Look'), el('span', 'sub', E.LOOKS.length + ' look · poi ritocca da Pelle → Occhi → Labbra → Capelli.')));
-    box.appendChild(pills(LCATS.map(c => [c, c]), S.lookCat, id => { S.lookCat = id; renderControls(); }, 'mk-pills mk-look-cats'));
+    E.LOOKS.forEach(l => strip.appendChild(card(l.id, l.name, l.mood, lookDots(l.look), () => applyLook(l.look, 1))));
+    box.appendChild(row('mk-ctl-head', el('b', '', 'Look'), el('span', 'sub', 'Scegli un look, poi ritocca da Pelle → Occhi → Labbra → Capelli.')));
     box.appendChild(strip);
     // Elenco colori e materiali del look attivo / consigliato
     const activeLook = (S.activeLookId === 'rec' ? rec.look : (E.LOOKS.find(x => x.id === S.activeLookId) || {}).look) || rec.look;
     const recipe = buildRecipeList(activeLook || S.look);
     box.appendChild(el('div', 'mk-recipe-box', '<h4>Colori e materiali usati</h4>' + recipe));
-    try { if (window.StylistaMakeupShop) { const bx = window.StylistaMakeupShop.box(activeLook || S.look); const dd = el('details', 'mk-buy'); dd.appendChild(el('summary', '', 'Dove comprare i prodotti di questo look')); dd.appendChild(bx); box.appendChild(dd); } } catch (e) { /* facoltativo */ }
     box.appendChild(el('p', 'sub mk-rec-reason', esc(rec.reason)));
     const saved = loadSaved();
     if (saved.length) {
@@ -1083,7 +996,7 @@
     const h = $('mkHandles'); h.hidden = !S.adjusting; if (!S.adjusting) return; h.innerHTML = '';
     const pts = E.applyAdjust(S.pts, S.adjust);
     Object.keys(E.GROUPS).forEach(g => {
-      const c = U.centroid(pts, E.GROUPS[g]), b = el('button', 'mk-handle' + (g === S.selGroup ? ' on' : '')); b.type = 'button'; b.style.left = clamp(c.x / S.W * 100, 3, 97) + '%'; b.style.top = clamp(c.y / S.H * 100, 3, 97) + '%'; b.setAttribute('aria-label', 'Sposta ' + GROUP_NAMES[g]); b.dataset.g = g;
+      const c = U.centroid(pts, E.GROUPS[g]), b = el('button', 'mk-handle' + (g === S.selGroup ? ' on' : '')); b.type = 'button'; b.style.left = (c.x / S.W * 100) + '%'; b.style.top = (c.y / S.H * 100) + '%'; b.setAttribute('aria-label', 'Sposta ' + GROUP_NAMES[g]); b.dataset.g = g;
       let last = null;
       b.addEventListener('pointerdown', ev => { S.selGroup = g; b.setPointerCapture(ev.pointerId); last = { x: ev.clientX, y: ev.clientY }; beginDrag(); ev.preventDefault(); });
       b.addEventListener('pointermove', ev => {

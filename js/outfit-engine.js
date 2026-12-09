@@ -272,13 +272,13 @@
     if (wx.feels != null) {
       const diff = total - targetClo(wx.feels);
       thermal = clamp(1 - Math.abs(diff) / .8, 0, 1);
-      if (diff < -.35) notes.push('Un po\' leggero per il freddo: aggiungi uno strato');
-      if (diff > .45) notes.push('Un po\' pesante per la temperatura: meglio tessuti leggeri');
+      if (diff < -.35) notes.push('sotto-isolato di ~' + Math.abs(diff).toFixed(1) + ' clo per ' + Math.round(wx.feels) + '°C');
+      if (diff > .45) notes.push('troppo caldo per ' + Math.round(wx.feels) + '°C');
     }
     if (wx.rain) {
       const wo = items.some(i => i._e.slot === 'outer' && i._e.water);
       weather = wo ? 1 : hasOuter ? .6 : .35;
-      if (!wo) notes.push('pioggia: nessun capospalla impermeabile, porta un ombrello');
+      if (!wo) notes.push('pioggia: nessun capospalla impermeabile');
       const sh = items.find(i => i._e.slot === 'shoes');
       if (sh && sh._e.water) weather = Math.min(1, weather + .1);
     }
@@ -419,7 +419,7 @@
     bits.push('Formalità ' + Math.min(...fs) + (Math.max(...fs) !== Math.min(...fs) ? '–' + Math.max(...fs) : '') + '/5 per «' + det.label + '» (richiesto ' + det.floor + (det.ceiling > det.floor ? '–' + det.ceiling : '') + ')');
     const cols = items.filter(i => i._e.color && !['acc', 'hat'].includes(i._e.slot)).map(i => i._e.color.family);
     if (cols.length > 1) bits.push('colori ' + [...new Set(cols)].join(' + ') + (sc.parts.colori >= .85 ? ' armonici' : sc.parts.colori >= .65 ? ' accettabili' : ' da verificare'));
-    if (ctx.wx.feels != null) bits.push(Math.round(ctx.wx.feels) + '°C percepiti: '+(Math.abs(sc.total-targetClo(ctx.wx.feels))<=.35?'calore giusto':sc.total<targetClo(ctx.wx.feels)?'un po\' leggero':'un po\' caldo'));
+    if (ctx.wx.feels != null) bits.push('~' + Math.round(ctx.wx.feels) + '°C: isolamento ' + sc.total + ' clo (ideale ' + targetClo(ctx.wx.feels).toFixed(1) + ')');
     return bits.join(' · ') + '.';
   }
   function generate(opts) {
@@ -445,8 +445,8 @@
       if (compromise) {
         const low = items.filter(x => !['acc', 'hat'].includes(x._e.slot) && x.formality < ctx.det.floor).map(x => x.sub_category);
         warnings = warnings.filter(w => !/troppo informale/.test(w));
-        if (low.length) warnings.unshift('Sotto il livello richiesto: ' + low.join(', ') + '.');
-        warnings.unshift('Ripiego: nessun capo pienamente adatto a «' + ctx.det.label + '».');
+        if (low.length) warnings.unshift('Sotto la formalità richiesta (' + ctx.det.floor + '/5): ' + low.join(', ') + '.');
+        warnings.unshift('Soluzione di ripiego: nel tuo armadio non ci sono capi pienamente adatti a «' + ctx.det.label + '».');
       }
       return {
         title: compromise ? 'Ripiego' : (i === 0 ? 'Proposta migliore' : 'Alternativa ' + i),
