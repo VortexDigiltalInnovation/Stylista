@@ -275,7 +275,7 @@
       '<span class="onb2-pf-dot' + (S.body ? ' ok' : '') + '">Corpo</span>' +
       '<span class="onb2-pf-dot' + (S.face && S.face.season ? ' ok' : '') + '">Armocromia</span></div>';
     var o = frame(stepN, title, statusRow + tips + '<p class="onb2-note">Tutto resta sul dispositivo: uguale al flusso Profilo.</p><p class="onb2-status" id="onbSt" role="status" aria-live="polite"></p>',
-      '<label class="primary onb2-file">' + (isBody ? 'Scatta o carica figura intera' : 'Scatta o carica selfie') + '<input type="file" accept="image/*" id="onbFile" ' + (isBody ? '' : 'capture="user" ') + 'hidden></label><button type="button" class="secondary" id="onbSkip">Salta per ora</button>');
+      '<label class="primary onb2-file">' + (isBody ? 'Scegli o scatta figura intera' : 'Scegli o scatta selfie') + '<input type="file" accept="image/*" id="onbFile" hidden></label><button type="button" class="secondary" id="onbSkip">Salta per ora</button>');
     var st = o.querySelector('#onbSt'), setSt = function (t, bad) { st.textContent = t; st.className = 'onb2-status' + (bad ? ' bad' : ''); };
     o.querySelector('#onbSkip').addEventListener('click', next);
     o.querySelector('#onbFile').addEventListener('change', async function (e) {

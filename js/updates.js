@@ -1,8 +1,11 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.6.6';
+  const VERSION = '4.6.7';
   const LOG = [
+    { v: '4.6.7', date: '9 dicembre 2026', items: [
+      'Foto viso: scelta libera tra galleria e fotocamera (niente apertura diretta della camera).'
+    ] },
     { v: '4.6.6', date: '9 dicembre 2026', items: [
       'Capigliature: di nuovo miniature SVG (niente foto con volti).',
       'Trucco: barra Labbra/Occhi/… scorrevole liberamente (scroll nativo).'
