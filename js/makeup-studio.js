@@ -1190,19 +1190,6 @@
     $('mkFileInput').addEventListener('change', e => { openPhoto(e.target.files && e.target.files[0]); e.target.value = ''; });
     $('mkCamInput').addEventListener('change', e => { openPhoto(e.target.files && e.target.files[0]); e.target.value = ''; });
     $('mkChangeInput').addEventListener('change', e => { openPhoto(e.target.files && e.target.files[0]); e.target.value = ''; });
-    // Foto del profilo (salvata sul dispositivo dall'avvio guidato): un tocco per usarla
-    (function () {
-      const add = async () => {
-        try {
-          const A = window.StylistaAPI, box = $('mkFileInput') && $('mkFileInput').closest('.mk-empty-actions'); if (!A || !A.getImageFromIDB || !box || box.querySelector('.mk-use-profile')) return;
-          const d = await A.getImageFromIDB('profile_face'); if (!d) return;
-          const b = document.createElement('button'); b.type = 'button'; b.className = 'secondary mk-file mk-use-profile'; b.textContent = 'Usa la foto del profilo';
-          b.addEventListener('click', async () => { const bl = await (await fetch(d)).blob(); openPhoto(new File([bl], 'profilo.jpg', { type: bl.type || 'image/jpeg' })); });
-          box.appendChild(b);
-        } catch (e) { }
-      };
-      setTimeout(add, 1500); window.addEventListener('stylista:profile-face', add);
-    })();
     $('mkBack').addEventListener('click', () => { if (S.undo.length && !confirm('Chiudere l\u2019editor? Le modifiche non salvate andranno perse.')) return; $('mkEditor').hidden = true; $('mkEmpty').hidden = false; S.src = null; status(''); });
     $('mkUndo').addEventListener('click', doUndo); $('mkRedo').addEventListener('click', doRedo); $('mkSave').addEventListener('click', exportPNG);
     $('mkFav').addEventListener('click', toggleFav);

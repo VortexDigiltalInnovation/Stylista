@@ -795,17 +795,3 @@ p.sub+button,p.sub+.card-actions{margin-top:.35rem}
 .mk-gl-del{position:absolute;top:2px;right:2px;width:28px!important;min-width:28px!important;height:28px;min-height:28px!important;padding:0!important;border:0!important;border-radius:50%!important;background:rgba(12,11,10,.72);color:#fff;font-size:1.1rem;line-height:1;display:flex;align-items:center;justify-content:center}
 .mk-gl-import{display:flex;align-items:center;justify-content:center;text-align:center;cursor:pointer;border-style:dashed!important}
 .mk-gl-drawn{margin-top:.6rem}.mk-gl-drawn>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font:500 .72rem 'Jost',sans-serif;letter-spacing:.14em;text-transform:uppercase}
-
-/* Percorso di avvio */
-html.onb2-open,html.onb2-open body{overflow:hidden}
-.onb2{position:fixed;inset:0;z-index:20000;background:var(--bg,#f4f2ee);display:flex;align-items:stretch;justify-content:center;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);overflow-y:auto}
-.onb2-card{width:100%;max-width:520px;margin:auto;padding:28px 22px 24px;display:flex;flex-direction:column;gap:14px}
-.onb2-card h2{font-weight:400;font-size:clamp(1.8rem,8vw,2.3rem);line-height:1.05;margin:0}
-.onb2-kicker{margin:0;font:500 .66rem 'Jost',sans-serif;letter-spacing:.22em;text-transform:uppercase;color:var(--gold,#9c7f3c)}
-.onb2-dots{display:flex;gap:6px}.onb2-dots i{flex:1;height:3px;background:var(--hair,#d8d3ca)}.onb2-dots i.on{background:var(--gold-line,#b79a58)}.onb2-dots i.done{background:var(--text,#15110f)}
-.onb2-body p,.onb2-body li{color:var(--muted,#5f5a52);line-height:1.5;margin:.3rem 0}.onb2-body ul{padding-left:1.1rem;margin:.4rem 0}
-.onb2-note{font-size:.8rem}.onb2-status{min-height:1.4em;color:var(--text)}.onb2-status.bad{color:#a3262e}
-.onb2-sex{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:.9rem 0}
-.onb2-sex button{min-height:120px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;border:1px solid var(--hair,#d8d3ca);background:var(--surface,#fff);color:var(--text);font:500 .8rem 'Jost',sans-serif;letter-spacing:.16em;text-transform:uppercase}
-.onb2-actions{display:flex;flex-direction:column;gap:10px;margin-top:.4rem}.onb2-actions>*{min-height:48px;display:flex;align-items:center;justify-content:center;text-align:center}
-.onb2-file{cursor:pointer}

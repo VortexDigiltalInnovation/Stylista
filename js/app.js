@@ -693,7 +693,7 @@
       Object.values(LS_KEYS).forEach(k => localStorage.removeItem(k));
       localStorage.removeItem('wardrobe_mvp_wardrobe');
       localStorage.removeItem('stylista_studio_history');
-      ['stylista_profile_inputs_v1','stylista_persona','stylista_persona_locked','stylista_onboarding_done','stylista_onboarding_v2'].forEach(k => localStorage.removeItem(k));
+      ['stylista_profile_inputs_v1','stylista_persona','stylista_onboarding_done'].forEach(k => localStorage.removeItem(k));
       try { await clearAllImagesFromIDB(); } catch {}
       state = {
         aiProxyUrl: WORKER_CFG.proxyUrl || '',
@@ -5759,24 +5759,7 @@ document.getElementById('makeupRefreshOutfits').addEventListener('click',()=>ref
       saveImageToIDB, getImageFromIDB, deleteImageFromIDB,
       buildStylistPrompt, callGemini, callGroqFree, callOpenRouterFree, runStylistEnsemble,
       syncAiSettingsFromInputs, isFreeOnlyMode, extendedAiEnabled,
-      makeThumb, migrateThumbs,
-      // Guardaroba iniziale: capi con illustrazione (SVG) creati dal percorso di avvio
-      async addStarterItems(list) {
-        let n = 0;
-        for (const it of (list || [])) {
-          try {
-            const id = 'item_starter_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
-            const imageId = 'img_' + id;
-            await saveImageToIDB(imageId, it.image);
-            const meta = normalizeCatalogMeta({ category: it.category || 'top', sub_category: it.sub_category, primary_color: it.color, body_suitability_score: 7, suitability_note: 'Capo di base del guardaroba iniziale.', availability: 'available' }, 'Iniziale');
-            state.wardrobe.push({ id, imageId, imageDataUrl: it.image, display_name: it.name || it.sub_category, availability: 'available', starter: true, ...meta });
-            n++;
-          } catch (e) { console.warn('Capo iniziale non aggiunto', e); }
-        }
-        try { persistWardrobeMeta(); } catch (e) { console.warn(e); }
-        try { renderWardrobe(); renderSavedOutfits(); } catch (e) { }
-        return n;
-      }
+      makeThumb, migrateThumbs
     };
     (function persistProfileInputs(){
       const K='stylista_profile_inputs_v1', ids=['heightInput','fitPrefSelect','notesInput'];

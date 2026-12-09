@@ -19,9 +19,7 @@
   window.addEventListener('unhandledrejection', function (e) { console.error('Stylista rejection:', e.reason); });
 
   function getPersona() { try { return localStorage.getItem(PERSONA_KEY) || ''; } catch (e) { return ''; } }
-  function isLocked() { try { return localStorage.getItem('stylista_persona_locked') === '1' && !!getPersona(); } catch (e) { return false; } }
   function setPersona(p) {
-    if (isLocked() && p !== getPersona()) { var s0 = document.getElementById('personaSelect'); if (s0) s0.value = getPersona(); return; }
     try { localStorage.setItem(PERSONA_KEY, p); } catch (e) {}
     document.body.dataset.persona = p;
     if (p === 'uomo' && document.body.dataset.screen === 'makeup' && window.WardrobeNavigation) window.WardrobeNavigation.go('fitting');
@@ -41,17 +39,13 @@
     host.innerHTML = '<label for="personaSelect">Stile</label><select id="personaSelect"><option value="">Non specificato</option><option value="uomo">Uomo</option><option value="donna">Donna</option></select>';
     var sel = document.getElementById('personaSelect');
     sel.value = getPersona();
-    if (isLocked()) { sel.disabled = true; var nt = document.createElement('p'); nt.className = 'sub'; nt.textContent = 'Scelta bloccata. Per cambiarla devi cancellare tutti i dati qui sotto e ricominciare.'; host.appendChild(nt); }
     sel.addEventListener('change', function () { setPersona(sel.value); });
-    window.addEventListener('stylista:persona-locked', function () { sel.value = getPersona(); sel.disabled = true; });
   }
 
   /* Primo avvio: una sola domanda */
   var done = false;
   try { done = localStorage.getItem(ONB_KEY) === '1' || !!getPersona(); } catch (e) {}
-  window.StylistaPersona = { get: getPersona, set: setPersona, isLocked: isLocked, lock: function () { try { localStorage.setItem('stylista_persona_locked', '1'); } catch (e) { } window.dispatchEvent(new Event('stylista:persona-locked')); } };
-  // Il percorso di avvio completo è in onboarding.js; qui resta solo come ripiego se quel file non si carica
-  if (!done && !window.__stylistaOnb) {
+  if (!done) {
     var overlay = document.createElement('div');
     overlay.className = 'onboarding-overlay';
     overlay.innerHTML = '<div class="onboarding-card" role="dialog" aria-modal="true" aria-labelledby="onbTitle">'
