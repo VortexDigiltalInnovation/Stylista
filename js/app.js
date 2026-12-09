@@ -5037,17 +5037,20 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
           }
         }catch(e){}
         const z=ZONES[S.zone];
-        const matClause=mat?(' Render the '+z.en+' in '+mat.en+'. '+(keep?'Keep that garment\u2019s original color and pattern: change only the fabric texture, sheen, weight and drape.':'Use the natural tone of the material ('+mat.tone+').')+' Keep its cut, length and fit.'):'';
-        // Blocco identità ripetuto e prioritario: i modelli immagine spesso ignorano una sola frase
-        const idLock='IDENTITY LOCK (highest priority, never violate): This is the SAME real person as in image 1. Copy their face PIXEL-ACCURATELY: same eyes, nose, mouth, eyebrows, jaw, cheeks, forehead, freckles, wrinkles, scars, moles, makeup, facial hair, age, gender presentation and skin tone. Do NOT beautify, smooth, age, de-age, gender-swap, ethnicity-swap, replace or re-generate the face. Do NOT invent a different person. Keep the exact same hairstyle, hairline, hair color and length unless a hair item is explicitly provided. Keep the same body proportions, height impression, pose, limb positions, hands and feet. Keep background, camera angle, framing and lighting unchanged.';
-        const faceRef=opts.hasFaceRef?' An extra close-up of this person\u2019s face is provided as the LAST reference image: match that face exactly on the output body.':'';
-        const bodyNote=opts.bodyNote?(' Body fit hint from pose detection: '+opts.bodyNote+'.'):'';
-        const garmentLock=' GARMENT LOCK: transfer each clothing reference EXACTLY — same color, print, pattern, logos, buttons, zippers, pockets, length and silhouette. Do NOT redesign, restyle, recolor or invent a similar garment; only adapt folds, perspective and lighting to this body.';
+        const matClause=mat?(' Change only the fabric of the '+z.en+' to '+mat.en+'. '+(keep?'Keep its original color and pattern; change only texture, sheen and drape.':'Use the material tone ('+mat.tone+').')+' Keep cut, length and fit.'):'';
+        // Prompt corto e prioritizzato: i modelli immagine seguono meglio 2-3 vincoli chiari + mappa immagine→capo
+        const idLock='Keep the exact same person as in image 1: same face, skin, hair, body, pose, hands, background and lighting. No beautify, no face swap, no new identity.';
+        const faceRef=opts.hasFaceRef?' The last image is a face close-up of this person — match that face on the body.':'';
+        const bodyNote=opts.bodyNote?(' Body shape hint: '+opts.bodyNote+'.'):'';
+        // Garment Lock ottimizzato: 1) verbo di trasferimento prodotto 2) cosa copiare 3) cosa è vietato 4) cosa può cambiare
+        const garmentLock=' Virtual try-on of the PRODUCT photos: copy each garment onto the person as a faithful product transfer. Preserve exact color, hue, print, logos, text, buttons, zippers, pockets, seams, length and silhouette. Forbidden: redesign, restyle, recolor, invent a similar item, or change the garment design. Allowed only: natural folds, wrinkles, perspective and scene lighting on that same garment.';
         if(names.length){
-          const list=names.map((n,i)=>(i+2)+') '+n).join('; ');
-          return idLock+garmentLock+faceRef+' Image 1 is the person photo. The next images are clothing items only: '+list+'. Edit image 1 so this SAME person wears those EXACT items as one coordinated outfit. Replace only the clothing regions; leave face, hair, skin, pose, body shape, background and lighting untouched. A hat goes on the head, shoes on the feet; a one-piece (suit, tuxedo, tracksuit, dress, jumpsuit) replaces both top and bottom.'+matClause+bodyNote+' Do not add text overlays, watermarks, extra people or accessories not shown in the garment images. Photorealistic single full-frame result.';
+          // Mappa esplicita immagine N → capo: più efficace di una lista generica
+          const mapped=names.map((n,i)=>'Image '+(i+2)+' = exact garment to wear: '+n).join('. ')+'.';
+          const place='Placement: hat on head, shoes on feet; a one-piece (dress, suit, tuxedo, jumpsuit, tracksuit) replaces top and bottom together.';
+          return idLock+garmentLock+faceRef+' Image 1 is the person. '+mapped+' Dress the person in ALL of these exact garments together. Replace only clothing regions; everything else stays identical. '+place+matClause+bodyNote+' No text overlays, watermarks or extra people. Single photorealistic full-frame image.';
         }
-        return idLock+faceRef+' The image shows a person. Change only the fabric of the '+z.en+' they are wearing so that it looks like '+mat.en+'. '+(keep?'Keep that garment\u2019s original color and pattern: change only the fabric texture, sheen, weight and drape.':'Use the natural tone of the material ('+mat.tone+').')+' Keep its cut, length and fit. Keep face, identity, hairstyle, body shape, pose, skin tone, background, lighting and every other garment unchanged.'+bodyNote+' Do not add text, logos or extra people. Photorealistic single full-frame result.';
+        return idLock+faceRef+' The image shows a person.'+matClause+' Keep face, identity, hair, body, pose, skin, background, lighting and every other garment unchanged.'+bodyNote+' No text or extra people. Single photorealistic full-frame image.';
       }
       /** Ritaglio stretto del volto da canvas + landmark normalizzati → dataURL jpeg (per riferimento identità) */
       function cropFaceRef(canvas, landmarks){
@@ -5123,9 +5126,15 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
           const small=[await b64(base.src,500,.9)]; // copie ≤512 px per i motori gratuiti (Cloudflare FLUX.2 accetta max 4 immagini da 512x512)
           for(const it of items){
             const u=await itemUrl(it);if(!u)continue;
-            images.push(await b64(u,768,.85));
-            small.push(await b64(u,500,.9));
-            names.push(itemName(it)+(it.primary_color?' ('+it.primary_color+')':'')+' ['+(it.category||'')+']');
+            // Riferimento capo a qualità più alta: meno compressione → colori e stampe più fedeli
+            images.push(await b64(u,1024,.92));
+            small.push(await b64(u,512,.92));
+            const bits=[itemName(it)];
+            if(it.primary_color)bits.push(String(it.primary_color));
+            if(it.category)bits.push(String(it.category));
+            if(it.fit_cut&&it.fit_cut!=='regular')bits.push(String(it.fit_cut)+' fit');
+            if(it.fiber)bits.push(String(it.fiber));
+            names.push(bits.join(', '));
           }
           if(items.length&&!names.length)throw new Error('I capi scelti non hanno una foto utilizzabile.');
           // Rilevamento locale volto + postura → ritaglio volto come riferimento identità e hint corpo

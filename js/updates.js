@@ -1,8 +1,11 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.4.3';
+  const VERSION = '4.4.4';
   const LOG = [
+    { v: '4.4.4', date: '9 dicembre 2026', items: [
+      'Prova abito: Garment Lock ottimizzato — mappa esplicita immagine→capo, trasferimento prodotto fedele, riferimenti capo a qualità più alta (colore/stampa/loghi).'
+    ] },
     { v: '4.4.3', date: '9 dicembre 2026', items: [
       'Prova abito: il capo scelto resta fedele (colore, stampa, taglio); non viene più ridisegnato dall’AI.',
       'Primo avvio: riconoscimento foto corpo e volto più affidabile (orientamento EXIF, riprove con esposizione e scala diverse).',
