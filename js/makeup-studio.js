@@ -144,13 +144,26 @@
   // Se il viso occupa poco spazio, ritaglio attorno al viso dalla copia ad alta risoluzione (più dettaglio per il trucco)
   function cropAroundFace(big, pts) {
     const fw = U.dist(pts[234], pts[454]), fh = U.dist(pts[10], pts[152]);
-    if (fw / big.width >= 0.36) return null;
-    const cx = (pts[10].x + pts[152].x + pts[234].x + pts[454].x) / 4, cy = (pts[10].y + pts[152].y + pts[234].y + pts[454].y) / 4;
-    const side = Math.min(Math.max(fw * 2.5, fh * 2.1), Math.min(big.width, big.height));
-    const x0 = clamp(cx - side / 2, 0, big.width - side), y0 = clamp(cy - side / 2, 0, big.height - side);
-    const up = Math.min(4, Math.max(1, 720 / side)); // crop piccolo: lo porto ad almeno ~720 px per lavorare con più precisione
-    const c = document.createElement('canvas'); c.width = Math.round(side * up); c.height = Math.round(side * up);
-    const cx2 = c.getContext('2d'); cx2.imageSmoothingEnabled = true; cx2.imageSmoothingQuality = 'high'; cx2.drawImage(big, x0, y0, side, side, 0, 0, c.width, c.height);
+    if (fw / big.width >= 0.42) return null; // se il viso è già abbastanza grande, non ritaglio
+    const cx = (pts[10].x + pts[152].x + pts[234].x + pts[454].x) / 4;
+    // un po' più su del centro geometrico per includere fronte e capelli, meno le spalle
+    const cy = (pts[10].y * 1.15 + pts[152].y * 0.85 + pts[234].y + pts[454].y) / 4;
+    // ritaglio leggermente verticale (≈3:4) invece di quadrato: la faccia non risulta allargata
+    const faceSpan = Math.max(fw * 2.35, fh * 2.2);
+    let cropW = Math.min(faceSpan, big.width);
+    let cropH = Math.min(faceSpan * 1.22, big.height);
+    if (cropW > big.width) { cropH *= big.width / cropW; cropW = big.width; }
+    if (cropH > big.height) { cropW *= big.height / cropH; cropH = big.height; }
+    const x0 = clamp(cx - cropW / 2, 0, big.width - cropW);
+    const y0 = clamp(cy - cropH / 2, 0, big.height - cropH);
+    const up = Math.min(4, Math.max(1, 720 / Math.max(cropW, cropH)));
+    const c = document.createElement('canvas');
+    c.width = Math.round(cropW * up);
+    c.height = Math.round(cropH * up);
+    const cx2 = c.getContext('2d');
+    cx2.imageSmoothingEnabled = true;
+    cx2.imageSmoothingQuality = 'high';
+    cx2.drawImage(big, x0, y0, cropW, cropH, 0, 0, c.width, c.height);
     return { canvas: c, pts: pts.map(p => ({ x: (p.x - x0) * up, y: (p.y - y0) * up })) };
   }
   async function openPhoto(file) {
@@ -317,8 +330,17 @@
   function renderPreview() { if (!S.src) return; const c = $('mkCanvas'); paintTo(c, S.prev, S.ptsP); S.q = 'prev'; if (S.adjusting) placeHandles(); }
   function renderFull() { if (!S.src || S.busy || pendingSnap) return; const c = $('mkCanvas'); paintTo(c, S.src, S.pts); S.q = 'full'; }
   function layoutStage() {
-    const st = $('mkStage'), r = S.W / S.H; st.style.aspectRatio = S.W + ' / ' + S.H; st.style.setProperty('--r', (S.W / S.H).toFixed(4)); st.style.width = 'min(100%, ' + (70 * r).toFixed(1) + 'vh)';
-    $('mkCanvas').width = S.prev.width; $('mkCanvas').height = S.prev.height;
+    const st = $('mkStage'), r = S.W / S.H;
+    st.style.aspectRatio = S.W + ' / ' + S.H;
+    st.style.setProperty('--r', r.toFixed(4));
+    // su mobile lo width è gestito dal CSS (container + aspect-ratio); inline solo fallback desktop
+    if (window.matchMedia && window.matchMedia('(min-width:901px)').matches) {
+      st.style.width = 'min(100%, ' + (70 * r).toFixed(1) + 'vh)';
+    } else {
+      st.style.width = '';
+    }
+    $('mkCanvas').width = S.prev.width;
+    $('mkCanvas').height = S.prev.height;
     applyViewTransform();
   }
   function applyViewTransform() {

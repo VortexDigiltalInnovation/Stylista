@@ -1,8 +1,12 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.6.9';
+  const VERSION = '4.6.10';
   const LOG = [
+    { v: '4.6.10', date: '9 dicembre 2026', items: [
+      'Trucco: la faccia non è più allargata (aspect-ratio rispettato, ritaglio 3:4).',
+      'Pagine e controlli dello studio: scroll verticale ripristinato.'
+    ] },
     { v: '4.6.9', date: '9 dicembre 2026', items: [
       'Trucco: pannello controlli scorrevole in verticale (si vede «Dove comprare»).'
     ] },
