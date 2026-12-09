@@ -850,39 +850,75 @@
 
   function renderGlasses(box) {
     const G = window.StylistaGlasses, g = S.glasses || (S.glasses = { style: null, frame: 'nero', tint: 'chiare', size: 0, dy: 0 });
-    box.appendChild(row('mk-ctl-head', el('b', '', 'Occhiali'), el('span', 'sub', 'Montatura, colore e lenti: si adattano a pupille e inclinazione del viso.')));
+    box.appendChild(row('mk-ctl-head', el('b', '', 'Occhiali'), el('span', 'sub', 'Prova montature reali: importa la foto di un modello.')));
     if (!G) { box.appendChild(el('p', 'sub', 'Modulo occhiali non disponibile.')); return; }
-    const shape = S.pts ? G.faceShape(S.pts) : 'ovale', rec = G.recommend(shape);
-    box.appendChild(el('p', 'sub mk-gl-tip', 'Viso ' + esc(shape) + ' (stima indicativa). ' + esc(G.SHAPE_TIP[shape] || '')));
-    const strip = el('div', 'mk-looks mk-gl-styles');
+    if (!G._hook) { G._hook = true; G.onChange(() => { try { if (S.cat === 'glasses') renderControls(); schedule(); } catch (e) { } }); }
+    const isImg = typeof g.style === 'string' && g.style.indexOf('img:') === 0, curId = isImg ? g.style.slice(4) : null;
+    /* --- Modelli reali --- */
+    box.appendChild(el('div', 'mk-gl-lab', 'Modelli reali (foto importate)'));
+    const strip0 = el('div', 'mk-looks mk-gl-styles');
+    const imp = el('label', 'mk-look mk-gl-import', '<span>+ Importa foto</span>'); const fi = document.createElement('input'); fi.type = 'file'; fi.accept = 'image/*'; fi.multiple = true; fi.hidden = true; imp.appendChild(fi);
+    fi.addEventListener('change', async () => {
+      const files = Array.from(fi.files || []); fi.value = ''; let last = null;
+      for (const f of files) { try { status('Importo ' + f.name + '…'); last = await G.importFile(f); } catch (e) { status(String(e && e.message || e)); toast('Foto non utilizzabile'); } }
+      if (last) { change(() => { g.style = 'img:' + last.id; }); status('Montatura importata. Regola grandezza e altezza se serve.'); renderControls(); }
+    });
+    strip0.appendChild(imp);
     const none = el('button', 'mk-look mk-gl-none' + (!g.style ? ' on' : ''), '<span>Nessuno</span>'); none.type = 'button';
-    none.addEventListener('click', () => { change(() => { g.style = null; }); renderControls(); }); strip.appendChild(none);
+    none.addEventListener('click', () => { change(() => { g.style = null; }); renderControls(); }); strip0.appendChild(none);
+    G.models.forEach(m => {
+      if (!G.hasModel(m.id)) return;
+      const b = el('div', 'mk-look mk-gl-model' + (curId === m.id ? ' on' : '')); b.setAttribute('role', 'button'); b.tabIndex = 0;
+      const cv = document.createElement('canvas'); G.modelThumb(cv, m.id); b.appendChild(cv); b.appendChild(el('span', '', esc(m.name)));
+      const del = el('button', 'mk-gl-del', '×'); del.type = 'button'; del.setAttribute('aria-label', 'Elimina ' + m.name);
+      del.addEventListener('click', ev => { ev.stopPropagation(); if (!confirm('Eliminare «' + m.name + '» dai tuoi modelli?')) return; if (curId === m.id) change(() => { g.style = null; }); G.removeModel(m.id); });
+      b.appendChild(del);
+      const pick = () => { change(() => { g.style = 'img:' + m.id; }); renderControls(); };
+      b.addEventListener('click', pick); b.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick(); } });
+      strip0.appendChild(b);
+    });
+    box.appendChild(strip0);
+    if (!G.models.length) box.appendChild(el('p', 'sub', 'Importa una foto frontale della montatura su fondo uniforme (come nei negozi online): l\u2019app toglie lo sfondo e la posiziona sul tuo viso. Le foto restano sul dispositivo.'));
+    const cm = curId && G.models.filter(m => m.id === curId)[0];
+    if (cm && !cm.cut) {
+      const w = el('label', 'mk-gl-sl', '<span>Pulizia sfondo</span>'); const i = document.createElement('input'); i.type = 'range'; i.min = 15; i.max = 130; i.value = cm.tol;
+      i.addEventListener('input', () => { G.setTol(cm.id, +i.value); schedule(); }); w.appendChild(i); box.appendChild(w);
+    }
+    if (g.style) {
+      const sl = (label, key, min, max) => {
+        const w = el('label', 'mk-gl-sl', '<span>' + esc(label) + '</span>'); const i = document.createElement('input'); i.type = 'range'; i.min = min; i.max = max; i.value = g[key] || 0;
+        i.addEventListener('pointerdown', beginDrag); i.addEventListener('input', () => { g[key] = +i.value; schedule(); }); i.addEventListener('change', endDrag); w.appendChild(i); box.appendChild(w);
+      };
+      sl('Grandezza', 'size', -25, 30); sl('Altezza sul naso', 'dy', -20, 25);
+    }
+    /* --- Montature disegnate (alternativa) --- */
+    const dt = document.createElement('details'); dt.className = 'mk-gl-drawn'; dt.open = !!g.style && !isImg;
+    dt.appendChild(el('summary', '', 'Montature disegnate (senza foto)'));
+    const shape = S.pts ? G.faceShape(S.pts) : 'ovale', rec = G.recommend(shape);
+    dt.appendChild(el('p', 'sub mk-gl-tip', 'Viso ' + esc(shape) + ' (stima indicativa). ' + esc(G.SHAPE_TIP[shape] || '')));
+    const strip = el('div', 'mk-looks mk-gl-styles');
     G.STYLES.forEach(st => {
       const b = el('button', 'mk-look' + (g.style === st.id ? ' on' : ''), ''); b.type = 'button';
       const cv = document.createElement('canvas'); G.thumb(cv, st.id, g.frame, g.tint); b.appendChild(cv);
       b.appendChild(el('span', '', esc(st.name) + (rec.indexOf(st.id) >= 0 ? ' \u2605' : '')));
       b.addEventListener('click', () => { change(() => { g.style = st.id; }); renderControls(); }); strip.appendChild(b);
     });
-    box.appendChild(strip);
-    box.appendChild(el('p', 'sub', '\u2605 = consigliati per la forma del tuo viso'));
+    dt.appendChild(strip);
+    dt.appendChild(el('p', 'sub', '\u2605 = consigliati per la forma del tuo viso'));
     const sw = (label, items, key, css) => {
-      box.appendChild(el('div', 'mk-gl-lab', esc(label)));
+      dt.appendChild(el('div', 'mk-gl-lab', esc(label)));
       const r = el('div', 'mk-gl-sw');
       items.forEach(it => {
         const b = el('button', 'mk-gl-dot' + (g[key] === it[0] ? ' on' : ''), ''); b.type = 'button'; b.title = it[1]; b.setAttribute('aria-label', it[1]); b.setAttribute('aria-pressed', g[key] === it[0] ? 'true' : 'false');
         b.style.background = css(it);
         b.addEventListener('click', () => { change(() => { g[key] = it[0]; }); renderControls(); }); r.appendChild(b);
       });
-      box.appendChild(r);
+      dt.appendChild(r);
     };
     const FC = { tort: 'linear-gradient(135deg,#8a5524,#2a1608 55%,#d69640)', gold: 'linear-gradient(135deg,#f6e4a2,#b8912e)', silver: 'linear-gradient(135deg,#f2f4f6,#8a9098)', clear: 'repeating-linear-gradient(45deg,#e8edf2 0 4px,#fff 4px 8px)' };
     sw('Colore montatura', G.FRAMES, 'frame', it => FC[it[2]] || it[2]);
     sw('Lenti', G.TINTS, 'tint', it => it[3] === 'grad' ? 'linear-gradient(#333,#ddd)' : it[3] === 'mirror' ? 'linear-gradient(135deg,#96c8eb,#c8aadc)' : (it[2] || '#e6eef5'));
-    const sl = (label, key, min, max) => {
-      const w = el('label', 'mk-gl-sl', '<span>' + esc(label) + '</span>'); const i = document.createElement('input'); i.type = 'range'; i.min = min; i.max = max; i.value = g[key] || 0;
-      i.addEventListener('pointerdown', beginDrag); i.addEventListener('input', () => { g[key] = +i.value; schedule(); }); i.addEventListener('change', endDrag); w.appendChild(i); box.appendChild(w);
-    };
-    sl('Grandezza', 'size', -25, 30); sl('Altezza sul naso', 'dy', -20, 25);
+    box.appendChild(dt);
   }
   function renderHair(box) {
     const H = S.hair || (S.hair = { mode: 'mine', tab: 'stili', selectedId: null, color: '#4a2f20', amt: 60, variant: 0 });

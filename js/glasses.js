@@ -126,6 +126,7 @@
   }
   function apply(ctx, pts, o) {
     if (!o || !o.style) return;
+    if (String(o.style).indexOf('img:') === 0) return applyModel(ctx, pts, o, String(o.style).slice(4));
     var st = styleOf(o.style); if (!pts || !pts.length) return;
     var a = pts[468] || mid(pts[33], pts[133]), b = pts[473] || mid(pts[263], pts[362]);
     if (!a || !b) return;
@@ -143,11 +144,79 @@
     }
     drawGlasses(ctx, st, o, cx, cy, unit, ang, sxL, sxR, ears);
   }
+
+  /* ---------- Modelli reali: foto di montature importate dall'utente (restano sul dispositivo, in IndexedDB) ---------- */
+  var MODELS = [], CACHE = {}, SRC = {}, listeners = [], DBN = 'stylista-glasses', readyP = null;
+  function fire() { listeners.forEach(function (f) { try { f(); } catch (e) { } }); }
+  function dbOpen() { return new Promise(function (res, rej) { if (!window.indexedDB) return rej(new Error('IndexedDB non disponibile')); var r = indexedDB.open(DBN, 1); r.onupgradeneeded = function () { r.result.createObjectStore('m', { keyPath: 'id' }); }; r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; }); }
+  function dbDo(mode, fn) { return dbOpen().then(function (db) { return new Promise(function (res, rej) { var tx = db.transaction('m', mode), out = fn(tx.objectStore('m')); tx.oncomplete = function () { res(out && out.result); db.close(); }; tx.onerror = function () { rej(tx.error); }; }); }); }
+  function loadImg(src) { return new Promise(function (res, rej) { var i = new Image(); i.onload = function () { res(i); }; i.onerror = function () { rej(new Error('Immagine non leggibile')); }; i.src = src; }); }
+  // Toglie lo sfondo uniforme (colore mediano del bordo), anche dentro le lenti trasparenti, e ritaglia la montatura
+  function keyOut(srcC, tol, cut) {
+    var w = srcC.width, h = srcC.height, c = document.createElement('canvas'); c.width = w; c.height = h;
+    var x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(srcC, 0, 0);
+    var im = x.getImageData(0, 0, w, h), d = im.data, i, n = w * h;
+    if (!cut) {
+      var rs = [], gs = [], bs = [], ring = Math.max(2, Math.round(Math.min(w, h) * .012));
+      for (var yy = 0; yy < h; yy++) for (var xx = 0; xx < w; xx++) if (xx < ring || yy < ring || xx >= w - ring || yy >= h - ring) { var k = (yy * w + xx) * 4; rs.push(d[k]); gs.push(d[k + 1]); bs.push(d[k + 2]); }
+      var med = function (a) { a.sort(function (p, q) { return p - q; }); return a[a.length >> 1]; };
+      var br = med(rs), bg = med(gs), bb = med(bs), f = Math.max(12, tol * .7);
+      for (i = 0; i < n; i++) {
+        var o = i * 4, dr = d[o] - br, dg = d[o + 1] - bg, db = d[o + 2] - bb, a = (Math.sqrt(dr * dr + dg * dg + db * db) - tol) / f;
+        a = a < 0 ? 0 : a > 1 ? 1 : a;
+        if (a > 0.04 && a < 1) { d[o] = Math.max(0, Math.min(255, (d[o] - br * (1 - a)) / a)); d[o + 1] = Math.max(0, Math.min(255, (d[o + 1] - bg * (1 - a)) / a)); d[o + 2] = Math.max(0, Math.min(255, (d[o + 2] - bb * (1 - a)) / a)); }
+        d[o + 3] = Math.round(a * d[o + 3]);
+      }
+      x.putImageData(im, 0, 0);
+    }
+    var cols = new Uint32Array(w), rows = new Uint32Array(h);
+    for (i = 0; i < n; i++) if (d[i * 4 + 3] > 90) { cols[i % w]++; rows[(i / w) | 0]++; }
+    var tc = Math.max(2, h * .012), tr = Math.max(2, w * .012), x0 = 0, x1 = w - 1, y0 = 0, y1 = h - 1;
+    while (x0 < x1 && cols[x0] < tc) x0++; while (x1 > x0 && cols[x1] < tc) x1--;
+    while (y0 < y1 && rows[y0] < tr) y0++; while (y1 > y0 && rows[y1] < tr) y1--;
+    var cw = x1 - x0 + 1, ch = y1 - y0 + 1; if (cw < w * .08 || ch < h * .03) return null;
+    var o2 = document.createElement('canvas'); o2.width = cw; o2.height = ch; o2.getContext('2d').drawImage(c, x0, y0, cw, ch, 0, 0, cw, ch); return o2;
+  }
+  function build(m) { return loadImg(m.src).then(function (img) { var sc = document.createElement('canvas'); sc.width = img.naturalWidth; sc.height = img.naturalHeight; sc.getContext('2d').drawImage(img, 0, 0); SRC[m.id] = sc; var k = keyOut(sc, m.tol, m.cut); CACHE[m.id] = k ? { c: k } : null; }); }
+  function ready() { if (!readyP) readyP = dbDo('readonly', function (st) { return st.getAll(); }).then(function (all) { MODELS = (all || []).sort(function (a, b) { return a.t - b.t; }); return Promise.all(MODELS.map(build)); }).then(function () { fire(); }, function () { }); return readyP; }
+  function importFile(file) {
+    var url = URL.createObjectURL(file);
+    return loadImg(url).then(function (img) {
+      var k = Math.min(1, 900 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      var x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      var d = x.getImageData(0, 0, c.width, c.height).data, tr = 0, tot = 0, ring = Math.max(2, Math.round(Math.min(c.width, c.height) * .012));
+      for (var yy = 0; yy < c.height; yy += 2) for (var xx = 0; xx < c.width; xx += 2) if (xx < ring || yy < ring || xx >= c.width - ring || yy >= c.height - ring) { tot++; if (d[(yy * c.width + xx) * 4 + 3] < 200) tr++; }
+      var cut = tot > 0 && tr / tot > .5;
+      var m = { id: 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: String(file.name || 'Montatura').replace(/\.[^.]+$/, '').slice(0, 24), src: cut ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', .9), tol: 46, cut: cut, t: Date.now() };
+      return build(m).then(function () { if (!CACHE[m.id]) throw new Error('Non trovo la montatura nella foto: usa una foto frontale su fondo uniforme.'); MODELS.push(m); fire(); return dbDo('readwrite', function (st) { return st.put(m); }).catch(function () { }).then(function () { return m; }); });
+    });
+  }
+  function removeModel(id) { MODELS = MODELS.filter(function (m) { return m.id !== id; }); delete CACHE[id]; delete SRC[id]; fire(); return dbDo('readwrite', function (st) { return st.delete(id); }).catch(function () { }); }
+  var tolT = 0;
+  function setTol(id, tol) { var m = MODELS.filter(function (q) { return q.id === id; })[0]; if (!m || !SRC[id]) return; m.tol = tol; var k = keyOut(SRC[id], tol, m.cut); if (k) CACHE[id] = { c: k }; clearTimeout(tolT); tolT = setTimeout(function () { dbDo('readwrite', function (st) { return st.put(m); }).catch(function () { }); }, 600); }
+  function modelThumb(canvas, id) {
+    var W = canvas.width = 150, H = canvas.height = 70, x = canvas.getContext('2d'); x.clearRect(0, 0, W, H); var e = CACHE[id]; if (!e) return;
+    var k = Math.min((W - 10) / e.c.width, (H - 10) / e.c.height); x.drawImage(e.c, (W - e.c.width * k) / 2, (H - e.c.height * k) / 2, e.c.width * k, e.c.height * k);
+  }
+  // Disegna la foto reale della montatura: larghezza dalle pupille e dalla larghezza del viso, inclinazione dagli occhi
+  function applyModel(ctx, pts, o, id) {
+    var e = CACHE[id]; if (!e || !pts || !pts.length) return;
+    var a = pts[468] || mid(pts[33], pts[133]), b = pts[473] || mid(pts[263], pts[362]); if (!a || !b) return;
+    if (a.x > b.x) { var t = a; a = b; b = t; }
+    var unit = dist(a, b); if (!unit || unit < 8) return;
+    var ang = Math.atan2(b.y - a.y, b.x - a.x), cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2, nx = -Math.sin(ang), ny = Math.cos(ang);
+    var fw = pts[234] && pts[454] ? dist(pts[234], pts[454]) : unit * 2.25;
+    var W = (2.25 * unit + .96 * fw) / 2 * 1.06 * (1 + (o.size || 0) / 100), H = W * e.c.height / e.c.width;
+    var dyU = (o.dy || 0) / 100 + .03; cx += nx * unit * dyU; cy += ny * unit * dyU;
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang); ctx.shadowColor = 'rgba(0,0,0,.28)'; ctx.shadowBlur = unit * .09; ctx.shadowOffsetY = unit * .035;
+    ctx.drawImage(e.c, -W / 2, -H / 2, W, H); ctx.restore();
+  }
   function mid(p, q) { return p && q ? { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 } : null; }
   /* miniatura di stile: frame su fondo neutro */
   function thumb(canvas, styleId, frame, tint) {
     var W = canvas.width = 150, H = canvas.height = 70, x = canvas.getContext('2d'); x.clearRect(0, 0, W, H);
     var st = styleOf(styleId); drawGlasses(x, st, { frame: frame || 'nero', tint: tint || 'chiare', size: 0 }, W / 2, H / 2 + 2, 52, 0, 1, 1, null);
   }
-  window.StylistaGlasses = { STYLES: STYLES, FRAMES: FRAMES, TINTS: TINTS, apply: apply, thumb: thumb, faceShape: faceShape, recommend: recommend, SHAPE_TIP: SHAPE_TIP, styleOf: styleOf };
+  window.StylistaGlasses = { get models() { return MODELS; }, ready: ready, importFile: importFile, removeModel: removeModel, setTol: setTol, modelThumb: modelThumb, hasModel: function (id) { return !!CACHE[id]; }, onChange: function (f) { listeners.push(f); }, STYLES: STYLES, FRAMES: FRAMES, TINTS: TINTS, apply: apply, thumb: thumb, faceShape: faceShape, recommend: recommend, SHAPE_TIP: SHAPE_TIP, styleOf: styleOf };
+  ready();
 })();

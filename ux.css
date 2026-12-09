@@ -55,16 +55,16 @@
   html.mk-fs-open,html.mk-fs-open body{overflow:hidden}
   html.mk-fs-open .tabs,html.mk-fs-open .assistant-fab,html.mk-fs-open .assistant-panel{display:none!important}
   #mkEditor:not([hidden]){position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;background:var(--surface);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-  #mkEditor .mk-top,#mkEditor .mk-tools{flex:0 0 auto;margin:0;padding:8px 12px;gap:8px}
-  #mkEditor .mk-tools{padding-top:0;padding-bottom:8px;overflow-x:auto}
-  #mkEditor .mk-stagebox{flex:1 1 0;min-height:0;container-type:size;display:flex;align-items:center;justify-content:center;background:#0c0b0a}
+  #mkEditor .mk-top,#mkEditor .mk-tools{flex:0 0 auto;margin:0;padding:5px 10px;gap:6px}
+  #mkEditor .mk-tools{padding-top:0;padding-bottom:5px;overflow-x:auto}
+  #mkEditor .mk-stagebox{flex:1 1 0;min-height:0;container-type:size;display:flex;align-items:center;justify-content:center;background:#0c0b0a;overflow:hidden}
   #mkEditor .mk-stage{position:relative!important;top:auto!important;width:min(100cqw,calc(100cqh * var(--r,.75)))!important;height:auto!important;max-height:none!important;aspect-ratio:var(--r,.75)!important;flex:0 0 auto;border:0}
   #mkEditor .mk-dock{flex:0 0 auto;display:flex;flex-direction:column;max-height:46dvh;background:var(--surface);border-top:1px solid var(--border);box-shadow:0 -8px 24px -16px rgba(0,0,0,.4)}
   #mkEditor .mk-dock-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 12px 0}
   #mkEditor .mk-status{margin:.35rem 0 0;font-size:.74rem;min-height:0}
   #mkEditor .mk-controls{margin-top:.2rem}
   #mkEditor .mk-ctl-head{display:none!important}
-  #mkEditor .mk-dock{max-height:50dvh}
+  #mkEditor .mk-dock{max-height:36dvh}
   #mkEditor .mk-catwrap{flex:0 0 auto;margin:0;background:var(--surface);border-top:1px solid var(--border)}
   #mkEditor .mk-analysis{margin:.4rem 0 .6rem}
 }

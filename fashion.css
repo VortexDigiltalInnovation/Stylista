@@ -788,3 +788,10 @@ p.sub+button,p.sub+.card-actions{margin-top:.35rem}
 .thread-card{margin:.75rem 0 1rem;padding:.85rem 1rem;border:1px solid var(--hair);border-radius:14px;background:var(--surface)}
 .thread-card h3{letter-spacing:.02em}
 .thread-card .badge{font-size:.72rem}
+
+/* Occhiali: modelli reali importati */
+.mk-gl-model{position:relative;cursor:pointer}
+.mk-gl-model canvas{width:100%;height:auto;display:block}
+.mk-gl-del{position:absolute;top:2px;right:2px;width:28px!important;min-width:28px!important;height:28px;min-height:28px!important;padding:0!important;border:0!important;border-radius:50%!important;background:rgba(12,11,10,.72);color:#fff;font-size:1.1rem;line-height:1;display:flex;align-items:center;justify-content:center}
+.mk-gl-import{display:flex;align-items:center;justify-content:center;text-align:center;cursor:pointer;border-style:dashed!important}
+.mk-gl-drawn{margin-top:.6rem}.mk-gl-drawn>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font:500 .72rem 'Jost',sans-serif;letter-spacing:.14em;text-transform:uppercase}
