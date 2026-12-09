@@ -95,7 +95,7 @@
     catch (e) { api = await import('https://esm.sh/@mediapipe/tasks-vision@' + TASKS_VER); }
     const files = await api.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@' + TASKS_VER + '/wasm');
     const android = /android/i.test(navigator.userAgent);
-    const options = { baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task', delegate: android ? 'CPU' : 'GPU' }, runningMode: 'IMAGE', numFaces: 1, minFaceDetectionConfidence: 0.5, minFacePresenceConfidence: 0.5 };
+    const options = { baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task', delegate: android ? 'CPU' : 'GPU' }, runningMode: 'IMAGE', numFaces: 1, minFaceDetectionConfidence: 0.4, minFacePresenceConfidence: 0.4 };
     let lm;
     try { lm = await api.FaceLandmarker.createFromOptions(files, options); }
     catch (e) { options.baseOptions.delegate = options.baseOptions.delegate === 'GPU' ? 'CPU' : 'GPU'; lm = await api.FaceLandmarker.createFromOptions(files, options); }
@@ -106,9 +106,14 @@
     onStatus && onStatus('Preparo il rilevatore locale del viso…');
     if (!window.FaceMesh) await loadScript('./vendor/face_mesh/face_mesh.js');
     const fm = new window.FaceMesh({ locateFile: f => './vendor/face_mesh/' + f });
-    fm.setOptions({ maxNumFaces: 1, refineLandmarks: true, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+    // Confidence leggermente più basse: su foto con luce difficile o angolazione leggera il default 0.5 falliva spesso.
+    fm.setOptions({ maxNumFaces: 1, refineLandmarks: true, minDetectionConfidence: 0.4, minTrackingConfidence: 0.4 });
     detectors.mesh = { fm, result: null };
     fm.onResults(r => { detectors.mesh.result = r; });
+    // initialize() carica wasm + asset; senza di essa il primo send può restare silenzioso su alcuni dispositivi
+    if (typeof fm.initialize === 'function') {
+      try { await fm.initialize(); } catch (e) { /* alcuni build non espongono initialize, ok */ }
+    }
     return detectors.mesh;
   }
   // Un solo rilevamento FaceMesh alla volta: l'oggetto condiviso ha un solo «slot» risultato, e due richieste
@@ -121,18 +126,20 @@
       if (!lm || lm.length < 468) return false;
       const P = i => lm[i]; let bad = 0;
       lm.forEach(p => { if (!isFinite(p.x) || !isFinite(p.y)) bad++; });
-      if (bad) return false;
+      if (bad > 5) return false; // pochi NaN isolati non invalidano tutto il mesh
       const top = P(10), chin = P(152), L = P(234), R = P(454);
+      if (!top || !chin || !L || !R) return false;
       const ax = chin.x - top.x, ay = chin.y - top.y, len = Math.hypot(ax, ay);
-      if (len < 0.02) return false;
+      if (len < 0.015) return false;
       const t = q => ((q.x - top.x) * ax + (q.y - top.y) * ay) / (len * len);
       const eyes = { x: (P(33).x + P(263).x) / 2, y: (P(33).y + P(263).y) / 2 }, nose = P(1), lips = { x: (P(13).x + P(14).x) / 2, y: (P(13).y + P(14).y) / 2 };
       const te = t(eyes), tn = t(nose), tl = t(lips);
-      if (!(te > 0.03 && te < 0.7 && tn > te && tl > tn - 0.02 && tl < 1.05)) return false;
-      const fw = Math.hypot(R.x - L.x, R.y - L.y); if (fw < 0.02) return false;
-      const ratio = len / fw; if (ratio < 0.5 || ratio > 3) return false;
-      const inside = lm.filter(p => p.x > -0.35 && p.x < 1.35 && p.y > -0.35 && p.y < 1.35).length;
-      return inside > lm.length * 0.97;
+      // Range un po' più ampi: foto in tre quarti o con mento tagliato passano
+      if (!(te > 0.01 && te < 0.85 && tn > te - 0.05 && tl > tn - 0.08 && tl < 1.15)) return false;
+      const fw = Math.hypot(R.x - L.x, R.y - L.y); if (fw < 0.015) return false;
+      const ratio = len / fw; if (ratio < 0.4 || ratio > 3.5) return false;
+      const inside = lm.filter(p => p.x > -0.5 && p.x < 1.5 && p.y > -0.5 && p.y < 1.5).length;
+      return inside > lm.length * 0.9;
     } catch (e) { return false; }
   }
   // canvas → { landmarks:[{x,y,z}...478] normalizzati, engine }
@@ -248,8 +255,8 @@
       modelComplexity: 1,
       smoothLandmarks: true,
       enableSegmentation: false,
-      minDetectionConfidence: 0.5,
-      minTrackingConfidence: 0.5
+      minDetectionConfidence: 0.4,
+      minTrackingConfidence: 0.4
     });
     detectors.pose = { pose, result: null };
     pose.onResults(r => { detectors.pose.result = r; });
@@ -261,13 +268,28 @@
   async function detectPose(canvas, onStatus) {
     const m = await initPose(onStatus);
     let l = null;
-    for (let attempt = 0; attempt < 2 && !l; attempt++) {
-      m.result = null;
-      await m.pose.send({ image: canvas });
-      for (let w = 0; w < 60 && !m.result; w++) await new Promise(r => setTimeout(r, 40));
-      l = m.result && m.result.poseLandmarks;
-      if (l && l.length < 25) l = null;
-    }
+    // Coda condivisa come FaceMesh: evita che due analisi parallele si scambino i risultati
+    if (!detectors._poseChain) detectors._poseChain = Promise.resolve();
+    const run = async () => {
+      for (let attempt = 0; attempt < 3 && !l; attempt++) {
+        m.result = null;
+        await m.pose.send({ image: canvas });
+        const maxW = attempt === 0 ? 80 : 50;
+        for (let w = 0; w < maxW && !m.result; w++) await new Promise(r => setTimeout(r, 40));
+        const cand = m.result && m.result.poseLandmarks;
+        if (cand && cand.length >= 25) {
+          // almeno spalle e fianchi visibili
+          const vis = i => cand[i] && (cand[i].visibility == null || cand[i].visibility > 0.25);
+          if (vis(11) && vis(12) && vis(23) && vis(24)) l = cand;
+          else if (attempt === 2) l = cand; // ultima risorsa
+        }
+        if (!l) await new Promise(r => setTimeout(r, 300));
+      }
+      return l;
+    };
+    const queued = detectors._poseChain.then(run, run);
+    detectors._poseChain = queued.catch(() => { });
+    l = await queued;
     if (!l) return null;
     return { landmarks: l, engine: 'MediaPipe Pose locale' };
   }

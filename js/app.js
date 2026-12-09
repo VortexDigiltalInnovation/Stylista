@@ -693,7 +693,7 @@
       Object.values(LS_KEYS).forEach(k => localStorage.removeItem(k));
       localStorage.removeItem('wardrobe_mvp_wardrobe');
       localStorage.removeItem('stylista_studio_history');
-      ['stylista_profile_inputs_v1','stylista_persona','stylista_onboarding_done'].forEach(k => localStorage.removeItem(k));
+      ['stylista_profile_inputs_v1','stylista_persona','stylista_persona_locked','stylista_onboarding_done','stylista_onboarding_v2'].forEach(k => localStorage.removeItem(k));
       try { await clearAllImagesFromIDB(); } catch {}
       state = {
         aiProxyUrl: WORKER_CFG.proxyUrl || '',
@@ -5025,22 +5025,62 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
         }
         throw new Error(firstMsg);
       }
-      function buildPrompt(names,mat,keep){
+      function buildPrompt(names,mat,keep,opts){
+        opts=opts||{};
         // Capelli → Genera AI: prompt preparato dallo Studio Trucco
         try{
           const hp=sessionStorage.getItem('stylista_hair_ai_prompt');
           if(hp&&!names.length&&!mat){
             try{sessionStorage.removeItem('stylista_hair_ai_prompt');sessionStorage.removeItem('stylista_hair_ai_flag');}catch(e){}
-            return hp;
+            // Rafforza anche i prompt capelli: non devono alterare il volto
+            return hp+' CRITICAL: keep the exact same face, facial features, skin tone, age and identity of the person in the first image. Do not beautify, age, gender-swap or replace the face.';
           }
         }catch(e){}
         const z=ZONES[S.zone];
         const matClause=mat?(' Render the '+z.en+' in '+mat.en+'. '+(keep?'Keep that garment\u2019s original color and pattern: change only the fabric texture, sheen, weight and drape.':'Use the natural tone of the material ('+mat.tone+').')+' Keep its cut, length and fit.'):'';
+        // Blocco identità ripetuto e prioritario: i modelli immagine spesso ignorano una sola frase
+        const idLock='IDENTITY LOCK (highest priority, never violate): This is the SAME real person as in image 1. Copy their face PIXEL-ACCURATELY: same eyes, nose, mouth, eyebrows, jaw, cheeks, forehead, freckles, wrinkles, scars, moles, makeup, facial hair, age, gender presentation and skin tone. Do NOT beautify, smooth, age, de-age, gender-swap, ethnicity-swap, replace or re-generate the face. Do NOT invent a different person. Keep the exact same hairstyle, hairline, hair color and length unless a hair item is explicitly provided. Keep the same body proportions, height impression, pose, limb positions, hands and feet. Keep background, camera angle, framing and lighting unchanged.';
+        const faceRef=opts.hasFaceRef?' An extra close-up of this person\u2019s face is provided as the LAST reference image: match that face exactly on the output body.':'';
+        const bodyNote=opts.bodyNote?(' Body fit hint from pose detection: '+opts.bodyNote+'.'):'';
         if(names.length){
           const list=names.map((n,i)=>(i+2)+') '+n).join('; ');
-          return 'The first image is a photo of a person. The following images each show one clothing item: '+list+'. Edit the first image so that the same person is wearing all of these items together as one coordinated outfit. Keep the person\u2019s face, identity, hairstyle, body shape, pose, skin tone, background and lighting unchanged; replace the clothes in the corresponding areas and keep each item\u2019s real colors, patterns and shapes. A hat goes on the head, shoes on the feet; a one-piece item (suit, tuxedo, tracksuit, dress) replaces both top and bottom.'+matClause+' Do not add text, logos, extra people or accessories that are not shown. Return a single photorealistic full image.';
+          return idLock+faceRef+' Image 1 is the person photo. The next images are clothing items only: '+list+'. Edit image 1 so this SAME person wears those items as one coordinated outfit. Replace only the clothing regions; leave face, hair, skin, pose, body shape, background and lighting untouched. Keep each item\u2019s real colors, patterns, logos and shapes. A hat goes on the head, shoes on the feet; a one-piece (suit, tuxedo, tracksuit, dress, jumpsuit) replaces both top and bottom.'+matClause+bodyNote+' Do not add text overlays, watermarks, extra people or accessories not shown in the garment images. Photorealistic single full-frame result.';
         }
-        return 'The image shows a person. Change only the fabric of the '+z.en+' they are wearing so that it looks like '+mat.en+'. '+(keep?'Keep that garment\u2019s original color and pattern: change only the fabric texture, sheen, weight and drape.':'Use the natural tone of the material ('+mat.tone+').')+' Keep its cut, length and fit. Keep the face, identity, hairstyle, body shape, pose, skin tone, background, lighting and every other garment unchanged. Do not add text, logos or extra people. Return a single photorealistic full image.';
+        return idLock+faceRef+' The image shows a person. Change only the fabric of the '+z.en+' they are wearing so that it looks like '+mat.en+'. '+(keep?'Keep that garment\u2019s original color and pattern: change only the fabric texture, sheen, weight and drape.':'Use the natural tone of the material ('+mat.tone+').')+' Keep its cut, length and fit. Keep face, identity, hairstyle, body shape, pose, skin tone, background, lighting and every other garment unchanged.'+bodyNote+' Do not add text, logos or extra people. Photorealistic single full-frame result.';
+      }
+      /** Ritaglio stretto del volto da canvas + landmark normalizzati → dataURL jpeg (per riferimento identità) */
+      function cropFaceRef(canvas, landmarks){
+        try{
+          if(!canvas||!landmarks||landmarks.length<468)return null;
+          const W=canvas.width,H=canvas.height;
+          const xs=[],ys=[];
+          // ovale viso + fronte/mento per un ritaglio stabile
+          const idx=[10,152,234,454,127,356,93,323,58,288,172,397,136,365,150,379,176,148,152];
+          for(const i of idx){const p=landmarks[i];if(p&&isFinite(p.x)&&isFinite(p.y)){xs.push(p.x*W);ys.push(p.y*H);}}
+          if(xs.length<6)return null;
+          let minX=Math.min.apply(null,xs),maxX=Math.max.apply(null,xs),minY=Math.min.apply(null,ys),maxY=Math.max.apply(null,ys);
+          const bw=maxX-minX,bh=maxY-minY;if(bw<8||bh<8)return null;
+          const padX=bw*0.35,padY=bh*0.4;
+          minX=Math.max(0,minX-padX);minY=Math.max(0,minY-padY);
+          maxX=Math.min(W,maxX+padX);maxY=Math.min(H,maxY+padY);
+          const cw=Math.round(maxX-minX),ch=Math.round(maxY-minY);if(cw<32||ch<32)return null;
+          const o=document.createElement('canvas');o.width=Math.min(512,cw);o.height=Math.min(512,ch);
+          const scale=Math.min(o.width/cw,o.height/ch);o.width=Math.round(cw*scale);o.height=Math.round(ch*scale);
+          o.getContext('2d').drawImage(canvas,minX,minY,cw,ch,0,0,o.width,o.height);
+          return o.toDataURL('image/jpeg',0.92).split(',')[1];
+        }catch(e){return null;}
+      }
+      function bodyNoteFromPose(poseLms,W,H){
+        try{
+          const Eng=window.StylistaMakeupEngine;if(!Eng||!Eng.analyzeBody||!poseLms)return '';
+          const a=Eng.analyzeBody(poseLms,W,H);if(!a)return '';
+          const parts=[];
+          const sh=a.body_shape||a.shape;if(sh)parts.push('silhouette '+String(sh).replace(/_/g,' '));
+          const ratio=(a.ratios&&a.ratios.shoulderToHip)||a.shoulderHipRatio;
+          if(ratio)parts.push('shoulder/hip ~'+Number(ratio).toFixed(2));
+          if(a.ratios&&a.ratios.legToTorso)parts.push('leg/torso ~'+Number(a.ratios.legToTorso).toFixed(2));
+          return parts.join(', ');
+        }catch(e){return '';}
       }
       function openSheet(build){const sh=$('stSheet'),card=$('stSheetCard');card.replaceChildren();build(card);sh.hidden=false;const f=card.querySelector('button');if(f)f.focus();}
       function closeSheet(){$('stSheet').hidden=true;$('stSheetCard').replaceChildren();}
@@ -5087,7 +5127,38 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
             names.push(itemName(it)+(it.primary_color?' ('+it.primary_color+')':'')+' ['+(it.category||'')+']');
           }
           if(items.length&&!names.length)throw new Error('I capi scelti non hanno una foto utilizzabile.');
-          const prompt=buildPrompt(names,S.mat,$('stKeepColor').checked);
+          // Rilevamento locale volto + postura → ritaglio volto come riferimento identità e hint corpo
+          let hasFaceRef=false,bodyNote='';
+          try{
+            say('Riconosco volto e postura per mantenere la tua identità…');
+            const Eng=window.StylistaMakeupEngine;
+            if(Eng&&Eng.detect){
+              // ricostruisci canvas dalla foto base
+              const imgEl=document.createElement('img');imgEl.src=base.src;
+              await new Promise((res,rej)=>{imgEl.onload=res;imgEl.onerror=rej;if(imgEl.complete)res();});
+              const c=document.createElement('canvas');c.width=imgEl.naturalWidth||imgEl.width;c.height=imgEl.naturalHeight||imgEl.height;
+              c.getContext('2d').drawImage(imgEl,0,0);
+              try{
+                const det=await Eng.detect(c,m=>say(m||'Rilevamento volto…'));
+                if(det&&det.landmarks&&det.landmarks.length>=468){
+                  const faceB64=cropFaceRef(c,det.landmarks);
+                  if(faceB64){
+                    images.push(faceB64);
+                    // per i motori free (max 4 img): se c'è spazio, aggiungi anche il volto
+                    if(small.length<4)small.push(faceB64);
+                    hasFaceRef=true;
+                  }
+                }
+              }catch(fe){console.warn('Rilevamento volto per identità:',fe);}
+              try{
+                if(Eng.detectPose){
+                  const poseDet=await Eng.detectPose(c,m=>say(m||'Rilevamento postura…'));
+                  if(poseDet&&poseDet.landmarks)bodyNote=bodyNoteFromPose(poseDet.landmarks,c.width,c.height)||'';
+                }
+              }catch(pe){console.warn('Rilevamento postura:',pe);}
+            }
+          }catch(idErr){console.warn('Identità locale non disponibile:',idErr);}
+          const prompt=buildPrompt(names,S.mat,$('stKeepColor').checked,{hasFaceRef,bodyNote});
           say(key?'Genero con '+model+'… può richiedere fino a un minuto.':'Genero con i motori AI gratuiti… può richiedere fino a due minuti.');
           const out=await callGeminiImage(model,key,prompt,images,S.controller.signal,small);
           S.counter++;
@@ -5759,7 +5830,24 @@ document.getElementById('makeupRefreshOutfits').addEventListener('click',()=>ref
       saveImageToIDB, getImageFromIDB, deleteImageFromIDB,
       buildStylistPrompt, callGemini, callGroqFree, callOpenRouterFree, runStylistEnsemble,
       syncAiSettingsFromInputs, isFreeOnlyMode, extendedAiEnabled,
-      makeThumb, migrateThumbs
+      makeThumb, migrateThumbs,
+      // Guardaroba iniziale: capi con illustrazione (SVG) creati dal percorso di avvio
+      async addStarterItems(list) {
+        let n = 0;
+        for (const it of (list || [])) {
+          try {
+            const id = 'item_starter_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+            const imageId = 'img_' + id;
+            await saveImageToIDB(imageId, it.image);
+            const meta = normalizeCatalogMeta({ category: it.category || 'top', sub_category: it.sub_category, primary_color: it.color, body_suitability_score: 7, suitability_note: 'Capo di base del guardaroba iniziale.', availability: 'available' }, 'Iniziale');
+            state.wardrobe.push({ id, imageId, imageDataUrl: it.image, display_name: it.name || it.sub_category, availability: 'available', starter: true, ...meta });
+            n++;
+          } catch (e) { console.warn('Capo iniziale non aggiunto', e); }
+        }
+        try { persistWardrobeMeta(); } catch (e) { console.warn(e); }
+        try { renderWardrobe(); renderSavedOutfits(); } catch (e) { }
+        return n;
+      }
     };
     (function persistProfileInputs(){
       const K='stylista_profile_inputs_v1', ids=['heightInput','fitPrefSelect','notesInput'];

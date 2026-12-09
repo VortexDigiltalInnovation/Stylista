@@ -263,7 +263,7 @@ async function callCloudflareImage(env, body) {
   const k = 1024 / Math.max(first.w, first.h, 1);
   const snap = v => Math.min(1920, Math.max(256, Math.round(v * k / 16) * 16));
   const form = new FormData();
-  const hint = 'Reference images are given in order: image 0 is the person, the following images are the clothing items, in the same order as described. ';
+  const hint = 'Reference images in order: image 0 is the real person to keep identical (same face, identity, body, pose, background). Following images are clothing items only. If a final face close-up is present, match that face exactly. Never replace or beautify the face. ';
   form.append('prompt', (hint + String(body.prompt)).slice(0, 3800));
   form.append('width', String(snap(first.w)));
   form.append('height', String(snap(first.h)));
