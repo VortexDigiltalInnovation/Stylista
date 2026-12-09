@@ -93,17 +93,108 @@
       ['Sciarpa', 'scarf', 'grigio', 'Sciarpa grigia']
     ]
   };
-  // L'app accetta come immagini solo JPEG/PNG/WebP in base64: disegno l'SVG su canvas e lo salvo in PNG
-  function garmentPng(kind, color) {
+  /* Foto prodotto realistiche (studio flat-lay) generate in locale — non icone SVG piatte */
+  function hexOf(name) { return COLORS[name] || COLORS.beige || '#c8b89a'; }
+  function shadeHex(hex, k) {
+    var n = parseInt(String(hex).replace('#', ''), 16); if (!isFinite(n)) return hex;
+    var r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    var f = function (v) { return Math.max(0, Math.min(255, Math.round(v * k))); };
+    return '#' + [f(r), f(g), f(b)].map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join('');
+  }
+  function productPng(kind, colorName, label) {
+    var W = 480, H = 600, c = document.createElement('canvas'); c.width = W; c.height = H;
+    var x = c.getContext('2d'), col = hexOf(colorName), dark = shadeHex(col, 0.72), light = shadeHex(col, 1.18);
+    // sfondo studio neutro
+    var bg = x.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#f3efe8'); bg.addColorStop(1, '#e4ddd2');
+    x.fillStyle = bg; x.fillRect(0, 0, W, H);
+    // ombra prodotto
+    x.save(); x.fillStyle = 'rgba(40,30,20,.18)'; x.beginPath(); x.ellipse(W / 2, H * 0.86, W * 0.28, H * 0.04, 0, 0, Math.PI * 2); x.fill(); x.restore();
+    function fabric(pathFn) {
+      x.save(); pathFn(); x.clip();
+      var g = x.createLinearGradient(80, 60, W - 80, H - 80); g.addColorStop(0, light); g.addColorStop(0.45, col); g.addColorStop(1, dark);
+      x.fillStyle = g; x.fillRect(0, 0, W, H);
+      // trama leggera
+      x.globalAlpha = 0.08; x.strokeStyle = '#000'; x.lineWidth = 1;
+      for (var i = 0; i < 40; i++) { x.beginPath(); x.moveTo(40 + i * 12, 40); x.lineTo(40 + i * 12 + 30, H - 40); x.stroke(); }
+      x.globalAlpha = 0.12; x.strokeStyle = '#fff';
+      for (var j = 0; j < 8; j++) { x.beginPath(); x.moveTo(60, 80 + j * 55); x.bezierCurveTo(W / 2, 60 + j * 55, W / 2, 120 + j * 55, W - 60, 90 + j * 55); x.stroke(); }
+      x.restore();
+      x.save(); pathFn(); x.strokeStyle = 'rgba(0,0,0,.22)'; x.lineWidth = 1.5; x.stroke(); x.restore();
+    }
+    var k = String(kind || 'tee');
+    if (k === 'tee' || k === 'polo' || k === 'long' || k === 'sweater' || k === 'cardigan' || k === 'shirt') {
+      fabric(function () {
+        x.beginPath();
+        x.moveTo(150, 120); x.quadraticCurveTo(240, 95, 330, 120);
+        x.lineTo(380, 200); x.lineTo(340, 230); x.lineTo(340, 420); x.lineTo(140, 420); x.lineTo(140, 230); x.lineTo(100, 200);
+        x.closePath();
+      });
+      if (k === 'shirt' || k === 'polo') { x.strokeStyle = dark; x.lineWidth = 2; x.beginPath(); x.moveTo(240, 130); x.lineTo(240, 400); x.stroke(); }
+    } else if (k === 'jeans' || k === 'trousers') {
+      fabric(function () {
+        x.beginPath(); x.moveTo(160, 100); x.lineTo(320, 100); x.lineTo(350, 500); x.lineTo(260, 500); x.lineTo(240, 220); x.lineTo(220, 500); x.lineTo(130, 500); x.closePath();
+      });
+    } else if (k === 'skirt' || k === 'dress') {
+      fabric(function () {
+        x.beginPath(); x.moveTo(175, 90); x.lineTo(305, 90); x.lineTo(360, k === 'dress' ? 500 : 380); x.lineTo(120, k === 'dress' ? 500 : 380); x.closePath();
+      });
+    } else if (k === 'blazer' || k === 'coat' || k === 'jacket') {
+      fabric(function () {
+        x.beginPath(); x.moveTo(140, 100); x.quadraticCurveTo(240, 70, 340, 100); x.lineTo(400, 480); x.lineTo(300, 500); x.lineTo(240, 220); x.lineTo(180, 500); x.lineTo(80, 480); x.closePath();
+      });
+    } else if (k === 'sneaker' || k === 'heel' || k === 'flat' || k === 'boot' || k === 'loafer') {
+      fabric(function () {
+        x.beginPath(); x.moveTo(110, 320); x.quadraticCurveTo(140, 250, 220, 250); x.lineTo(340, 260); x.quadraticCurveTo(400, 280, 390, 340); x.lineTo(120, 380); x.closePath();
+      });
+    } else if (k === 'bag') {
+      fabric(function () {
+        x.beginPath(); x.moveTo(150, 180); x.lineTo(330, 180); x.lineTo(350, 420); x.lineTo(130, 420); x.closePath();
+        x.moveTo(180, 180); x.quadraticCurveTo(240, 100, 300, 180);
+      });
+    } else if (k === 'scarf' || k === 'belt') {
+      fabric(function () {
+        x.beginPath(); x.moveTo(100, 220); x.lineTo(380, 200); x.lineTo(390, 280); x.lineTo(110, 300); x.closePath();
+      });
+    } else {
+      fabric(function () { x.beginPath(); x.roundRect ? x.roundRect(120, 120, 240, 320, 16) : x.rect(120, 120, 240, 320); });
+    }
+    // etichetta prodotto discreta
+    x.fillStyle = 'rgba(20,16,12,.55)'; x.font = '500 18px Jost, system-ui, sans-serif'; x.textAlign = 'center';
+    x.fillText(String(label || colorName || '').slice(0, 28), W / 2, H - 28);
+    return c.toDataURL('image/jpeg', 0.9);
+  }
+  var REAL_PHOTO = {
+    tee: 'assets/starter/tee.jpg', long: 'assets/starter/sweater.jpg', polo: 'assets/starter/tee.jpg',
+    shirt: 'assets/starter/shirt.jpg', sweater: 'assets/starter/sweater.jpg', cardigan: 'assets/starter/sweater.jpg',
+    jeans: 'assets/starter/jeans.jpg', trousers: 'assets/starter/jeans.jpg', skirt: 'assets/starter/dress.jpg',
+    dress: 'assets/starter/dress.jpg', blazer: 'assets/starter/blazer.jpg', coat: 'assets/starter/coat.jpg',
+    jacket: 'assets/starter/coat.jpg', sneaker: 'assets/starter/sneaker.jpg', heel: 'assets/starter/sneaker.jpg',
+    flat: 'assets/starter/sneaker.jpg', boot: 'assets/starter/sneaker.jpg', loafer: 'assets/starter/sneaker.jpg'
+  };
+  function loadRealPhoto(src) {
     return new Promise(function (res) {
       var i = new Image();
-      i.onload = function () { var c = document.createElement('canvas'); c.width = 400; c.height = 480; c.getContext('2d').drawImage(i, 0, 0, 400, 480); res(c.toDataURL('image/png')); };
-      i.onerror = function () { res(''); }; i.src = garmentSvg(kind, color);
+      i.onload = function () {
+        var c = document.createElement('canvas'); c.width = 400; c.height = 500;
+        var x = c.getContext('2d'); x.fillStyle = '#f0ebe3'; x.fillRect(0, 0, 400, 500);
+        var s = Math.min(400 / i.naturalWidth, 500 / i.naturalHeight);
+        var w = i.naturalWidth * s, h = i.naturalHeight * s;
+        x.drawImage(i, (400 - w) / 2, (500 - h) / 2, w, h);
+        res(c.toDataURL('image/jpeg', 0.88));
+      };
+      i.onerror = function () { res(''); };
+      i.src = src;
     });
   }
   async function starterList(p) {
     var out = [], rows = STARTER[p] || STARTER.donna;
-    for (var k = 0; k < rows.length; k++) { var r = rows[k], img = await garmentPng(r[1], r[2]); if (img) out.push({ sub_category: r[0], color: r[2], name: r[3], image: img }); }
+    for (var k = 0; k < rows.length; k++) {
+      var r = rows[k], img = '';
+      var path = REAL_PHOTO[r[1]];
+      if (path) try { img = await loadRealPhoto(path); } catch (e) { img = ''; }
+      if (!img) img = productPng(r[1], r[2], r[3]);
+      if (img) out.push({ sub_category: r[0], color: r[2], name: r[3], image: img, primary_color: r[2], category: /sneaker|heel|flat|boot|loafer/.test(r[1]) ? 'shoes' : /bag|scarf|belt/.test(r[1]) ? 'hat' : /dress/.test(r[1]) ? 'full_body' : /jeans|trousers|skirt/.test(r[1]) ? 'bottom' : /blazer|coat|jacket/.test(r[1]) ? 'outerwear' : 'top' });
+    }
     return out;
   }
 
@@ -185,21 +276,39 @@
         if (isBody) {
           if (!E.detectPose || !E.analyzeBody) throw new Error('Analisi del corpo non disponibile');
           var pd = null, ba = null, tries = [cv];
-          // foto schiarita e versione più piccola: su telefono la posa fallisce spesso con immagini scure o troppo grandi
+          // Varianti: schiarita, ridotta, contrastata — su telefono Pose fallisce spesso con EXIF/luce
           try {
             var bright = document.createElement('canvas'); bright.width = cv.width; bright.height = cv.height;
-            var bx = bright.getContext('2d'); bx.filter = 'brightness(1.2) contrast(1.1)'; bx.drawImage(cv, 0, 0); tries.push(bright);
+            var bx = bright.getContext('2d'); bx.filter = 'brightness(1.25) contrast(1.15)'; bx.drawImage(cv, 0, 0); tries.push(bright);
           } catch (eB) { }
-          if (Math.max(cv.width, cv.height) > 720) {
-            var k = 720 / Math.max(cv.width, cv.height), small = document.createElement('canvas');
-            small.width = Math.round(cv.width * k); small.height = Math.round(cv.height * k);
+          try {
+            var mid = document.createElement('canvas'); mid.width = cv.width; mid.height = cv.height;
+            var mx = mid.getContext('2d'); mx.filter = 'contrast(1.2) saturate(1.1)'; mx.drawImage(cv, 0, 0); tries.push(mid);
+          } catch (eM) { }
+          if (Math.max(cv.width, cv.height) > 640) {
+            var k = 640 / Math.max(cv.width, cv.height), small = document.createElement('canvas');
+            small.width = Math.max(1, Math.round(cv.width * k)); small.height = Math.max(1, Math.round(cv.height * k));
             small.getContext('2d').drawImage(cv, 0, 0, small.width, small.height); tries.push(small);
           }
+          // mirror orizzontale (alcune foto selfie a figura intera confondono sinistra/destra)
+          try {
+            var flip = document.createElement('canvas'); flip.width = cv.width; flip.height = cv.height;
+            var fx = flip.getContext('2d'); fx.translate(cv.width, 0); fx.scale(-1, 1); fx.drawImage(cv, 0, 0); tries.push(flip);
+          } catch (eF) { }
           for (var ti = 0; ti < tries.length && !ba; ti++) {
             try {
               msg(ti === 0 ? 'Riconosco la figura…' : 'Riprovo con un’altra esposizione…');
               pd = await E.detectPose(tries[ti], msg);
-              if (pd && pd.landmarks) ba = E.analyzeBody(pd.landmarks, tries[ti].width, tries[ti].height);
+              if (pd && pd.landmarks) {
+                ba = E.analyzeBody(pd.landmarks, tries[ti].width, tries[ti].height);
+                // se analyzeBody è troppo severo ma abbiamo landmark spalle/fianchi, assegna default
+                if (!ba || !ba.body_shape) {
+                  var L = pd.landmarks, ok = function (i) { return L[i] && isFinite(L[i].x) && isFinite(L[i].y); };
+                  if (ok(11) && ok(12) && ok(23) && ok(24)) {
+                    ba = ba || {}; ba.body_shape = ba.body_shape || 'rettangolo'; ba.confidence = ba.confidence || 0.45;
+                  }
+                }
+              }
             } catch (eT) { console.warn('Pose tentativo', ti, eT); }
           }
           if (!ba || !ba.body_shape) throw new Error('Non vedo tutta la figura: foto frontale a corpo intero, buona luce, braccia leggermente staccate');

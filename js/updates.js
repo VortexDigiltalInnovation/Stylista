@@ -1,8 +1,14 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.4.4';
+  const VERSION = '4.4.5';
   const LOG = [
+    { v: '4.4.5', date: '9 dicembre 2026', items: [
+      'Primo avvio: riconoscimento corpo più tollerante (visibility Pose, più esposizioni, mirror).',
+      'Guardaroba iniziale con foto reali di indumenti (studio product), non più sole icone SVG.',
+      'Trucco e Prova capi: barre superiori più compatte, più spazio ai controlli in basso.',
+      'UI unificata: pulsanti con rilievo, tipografia e leggibilità allineate in tutta l’app.'
+    ] },
     { v: '4.4.4', date: '9 dicembre 2026', items: [
       'Prova abito: Garment Lock ottimizzato — mappa esplicita immagine→capo, trasferimento prodotto fedele, riferimenti capo a qualità più alta (colore/stampa/loghi).'
     ] },

@@ -270,22 +270,36 @@
     let l = null;
     // Coda condivisa come FaceMesh: evita che due analisi parallele si scambino i risultati
     if (!detectors._poseChain) detectors._poseChain = Promise.resolve();
+    const score = cand => {
+      if (!cand || cand.length < 25) return 0;
+      // visibility spesso 0 su Pose web: conta anche la presenza geometrica
+      const ok = i => {
+        const p = cand[i]; if (!p || !isFinite(p.x) || !isFinite(p.y)) return false;
+        if (p.visibility != null && p.visibility < 0.12) return false;
+        return p.x > -0.2 && p.x < 1.2 && p.y > -0.2 && p.y < 1.2;
+      };
+      let s = 0;
+      if (ok(11) && ok(12)) s += 3;
+      if (ok(23) && ok(24)) s += 3;
+      if (ok(25) || ok(26)) s += 1;
+      if (ok(27) || ok(28)) s += 1;
+      if (ok(0)) s += 1;
+      return s;
+    };
     const run = async () => {
-      for (let attempt = 0; attempt < 3 && !l; attempt++) {
+      let best = null, bestS = 0;
+      for (let attempt = 0; attempt < 4 && bestS < 6; attempt++) {
         m.result = null;
         await m.pose.send({ image: canvas });
-        const maxW = attempt === 0 ? 80 : 50;
+        const maxW = attempt === 0 ? 100 : 60;
         for (let w = 0; w < maxW && !m.result; w++) await new Promise(r => setTimeout(r, 40));
         const cand = m.result && m.result.poseLandmarks;
-        if (cand && cand.length >= 25) {
-          // almeno spalle e fianchi visibili
-          const vis = i => cand[i] && (cand[i].visibility == null || cand[i].visibility > 0.25);
-          if (vis(11) && vis(12) && vis(23) && vis(24)) l = cand;
-          else if (attempt === 2) l = cand; // ultima risorsa
-        }
-        if (!l) await new Promise(r => setTimeout(r, 300));
+        const sc = score(cand);
+        if (sc > bestS) { bestS = sc; best = cand; }
+        if (bestS >= 6) break;
+        await new Promise(r => setTimeout(r, 250));
       }
-      return l;
+      return bestS >= 3 ? best : null; // bastano spalle O fianchi + altro punto
     };
     const queued = detectors._poseChain.then(run, run);
     detectors._poseChain = queued.catch(() => { });
@@ -301,7 +315,10 @@
     if (!poseLms || poseLms.length < 25) return null;
     const px = (i) => {
       const p = poseLms[i];
-      if (!p || (p.visibility != null && p.visibility < 0.4)) return null;
+      // Sulla build web di Pose la visibility è spesso 0 anche su punti validi: non scartarli troppo presto
+      if (!p || !isFinite(p.x) || !isFinite(p.y)) return null;
+      if (p.visibility != null && p.visibility < 0.08) return null;
+      if (p.x < -0.25 || p.x > 1.25 || p.y < -0.25 || p.y > 1.25) return null;
       return { x: p.x * (imgW || 1), y: p.y * (imgH || 1), v: p.visibility == null ? 1 : p.visibility };
     };
     const ls = px(POSE_IDX.L_SHOULDER), rs = px(POSE_IDX.R_SHOULDER);

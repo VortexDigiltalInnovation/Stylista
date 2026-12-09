@@ -96,3 +96,95 @@
 .data-row .row-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .gap-list{margin:8px 0 0;padding-left:18px}.gap-list li.is-optional{opacity:.75}
 .vet-note,.daily-warn{font-size:.92em}
+
+/* ===== 4.4.5 UI densità + leggibilità ===== */
+:root{
+  --btn-h:44px;
+  --type-ui:.86rem;
+  --type-sm:.78rem;
+  --type-label:.72rem;
+  --radius-btn:10px;
+}
+
+/* Pulsanti unificati, alto contrasto, leggibili */
+button.primary,button.secondary,.st-solid,.st-line,.st-gen,.mk-ic,
+.home-shortcuts a,.onb2-actions .primary,.onb2-actions .secondary{
+  min-height:var(--btn-h)!important;
+  padding:10px 16px!important;
+  font-family:'Jost',system-ui,sans-serif!important;
+  font-size:var(--type-ui)!important;
+  font-weight:500!important;
+  letter-spacing:.04em!important;
+  text-transform:none!important;
+  border-radius:var(--radius-btn)!important;
+  line-height:1.25!important;
+}
+button.primary,.st-solid,.st-gen{
+  background:linear-gradient(180deg,#e0c992 0%,#c9a96a 100%)!important;
+  color:#1a1612!important;
+  border:1px solid #b8955a!important;
+  box-shadow:0 1px 0 rgba(255,255,255,.35) inset,0 6px 16px -8px rgba(0,0,0,.45)!important;
+}
+button.secondary,.st-line{
+  background:var(--surface-2,rgba(255,255,255,.06))!important;
+  border:1px solid var(--border,rgba(180,160,130,.35))!important;
+  color:var(--text)!important;
+  box-shadow:0 1px 0 rgba(255,255,255,.06) inset!important;
+}
+.st-ico,.mk-ic{
+  width:42px!important;height:42px!important;min-height:42px!important;padding:0!important;
+  border-radius:12px!important;
+  display:inline-flex!important;align-items:center;justify-content:center;
+  background:rgba(20,18,16,.55)!important;border:1px solid rgba(241,236,226,.28)!important;
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+}
+.st-gen{height:42px!important;padding:0 14px!important;border-radius:12px!important}
+
+/* Testi più leggibili */
+body,button,input,select,textarea{font-family:'Jost',system-ui,sans-serif}
+.sub,p.sub,.st-hint,.st-bar p,.mk-status{font-size:var(--type-sm)!important;line-height:1.45!important;color:var(--muted)}
+h2,h3,.mk-ctl-head b{font-family:var(--font-display),'Bodoni Moda',serif;font-weight:500;letter-spacing:.02em}
+
+/* --- Trucco: barra superiore compatta → più spazio sotto --- */
+@media (max-width:759px){
+  #mkEditor .mk-top{padding:2px 8px!important;gap:4px!important;min-height:0}
+  #mkEditor .mk-top .mk-ic{width:36px!important;height:36px!important;min-height:36px!important;border-radius:10px!important}
+  #mkEditor .mk-tools{padding:0 8px 4px!important;gap:4px!important}
+  #mkEditor .mk-tools .mk-pill,
+  #mkEditor .mk-tools button{min-height:32px!important;padding:4px 10px!important;font-size:var(--type-label)!important}
+  #mkEditor .mk-dock{max-height:48dvh!important}
+  #mkEditor .mk-dock-scroll{padding:6px 12px 8px!important}
+  #mkEditor .mk-catwrap{padding:4px 0!important}
+  #mkEditor .mk-status{margin:.2rem 0 0!important;font-size:var(--type-label)!important}
+}
+
+/* --- Prova capi: parte superiore molto ridotta --- */
+#panel-fitting .screen-intro.st-intro{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:4px 8px 2px!important;margin:0!important;gap:8px;min-height:0
+}
+#panel-fitting .screen-intro.st-intro h2{
+  font-size:1.05rem!important;margin:0!important;line-height:1.2
+}
+#panel-fitting .st-link{font-size:var(--type-label)!important;letter-spacing:.08em!important;padding:2px 0!important}
+#panel-fitting .st-zones{
+  max-width:100%;margin:0 0 4px!important;border-radius:8px;overflow:hidden
+}
+#panel-fitting .st-zones button{
+  padding:6px 4px!important;font-size:var(--type-label)!important;letter-spacing:.04em!important;min-height:34px!important
+}
+#panel-fitting .st-view{
+  max-height:min(38vh,420px)!important;aspect-ratio:3/4
+}
+#panel-fitting.has-photo .st-view{max-height:min(42vh,460px)!important}
+#panel-fitting .st-tabs button{
+  padding:10px 8px!important;font-size:var(--type-sm)!important;letter-spacing:.06em!important
+}
+#panel-fitting .st-grid{max-height:min(32vh,280px)!important}
+#panel-fitting .st-bar{margin-top:6px!important}
+#panel-fitting .st-bar p{font-size:var(--type-sm)!important;padding:6px 10px!important}
+#panel-fitting .st-tray{padding:4px 8px!important;margin:0!important}
+
+/* Onboarding status leggibile */
+.onb2-status{font-size:var(--type-ui)!important;line-height:1.4}
+.onb2-status.bad{color:var(--err,#c44)}
