@@ -1,8 +1,17 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.5.0';
+  const VERSION = '4.5.3';
   const LOG = [
+    { v: '4.5.3', date: '9 dicembre 2026', items: [
+      'Corretto lo scroll verticale della pagina (overflow orizzontale non blocca più lo scorrimento).'
+    ] },
+    { v: '4.5.2', date: '9 dicembre 2026', items: [
+      'Onboarding allineato al Profilo: prima viso (armocromia), poi figura intera (silhouette); stessi indicatori e messaggi.'
+    ] },
+    { v: '4.5.1', date: '9 dicembre 2026', items: [
+      'Cosa mi metto: CTA «Prova su di me» primaria; fit/profile più vincolanti nella scelta capi; messaggi profilo più chiari.'
+    ] },
     { v: '4.5.0', date: '9 dicembre 2026', items: [
       'Profilo: vista stato (Viso/Corpo/Armocromia) + modifica; foto separate viso e figura intera; effetti del profilo spiegati.',
       'Home: chip occasione principali + «Altro» (niente scroll orizzontale di pagina).'

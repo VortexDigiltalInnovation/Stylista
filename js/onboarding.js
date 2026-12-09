@@ -1,6 +1,7 @@
-/* Stylista · percorso di avvio
-   1) sesso (scelta definitiva) → 2) foto a figura intera (silhouette) → 3) foto del volto (colori, trucco, occhiali)
-   → 4) guardaroba iniziale specifico per la scelta. Le foto sono facoltative; tutto resta sul dispositivo. */
+/* Stylista · percorso di avvio (allineato al Profilo)
+   1) sesso (scelta definitiva) → 2) foto del volto (armocromia, trucco, occhiali)
+   → 3) foto a figura intera (silhouette) → 4) guardaroba iniziale.
+   Le foto sono facoltative; tutto resta sul dispositivo. */
 (function () {
   'use strict';
   window.__stylistaOnb = true;
@@ -259,19 +260,27 @@
 
   function photoStep(kind) {
     var isBody = kind === 'body', man = S.persona === 'uomo';
+    var stepN = isBody ? (S.persona ? 'Passo 2' : 'Passo 3') : (S.persona ? 'Passo 1' : 'Passo 2');
+    // Ordine profilo: prima viso (armocromia), poi corpo (silhouette)
+    if (!isBody) stepN = S.steps.indexOf('sex') >= 0 ? 'Passo 2' : 'Passo 1';
+    else stepN = S.steps.indexOf('sex') >= 0 ? 'Passo 3' : 'Passo 2';
     var title = isBody ? 'Foto a figura intera' : 'Foto del volto';
     var tips = isBody
-      ? '<p>Serve per capire la tua <b>silhouette</b> e consigliarti tagli e vestibilità.</p><ul><li>In piedi, di fronte, dalla testa ai piedi</li><li>Buona luce, sfondo semplice</li><li>Abiti aderenti, braccia leggermente staccate dal corpo</li></ul>'
-      : '<p>Serve per i <b>colori</b> che ti valorizzano, ' + (man ? 'il taglio dei capelli e gli occhiali.' : 'i trucchi, il taglio dei capelli e gli occhiali.') + '</p><ul><li>Selfie frontale, viso intero e ben illuminato</li><li>Capelli lontani dal viso, niente filtri</li></ul>';
-    var o = frame(isBody ? 'Passo 2' : 'Passo 3', title, tips + '<p class="onb2-note">Resta tutto sul tuo dispositivo: nulla viene inviato.</p><p class="onb2-status" id="onbSt" role="status" aria-live="polite"></p>',
-      '<label class="primary onb2-file">Scatta o carica una foto<input type="file" accept="image/*" id="onbFile" hidden></label><button type="button" class="secondary" id="onbSkip">Salta per ora</button>');
+      ? '<p>Come nel Profilo: serve la <b>silhouette</b> per tagli e vestibilità.</p><ul><li>In piedi, di fronte, dalla <b>testa alle scarpe</b></li><li>Buona luce, sfondo semplice</li><li>Braccia leggermente staccate dal corpo</li></ul>'
+      : '<p>Come nel Profilo: serve per <b>armocromia</b>, ' + (man ? 'capelli e occhiali.' : 'trucco, capelli e occhiali.') + '</p><ul><li>Selfie frontale, viso intero</li><li>Luce naturale, senza filtri</li><li>Capelli lontani dal viso</li></ul>';
+    var statusRow = '<div class="onb2-pf-status" aria-hidden="true">' +
+      '<span class="onb2-pf-dot' + (S.face ? ' ok' : '') + '">Viso</span>' +
+      '<span class="onb2-pf-dot' + (S.body ? ' ok' : '') + '">Corpo</span>' +
+      '<span class="onb2-pf-dot' + (S.face && S.face.season ? ' ok' : '') + '">Armocromia</span></div>';
+    var o = frame(stepN, title, statusRow + tips + '<p class="onb2-note">Tutto resta sul dispositivo: uguale al flusso Profilo.</p><p class="onb2-status" id="onbSt" role="status" aria-live="polite"></p>',
+      '<label class="primary onb2-file">' + (isBody ? 'Scatta o carica figura intera' : 'Scatta o carica selfie') + '<input type="file" accept="image/*" id="onbFile" ' + (isBody ? '' : 'capture="user" ') + 'hidden></label><button type="button" class="secondary" id="onbSkip">Salta per ora</button>');
     var st = o.querySelector('#onbSt'), setSt = function (t, bad) { st.textContent = t; st.className = 'onb2-status' + (bad ? ' bad' : ''); };
     o.querySelector('#onbSkip').addEventListener('click', next);
     o.querySelector('#onbFile').addEventListener('change', async function (e) {
       var f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
       var E = window.StylistaMakeupEngine; o.querySelectorAll('button,label').forEach(function (b) { b.style.pointerEvents = 'none'; b.style.opacity = '.5'; });
       try {
-        setSt('Analizzo la foto…'); var cv = await fileToCanvas(f, 1100), msg = function (m) { setSt(m || 'Analizzo la foto…'); };
+        setSt(isBody ? 'Riconosco la figura…' : 'Riconosco il volto…'); var cv = await fileToCanvas(f, 1100), msg = function (m) { setSt(m || (isBody ? 'Riconosco la figura…' : 'Riconosco il volto…')); };
         if (!E) throw new Error('Motore di analisi non caricato. Ricarica la pagina e riprova');
         if (isBody) {
           if (!E.detectPose || !E.analyzeBody) throw new Error('Analisi del corpo non disponibile');
@@ -311,8 +320,8 @@
               }
             } catch (eT) { console.warn('Pose tentativo', ti, eT); }
           }
-          if (!ba || !ba.body_shape) throw new Error('Non vedo tutta la figura: foto frontale a corpo intero, buona luce, braccia leggermente staccate');
-          S.body = ba; done('Silhouette riconosciuta: ' + String(ba.body_shape).replace(/_/g, ' ') + '.');
+          if (!ba || !ba.body_shape) throw new Error('Non vedo tutta la figura: foto frontale con testa e scarpe in campo, buona luce, braccia leggermente staccate');
+          S.body = ba; done('Corpo ok · silhouette ' + String(ba.body_shape).replace(/_/g, ' ') + '.');
         } else {
           if (!E.detect || !E.analyze) throw new Error('Analisi del volto non disponibile');
           var det = null, lastFaceErr = null;
@@ -330,10 +339,14 @@
           }
           var pts = E.toPixels(det.landmarks, cv.width, cv.height), fa = E.analyze(cv, pts);
           S.face = fa; var big = await fileToCanvas(f, 1280); S.faceUrl = big.toDataURL('image/jpeg', .9);
-          done('Viso riconosciuto' + (fa && fa.shape ? ' · forma ' + fa.shape : '') + (fa && fa.season ? ' · stagione ' + fa.season : '') + '.');
+          done('Viso ok' + (fa && fa.shape ? ' · forma ' + fa.shape : '') + (fa && fa.season ? ' · armocromia ' + fa.season : '') + '.');
         }
       } catch (err) {
         o.querySelectorAll('button,label').forEach(function (b) { b.style.pointerEvents = ''; b.style.opacity = ''; });
+        var em = String(err && err.message || err || '');
+        if (/Nessun viso/i.test(em)) em = 'Non vedo un volto chiaro: selfie frontale, viso intero, buona luce.';
+        else if (/figura|Pose|corpo/i.test(em)) em = 'Non vedo la figura intera: testa e scarpe in campo, di fronte, buona luce.';
+        err = { message: em };
         setSt((err && err.message ? err.message : 'Non riesco ad analizzare la foto') + '. Riprova con un’altra foto o salta.', true);
       }
       function done(text) {
@@ -363,7 +376,11 @@
     async function seed(l, per) {
       var body = o.querySelector('.onb2-body'); body.innerHTML = '<p class="onb2-status">Aggiungo ' + l.length + ' capi di base…</p>'; o.querySelector('.onb2-actions').innerHTML = '';
       var n = 0; try { n = await api.addStarterItems(l); } catch (e) { console.warn(e); }
-      body.innerHTML = '<p>Ho aggiunto <b>' + n + ' capi di base ' + (per === 'uomo' ? 'da uomo' : 'da donna') + '</b>: li trovi nell’Armadio, con le loro illustrazioni. Puoi sostituirli con le foto dei tuoi capi o eliminarli quando vuoi.</p>' + (S.body || S.face ? '<p>Profilo creato dalle tue foto.</p>' : '<p class="onb2-note">Puoi analizzare le foto più tardi dal Profilo.</p>');
+      var bits = [];
+      if (S.face) bits.push('viso' + (S.face.season ? ' · armocromia ' + S.face.season : ''));
+      if (S.body && S.body.body_shape) bits.push('silhouette ' + String(S.body.body_shape).replace(/_/g, ' '));
+      body.innerHTML = '<p>Ho aggiunto <b>' + n + ' capi di base ' + (per === 'uomo' ? 'da uomo' : 'da donna') + '</b>: li trovi nell’Armadio. Puoi sostituirli con le tue foto.</p>' +
+        (bits.length ? '<p>Profilo pronto: ' + bits.join(' · ') + '. Stessi dati del tab Profilo.</p>' : '<p class="onb2-note">Puoi aggiungere viso e figura intera più tardi dal Profilo (stesso flusso).</p>');
       o.querySelector('.onb2-actions').innerHTML = '<button type="button" class="primary" id="onbEnd2">Inizia</button>'; o.querySelector('#onbEnd2').addEventListener('click', close);
     }
   }
@@ -374,7 +391,8 @@
   }
   function start(opts) {
     opts = opts || {}; var per = window.StylistaPersona ? window.StylistaPersona.get() : (function () { try { return localStorage.getItem('stylista_persona') || ''; } catch (e) { return ''; } })();
-    S = { persona: per, body: null, face: null, faceUrl: null, steps: per ? ['body', 'face', 'end'] : ['sex', 'body', 'face', 'end'], i: 0, fromProfile: !!opts.fromProfile };
+    // Stesso ordine del Profilo: viso → corpo
+    S = { persona: per, body: null, face: null, faceUrl: null, steps: per ? ['face', 'body', 'end'] : ['sex', 'face', 'body', 'end'], i: 0, fromProfile: !!opts.fromProfile };
     run();
   }
   window.StylistaOnboarding = { open: start, starterList: starterList, garmentSvg: garmentSvg };

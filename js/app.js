@@ -2731,17 +2731,30 @@ Restituisci JSON con "missing_items_note" e "outfits" (max 2 elementi, ciascuno 
           const bodyLabel = bodyFromUser
             ? bodyFromUser + ' (scelta da te)'
             : (bodyOk ? (bodyAnalysis.body_shape + ' via Pose') : 'non classificata');
+          const tips = [];
+          if (!faceOk) tips.push('per l’armocromia usa un selfie frontale ben illuminato');
+          if (!bodyOk && !bodyFromUser) tips.push('per la silhouette serve una foto a figura intera (testa e scarpe in campo)');
           setStatus(statusEl,
-            'Profilo salvato in locale · volto: ' + (faceOk ? 'sì' : 'no') +
-            ' · corpo: ' + bodyLabel +
-            ' · armocromia: ' + (localProfile.color_season || '—') + '.', 'ok');
+            'Profilo salvato. Viso: ' + (faceOk ? 'riconosciuto' : 'non trovato') +
+            ' · Corpo: ' + bodyLabel +
+            ' · Armocromia: ' + (localProfile.color_season || 'da definire') +
+            (tips.length ? '. Suggerimento: ' + tips.join('; ') + '.' : '.'), 'ok');
+          try { const ed = document.getElementById('profileEditor'); if (ed) ed.open = false; } catch (e) {}
+          return;
+        }
+
+        if (!dataUrl) {
+          setStatus(statusEl,
+            (!fileFace && !fileBody)
+              ? 'Aggiungi una foto del viso e/o della figura intera.'
+              : 'Non riesco a leggere le foto. Prova JPG o PNG, luce naturale, soggetto a fuoco.', 'err');
           return;
         }
 
         // 3) Fallback / arricchimento AI solo se necessario o richiesto
         setStatus(statusEl, localEnough
-          ? 'Arricchimento con AI (richiesto o dati locali incompleti)...'
-          : 'Dati locali insufficienti: analisi AI…');
+          ? 'Completo il profilo con AI…'
+          : 'Viso/corpo non chiari in locale: provo con AI…');
 
         const schema = {
           type: 'OBJECT',
@@ -2799,10 +2812,15 @@ Restituisci JSON con:
         state.profile = profileData;
         localStorage.setItem(LS_KEYS.PROFILE, JSON.stringify(profileData));
         renderProfile();
-        setStatus(statusEl, 'Profilo aggiornato.', 'ok');
+        setStatus(statusEl, 'Profilo aggiornato. Ora i look useranno silhouette, fit e armocromia.', 'ok');
         try { const ed = document.getElementById('profileEditor'); if (ed) ed.open = false; window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) {}
       } catch (err) {
-        setStatus(statusEl, 'Errore: ' + err.message, 'err');
+        const m = String(err && err.message || err || '');
+        let human = m;
+        if (/Nessun viso/i.test(m)) human = 'Non vedo un volto chiaro: selfie frontale, viso intero, buona luce, senza occhiali da sole.';
+        else if (/figura|pose|corpo/i.test(m)) human = 'Non vedo la figura intera: foto frontale con testa e scarpe in campo, braccia leggermente staccate.';
+        else if (/network|fetch|Failed|timeout/i.test(m)) human = 'Connessione o servizio AI non raggiungibile. Riprova o usa solo l’analisi locale.';
+        setStatus(statusEl, human, 'err');
       } finally {
         btn.disabled = false;
       }

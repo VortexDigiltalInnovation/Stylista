@@ -93,13 +93,33 @@
   }
   function fitScore(item, profile) {
     const s = Number(item.body_suitability_score);
-    if (!Number.isFinite(s) || s <= 0) return 0.7;
-    let w = 0.4 + (s / 10) * 0.9;
+    // Vincolo profilo più duro: sotto 5 quasi escluso, 7+ fortemente privilegiato
+    let w;
+    if (!Number.isFinite(s) || s <= 0) w = 0.55;
+    else if (s <= 3) w = 0.12;
+    else if (s <= 5) w = 0.35;
+    else if (s <= 6) w = 0.7;
+    else if (s <= 8) w = 1.15;
+    else w = 1.45;
     if (profile && profile.fit_preference) {
       const pref = String(profile.fit_preference).toLowerCase();
-      if ((pref.includes('slim') || pref.includes('aderent')) && s >= 7) w *= 1.15;
-      if ((pref.includes('relaxed') || pref.includes('comod')) && s >= 6) w *= 1.1;
+      const cut = String(item.fit_cut || '').toLowerCase();
+      if ((pref.includes('slim') || pref.includes('aderent'))) {
+        if (cut === 'slim') w *= 1.25;
+        else if (cut === 'oversize' || cut === 'relaxed') w *= 0.55;
+        else if (s >= 7) w *= 1.1;
+      } else if ((pref.includes('relax') || pref.includes('comod') || pref.includes('over'))) {
+        if (cut === 'oversize' || cut === 'relaxed') w *= 1.2;
+        else if (cut === 'slim') w *= 0.6;
+        else if (s >= 6) w *= 1.08;
+      } else if (cut === 'regular' || !cut) {
+        w *= 1.05;
+      }
     }
+    // non disponibile / in lavaggio
+    const av = String(item.availability || 'available');
+    if (av === 'unavailable') w *= 0.05;
+    else if (av === 'wash') w *= 0.25;
     return w;
   }
   function seededRandom(seed) {
@@ -290,9 +310,15 @@
     const wh = weatherHint();
     let notes = (suggestionNote ? '<div class="weather-note"><span>'+suggestionNote+'</span></div>' : '') + (wh ? '<div class="weather-note"><span>'+wh.text+'</span></div>' : '');
     if (pnote) {
-      pnote.innerHTML = profile && profile.body_shape && profile.body_shape !== 'non_definita'
-        ? '<div class="profile-note"><span>'+window.stylistaIcon('person',14)+' Fisico: <strong>'+ (typeof escapeHtml==='function'?escapeHtml(profile.body_shape):profile.body_shape) +'</strong> · vestibilità <strong>'+ (profile.fit_preference||'regular') +'</strong> · armocromia <strong>'+ (profile.color_season||'non definita') +'</strong></span></div>'
-        : '<div class="profile-note"><span>'+window.stylistaIcon('person',14)+' Crea il profilo fisico nella sezione Profilo per personalizzare vestibilità e colori dei suggerimenti.</span></div>';
+      if (profile && (profile.body_shape || profile.color_season || profile.fit_preference)) {
+        const bits = [];
+        if (profile.body_shape && profile.body_shape !== 'non_definita') bits.push('silhouette <strong>'+ (typeof escapeHtml==='function'?escapeHtml(profile.body_shape):profile.body_shape) +'</strong>');
+        if (profile.fit_preference) bits.push('fit <strong>'+ (typeof escapeHtml==='function'?escapeHtml(profile.fit_preference):profile.fit_preference) +'</strong>');
+        if (profile.color_season) bits.push('armocromia <strong>'+ (typeof escapeHtml==='function'?escapeHtml(profile.color_season):profile.color_season) +'</strong>');
+        pnote.innerHTML = '<div class="profile-note"><span>'+window.stylistaIcon('person',14)+' Look filtrato sul tuo profilo: '+ bits.join(' · ') +'. I capi poco adatti (score basso) restano in coda.</span></div>';
+      } else {
+        pnote.innerHTML = '<div class="profile-note"><span>'+window.stylistaIcon('person',14)+' Completa il <a href="#panel-profile" data-route="profile">Profilo</a> (viso + figura) per filtrare i capi sul tuo fisico e sui colori.</span></div>';
+      }
     }
     if (wnote) wnote.innerHTML = notes;
     const today = new Date();
@@ -428,7 +454,7 @@
     else if (hasLight) tip += ' · palette chiara e fresca';
     if (profile && profile.fit_preference) tip += ' · vestibilità ' + profile.fit_preference;
     html += '<p class="sub" style="margin-top:8px;">'+tip+' · Calore medio '+warmth.toFixed(1)+'/5</p>';
-    html += '<button type="button" class="secondary" id="dailyTryOn" style="margin-top:8px;">'+window.stylistaIcon('hanger',16)+' Vedi su di me</button>';
+    html += '<button type="button" class="primary" id="dailyTryOn">'+window.stylistaIcon('hanger',16)+' Prova su di me</button>';
     body.innerHTML = html;
     { const tb = document.getElementById('dailyTryOn'); if (tb) tb.addEventListener('click', function(){ if (window.stylistaTryOutfit) window.stylistaTryOutfit(lastPieces.map(it => it.id)); }); }
     lastMakeupSuggestion = suggestMakeup(effectiveEvent, lastPieces, profile);

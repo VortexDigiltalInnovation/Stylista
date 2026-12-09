@@ -231,10 +231,30 @@ h2,h3,.mk-ctl-head b{font-family:var(--font-display),'Bodoni Moda',serif;font-we
   box-shadow:inset 0 2px 0 #b8955a;
 }
 
-/* ===== Anti scroll orizzontale globale ===== */
-html,body{overflow-x:hidden!important;max-width:100vw}
+/* ===== Contieni solo l’overflow orizzontale, NON bloccare lo scroll verticale ===== */
+html{
+  overflow-x:clip;
+  overflow-y:auto;
+  max-width:100%;
+  height:auto;
+  -webkit-overflow-scrolling:touch;
+}
+body{
+  overflow-x:clip;
+  overflow-y:visible; /* lo scroll principale resta sulla pagina */
+  max-width:100%;
+  min-height:100%;
+  height:auto;
+  overscroll-behavior-y:auto;
+  -webkit-overflow-scrolling:touch;
+}
 #app,main,.panel,.card{max-width:100%;box-sizing:border-box}
-.panel{overflow-x:clip}
+/* Non creare scroll container sui panel: altrimenti la pagina non scorre */
+.panel{
+  overflow:visible!important;
+  max-height:none!important;
+  height:auto!important;
+}
 
 /* ===== Profilo razionalizzato ===== */
 #panel-profile{display:flex;flex-direction:column;gap:10px}
@@ -305,3 +325,51 @@ html,body{overflow-x:hidden!important;max-width:100vw}
 @media (max-width:420px){
   #panel-profile .pf-photos{grid-template-columns:1fr}
 }
+
+/* Onboarding allineato al Profilo */
+.onb2-pf-status{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.onb2-pf-dot{
+  display:inline-flex;padding:4px 10px;border-radius:999px;font-size:.72rem;
+  border:1px solid var(--border,rgba(180,160,130,.35));color:var(--muted)
+}
+.onb2-pf-dot.ok{
+  background:linear-gradient(180deg,#e0c992 0%,#c9a96a 100%);color:#1a1612;border-color:#b8955a;font-weight:500
+}
+.onb2-status.bad{color:var(--err,#c44);font-size:.86rem;line-height:1.4}
+
+/* ===== 4.5.3 Fix scroll verticale pagina ===== */
+html,body{
+  height:auto!important;
+  min-height:100%!important;
+  max-height:none!important;
+  position:static!important;
+  overflow-x:clip!important;
+  overflow-y:auto!important;
+  -webkit-overflow-scrolling:touch!important;
+  overscroll-behavior-y:auto!important;
+  touch-action:pan-y pinch-zoom!important;
+}
+/* evita che overflow-x:clip forzasse overflow-y:auto su panel senza altezza */
+.panel,.card,#panel-home,#panel-wardrobe,#panel-profile,#panel-fitting,#panel-makeup,#dailyOutfitCard{
+  overflow-x:clip!important;
+  overflow-y:visible!important;
+  max-height:none!important;
+  height:auto!important;
+}
+/* chip: non intercettare lo scroll verticale della pagina */
+#dailyOutfitCard #eventChips,
+#dailyOutfitCard #eventChips .event-chip{
+  touch-action:manipulation!important;
+}
+/* onboarding: solo overlay scrollabile, body bloccato solo con classe */
+html.onb2-open,html.onb2-open body{
+  overflow:hidden!important;
+  height:100%!important;
+}
+html.onb2-open .onb2{
+  overflow-y:auto!important;
+  -webkit-overflow-scrolling:touch!important;
+  overscroll-behavior:contain;
+}
+/* makeup fullscreen resta bloccato */
+html.mk-fs-open,html.mk-fs-open body{overflow:hidden!important}
