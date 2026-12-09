@@ -130,8 +130,8 @@
     const note = { cold: avgT < 12, rain: maxPrecip >= 40, warm: avgT >= 20, avgT: Math.round(avgT), maxPrecip: Math.round(maxPrecip) };
     note.warmthBoost = note.cold ? 1 : 0;
     note.text = (note.rain ? window.stylistaIcon('rain',14)+' Possibili piogge (' + note.maxPrecip + '%): incluso outerwear. ' : '') +
-                (note.cold ? window.stylistaIcon('coat',14)+' Fa freddo (' + note.avgT + '°C percepiti): privilegiati capi più pesanti. ' : '') +
-                (!note.rain && !note.cold ? window.stylistaIcon('cloud',14)+' Meteo mite (' + note.avgT + '°C percepiti).' : '');
+                (note.cold ? window.stylistaIcon('coat',14)+' Fa freddo (media ' + note.avgT + '°C nelle prossime ore): capi più caldi. ' : '') +
+                (!note.rain && !note.cold ? window.stylistaIcon('cloud',14)+' Meteo mite (media ' + note.avgT + '°C nelle prossime ore).' : '');
     if (window.StylistaDressCode && window.StylistaStandards) {
       note.level = window.StylistaDressCode.thermalForTemp(note.avgT);
       window.__stylistaWeatherLevel = note.level;
@@ -204,6 +204,7 @@
     }
     return { palette, strength, reason, evLabel: ev.label, evIcon: ev.icon, armocromiaNote };
   }
+  window.__stylistaMk = { suggest: function(pieces){ return suggestMakeup(effectiveEvent, pieces || lastPieces || [], (typeof state!=='undefined' && state.profile) || null); }, event: function(){ return effectiveEvent; }, evLabel: function(){ return evOf(effectiveEvent).label; }, weather: function(){ try { return weatherHint(); } catch (e) { return null; } } };
   function applyMakeupLook(suggestion) {
     document.dispatchEvent(new CustomEvent('wardrobe:makeup-look', { detail: { palette: suggestion.palette, strength: suggestion.strength } }));
   }
@@ -377,7 +378,7 @@
         if (!r.outfits.length) {
           body.innerHTML = '<p class="sub">Per «' + r.ctx.label + '» non ho capi adatti nel tuo armadio: guarda sotto cosa manca.</p>';
           lastPieces = []; window.stylistaDailyPieceIds = [];
-          if (mkBox) mkBox.innerHTML = ''; if (mkBtn) mkBtn.style.display = 'none';
+          try { if (document.body.dataset.persona !== 'uomo' && window.StylistaMakeupPlus) window.StylistaMakeupPlus.renderHome(); } catch (e3) {}
           return;
         }
         const chosen = r.outfits[Math.abs(salt) % r.outfits.length];

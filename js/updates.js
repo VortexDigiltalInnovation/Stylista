@@ -1,8 +1,40 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.0.0';
+  const VERSION = '4.2.4';
   const LOG = [
+    { v: '4.2.4', date: '8 dicembre 2026', items: [
+      'Correzione: su telefono il rilevatore del viso impiegava pi\u00f9 tempo del previsto al primo avvio e le ricerche successive ricevevano risultati sfasati (trucco, occhiali e riquadro \u00abPrima\u00bb fuori posto). Ora attende il primo risultato e controlla che i punti del viso siano coerenti.'
+    ] },
+    { v: '4.2.4', date: '8 dicembre 2026', items: [
+      'Trucco: nuova categoria «Occhiali» con 12 montature (tondi, panto, cat-eye, aviator\u2026), 12 colori, 9 tipi di lente, regolazione di grandezza e altezza. Si posizionano su pupille e inclinazione del viso e suggeriscono le forme adatte al tuo viso.',
+      'Riconoscimento del viso molto pi\u00f9 robusto: se la prima analisi fallisce, l\u2019app riprova con foto schiarita, ingrandendo le zone di pelle e ruotando la foto.'
+    ] },
+    { v: '4.2.4', date: '8 dicembre 2026', items: [
+      'Trucco: nuova sezione «Dove comprare». Dal look scelto (colori e finish) ricava i prodotti e li cerca per fascia: accessibile, profumeria, professionale.',
+      'Home: le occasioni (Auto, Giorno, Sera\u2026) ora scorrono con il dito e restano dentro la scheda.'
+    ] },
+    { v: '4.1.1', date: '8 dicembre 2026', items: [
+      'Meno ripetizioni in tutta l\u2019app: stesse informazioni mostrate una volta sola (occasione, meteo, versione, titoli e introduzioni).',
+      'Home: il «perché» del look (meteo, avvisi, note) è raccolto in un solo riquadro ripiegabile.',
+      'Armadio: capi in griglia a due colonne invece di schede a tutta pagina.',
+      'Aggiornamenti: si vedono le ultime 3 versioni, le altre sono ripiegate.'
+    ] },
+    { v: '4.1.0', date: '8 dicembre 2026', items: [
+      'Capelli: 12 colori diventano oltre 55, divisi per famiglia (neri e castani, biondi, rossi e rame, grigi e bianchi, fantasia).',
+      'Capelli: oltre 50 nuovi tagli e acconciature (hime cut, taper e skin fade, ballerina bun, onde a S, ricci a cavatappi e altri), con il badge Nuovo. Interruttore Femminile / Maschile.',
+      'Miniature nuove: volto con luci e ombre, griglia a 4 colonne.',
+      'Trucco: 20 nuovi look (clean girl, latte makeup, glazed skin, siren eyes, cut crease, halo eye, bridal soft glam, mob wife, Y2K e altri), filtrabili per Giorno, Sera, Occhi, Labbra, Tendenze.'
+    ] },
+    { v: '4.0.2', date: '8 dicembre 2026', items: [
+      'Corretto l\u2019errore che faceva comparire l\u2019avviso «funzione non caricata» quando i suggerimenti d\u2019acquisto sono attivi.'
+    ] },
+    { v: '4.0.1', date: '8 dicembre 2026', items: [
+      'Home riprogettata: molto più corta. Meteo in una riga (toccalo per le ore), outfit in griglia 2×2, motivazioni e mancanze ripiegate, tre bottoni uguali.',
+      'Un solo stile: stessi font, stessi titoli e stessi bottoni in tutta la Home.',
+      'Trucco: ora c\u2019è sempre nella Home, anche senza outfit. Nuovo «Trucco di oggi»: palette e intensità per occasione, meteo e armocromia, consigli (pioggia, freddo, caldo), routine in 5 passi, cambio palette e prova sulla tua foto.',
+      'Messaggi sul meteo senza gergo tecnico. Se compare l\u2019avviso di funzione non caricata, ora mostra anche il dettaglio dell\u2019errore.'
+    ] },
     { v: '4.0.0', date: '7 dicembre 2026', items: [
       'Outfit: nuovo motore con vincoli rigidi. Un capo non adatto all\u2019occasione o al meteo (la tuta a una cerimonia, i sandali con la pioggia) non entra più nelle proposte.',
       'Outfit: colori valutati a coppie (oltre all\u2019armocromia), calore dei capi in clo e rotazione per non riproporre sempre gli stessi capi.',

@@ -187,6 +187,7 @@
     return D.detect(typed || 'smart casual');
   }
   function analyze(det, opts) {
+    opts = opts || {};
     const ctx = makeCtx(det, opts);
     const owned = (opts.wardrobe || st().wardrobe || []).filter(it => usable(it) && !(it._e && it._e.excluded));
     const out = { det, per: ctx.per, season: ctx.season, gaps: [], optional: [], complete: true, skipped: false };
@@ -324,7 +325,7 @@
     box.appendChild(el('div', 'gap-head')).appendChild(el('span', 'ui-kicker', on ? 'Personal shopper' : 'Cosa ti manca'));
     if (gaps.length) box.appendChild(el('h3', 'gap-heading', 'Cosa manca per «' + (label || 'questa occasione') + '»'));
     if (on) {
-      if (gaps.length) box.appendChild(el('p', 'sub', 'Prima ho cercato tra i tuoi capi: questi sono i pezzi che non hai.'));
+      
       gaps.slice(0, 3).forEach(g => box.appendChild(renderMissingCard(g, { kind: 'gap', occasion })));
       if (opt.length) { const d = el('details', 'gap-optional'); d.appendChild(el('summary', '', 'Per completare il look (facoltativo)')); opt.slice(0, 2).forEach(g => d.appendChild(renderMissingCard(g, { kind: 'optional', occasion }))); box.appendChild(d); }
       return box;
@@ -350,7 +351,7 @@
     if (an.skipped) { box.appendChild(el('p', 'sub gap-none', 'Per un\u2019occasione ' + det.label + ' non propongo acquisti: usa i capi che hai.')); return box; }
     if (an.complete && !an.optional.length) { box.appendChild(el('p', 'sub gap-none', 'Per «' + det.label + '» il tuo armadio è completo: nessun acquisto necessario.')); return box; }
     if (an.complete) box.appendChild(el('p', 'sub gap-none', 'Per «' + det.label + '» hai già tutto l\u2019indispensabile.'));
-    else { box.appendChild(el('h3', 'gap-heading', 'Cosa manca per «' + det.label + '»')); box.appendChild(el('p', 'sub', 'Prima ho cercato tra i tuoi capi: questi sono i pezzi indispensabili che non hai.')); }
+    else { box.appendChild(el('h3', 'gap-heading', 'Cosa manca per «' + det.label + '»'));  }
     an.gaps.slice(0, 3).forEach(g => box.appendChild(renderMissingCard(g, { kind: 'gap', occasion: opts.occasion })));
     if (an.optional.length) {
       const d = el('details', 'gap-optional'); d.appendChild(el('summary', '', 'Per completare il look (facoltativo)'));
