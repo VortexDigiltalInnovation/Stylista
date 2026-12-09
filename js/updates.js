@@ -1,8 +1,12 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.6.4';
+  const VERSION = '4.6.5';
   const LOG = [
+    { v: '4.6.5', date: '9 dicembre 2026', items: [
+      'Capigliature più diverse (parametri e miniature foto Unsplash).',
+      'Indumenti di prova: nuove foto reali (abito, gonna, blusa, felpa, pantalone, sneakers).'
+    ] },
     { v: '4.6.4', date: '9 dicembre 2026', items: [
       'Occhiali: montature foto molto più larghe (scala tempie/occhi esterni); slider larghezza ampliato; tocca Adatta.'
     ] },

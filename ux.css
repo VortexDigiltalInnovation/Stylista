@@ -607,3 +607,11 @@ button.primary,button.secondary,.primary,.secondary{
 }
 html.tutor-open{overflow:hidden}
 .tutor-launch-card{margin-top:10px}
+
+/* Capigliature: miniature foto reali */
+.hc-photo, img.hc-photo{
+  width:72px;height:88px;object-fit:cover;object-position:center top;
+  border-radius:12px;display:block;background:#ebe4da
+}
+.mk-look .hc-photo, .mk-looks .hc-photo{width:100%;height:92px;border-radius:10px}
+.mk-look .hc-svg, .hc-svg{max-width:72px}

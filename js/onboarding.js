@@ -70,14 +70,14 @@
   var STARTER = {
     donna: [
       ['T-shirt girocollo', 'tee', 'bianco', 'T-shirt bianca'], ['T-shirt manica lunga (longsleeve)', 'long', 'nero', 'Maglia a manica lunga nera'],
-      ['Camicia classica formale (popeline, twill)', 'shirt', 'bianco', 'Camicia bianca'], ['Blusa morbida', 'shirt', 'rosa cipria', 'Blusa rosa cipria'],
+      ['Camicia classica formale (popeline, twill)', 'shirt', 'bianco', 'Camicia bianca'], ['Blusa morbida', 'blouse', 'rosa cipria', 'Blusa rosa cipria'], ['Felpa con cappuccio', 'hoodie', 'grigio', 'Felpa grigia'],
       ['Maglione girocollo', 'sweater', 'beige', 'Maglione beige'], ['Cardigan con bottoni', 'cardigan', 'grigio', 'Cardigan grigio'],
       ['Jeans slim', 'jeans', 'jeans blu scuro', 'Jeans slim blu scuro'], ['Pantalone sartoriale / elegante (con o senza pinces)', 'trousers', 'nero', 'Pantalone nero elegante'],
       ['Chino', 'trousers', 'beige', 'Chino beige'], ['Gonna midi', 'skirt', 'nero', 'Gonna midi nera'],
-      ['Tubino', 'dress', 'nero', 'Tubino nero'], ['Abito casual', 'dress', 'blu navy', 'Abito blu navy'],
+      ['Tubino', 'dress', 'nero', 'Tubino nero'], ['Abito casual', 'dress2', 'blu navy', 'Abito blu navy'],
       ['Blazer (strutturato o destrutturato)', 'blazer', 'nero', 'Blazer nero'], ['Trench', 'coat', 'beige', 'Trench beige'],
       ['Cappotto monopetto o doppiopetto', 'coat', 'cammello', 'Cappotto cammello'], ['Giubbotto in pelle (chiodo, racer)', 'jacket', 'nero', 'Giubbotto in pelle nero'],
-      ['Sneakers basse', 'sneaker', 'bianco', 'Sneakers bianche'], ['Décolleté', 'heel', 'nero', 'Décolleté nere'],
+      ['Sneakers sportive', 'sneaker2', 'rosso', 'Sneakers rosse'], ['Sneakers basse', 'sneaker', 'bianco', 'Sneakers bianche'], ['Décolleté', 'heel', 'nero', 'Décolleté nere'],
       ['Ballerine', 'flat', 'beige', 'Ballerine beige'], ['Chelsea boots', 'boot', 'nero', 'Stivaletti Chelsea neri'],
       ['Borsa a tracolla', 'bag', 'cammello', 'Borsa a tracolla'], ['Sciarpa', 'scarf', 'grigio', 'Sciarpa grigia']
     ],
@@ -89,7 +89,7 @@
       ['Chino', 'trousers', 'beige', 'Chino beige'], ['Pantalone sartoriale / elegante (con o senza pinces)', 'trousers', 'grigio', 'Pantalone grigio elegante'],
       ['Blazer (strutturato o destrutturato)', 'blazer', 'blu navy', 'Blazer blu navy'], ['Bomber', 'jacket', 'verde oliva', 'Bomber verde oliva'],
       ['Cappotto monopetto o doppiopetto', 'coat', 'grigio scuro', 'Cappotto grigio scuro'], ['Piumino (leggero / packable o pesante)', 'jacket', 'nero', 'Piumino nero'],
-      ['Sneakers basse', 'sneaker', 'bianco', 'Sneakers bianche'], ['Stringate (Oxford, Derby)', 'loafer', 'marrone', 'Stringate marroni'],
+      ['Sneakers sportive', 'sneaker2', 'rosso', 'Sneakers rosse'], ['Sneakers basse', 'sneaker', 'bianco', 'Sneakers bianche'], ['Stringate (Oxford, Derby)', 'loafer', 'marrone', 'Stringate marroni'],
       ['Chelsea boots', 'boot', 'nero', 'Stivaletti Chelsea neri'], ['Cintura classica in pelle', 'belt', 'marrone', 'Cintura in pelle marrone'],
       ['Sciarpa', 'scarf', 'grigio', 'Sciarpa grigia']
     ]
@@ -167,10 +167,12 @@
   var REAL_PHOTO = {
     tee: 'assets/starter/tee.jpg', long: 'assets/starter/sweater.jpg', polo: 'assets/starter/tee.jpg',
     shirt: 'assets/starter/shirt.jpg', sweater: 'assets/starter/sweater.jpg', cardigan: 'assets/starter/sweater.jpg',
-    jeans: 'assets/starter/jeans.jpg', trousers: 'assets/starter/jeans.jpg', skirt: 'assets/starter/dress.jpg',
-    dress: 'assets/starter/dress.jpg', blazer: 'assets/starter/blazer.jpg', coat: 'assets/starter/coat.jpg',
-    jacket: 'assets/starter/coat.jpg', sneaker: 'assets/starter/sneaker.jpg', heel: 'assets/starter/sneaker.jpg',
-    flat: 'assets/starter/sneaker.jpg', boot: 'assets/starter/sneaker.jpg', loafer: 'assets/starter/sneaker.jpg'
+    jeans: 'assets/starter/jeans.jpg', trousers: 'assets/starter/trousers.jpg', skirt: 'assets/starter/skirt.jpg',
+    dress: 'assets/starter/dress.jpg', dress2: 'assets/starter/dress2.jpg', blouse: 'assets/starter/blouse.jpg',
+    hoodie: 'assets/starter/hoodie.jpg', blazer: 'assets/starter/blazer.jpg', coat: 'assets/starter/coat.jpg',
+    jacket: 'assets/starter/coat.jpg', sneaker: 'assets/starter/sneaker.jpg', sneaker2: 'assets/starter/sneakers2.jpg',
+    heel: 'assets/starter/sneaker.jpg', flat: 'assets/starter/sneaker.jpg', boot: 'assets/starter/sneaker.jpg',
+    loafer: 'assets/starter/sneaker.jpg'
   };
   function loadRealPhoto(src) {
     return new Promise(function (res) {

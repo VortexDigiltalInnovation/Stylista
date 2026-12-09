@@ -222,7 +222,27 @@
       '<path d="M28.6 43.6Q32 45.6 35.4 43.6Q32 44.4 28.6 43.6Z" fill="#c4686f"/>' +
       '</g>';
   }
-  function thumb(g) {
+
+  /* Foto reali (Unsplash, licenza libera) per miniature più riconoscibili */
+  var PHOTO = {
+    c5: 'assets/hair/bob.jpg', c6: 'assets/hair/bob.jpg', c10: 'assets/hair/bob.jpg',
+    c11: 'assets/hair/redbob.jpg', m2: 'assets/hair/bob.jpg', m3: 'assets/hair/waves.jpg',
+    m5: 'assets/hair/shag.jpg', m6: 'assets/hair/shag.jpg', m9: 'assets/hair/shag.jpg',
+    l1: 'assets/hair/long.jpg', l2: 'assets/hair/long.jpg', l16: 'assets/hair/long.jpg',
+    o6: 'assets/hair/curly.jpg', o7: 'assets/hair/curly.jpg', o8: 'assets/hair/curly.jpg',
+    o12: 'assets/hair/afro.jpg', o15: 'assets/hair/curly.jpg',
+    r1: 'assets/hair/ponytail.jpg', r2: 'assets/hair/ponytail.jpg',
+    r6: 'assets/hair/bun.jpg', r7: 'assets/hair/bun.jpg',
+    r15: 'assets/hair/braids.jpg', r16: 'assets/hair/braids.jpg',
+    c1: 'assets/hair/pixie.jpg', c2: 'assets/hair/pixie.jpg', c3: 'assets/hair/pixie.jpg',
+    m1: 'assets/hair/waves.jpg', o1: 'assets/hair/waves.jpg', o2: 'assets/hair/waves.jpg',
+    o13: 'assets/hair/waves.jpg'
+  };
+  function thumb(g, presetId) {
+    if (presetId && PHOTO[presetId]) {
+      return '<img class="hc-photo" src="' + PHOTO[presetId] + '" alt="" loading="lazy" decoding="async"/>';
+    }
+
     var s = '<svg class="hc-svg" viewBox="0 -6 64 83" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">' +
       '<defs><linearGradient id="hcSheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset=".45" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></linearGradient>' +
       '<linearGradient id="hcSkin" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".25"/><stop offset="1" stop-color="#b07a58" stop-opacity=".22"/></linearGradient></defs>';
@@ -281,16 +301,16 @@
       ['l12', 'Scalato frontale', 'Strati sul viso', 'long hair with face-framing layers and wispy front pieces', { len: 'chest', bang: 'wispy', shape: 'v', vol: 1 }],
       ['l13', 'Sfilato lungo', 'Punte leggere', 'long hair with thinned, feathered ends', { len: 'chest', part: 'c', shape: 'layers' }],
       ['l14', 'Lunghi, riga laterale', 'Riga di lato', 'long smooth hair with a deep side part', { len: 'chest', part: 's' }],
-      ['l15', 'Butterfly cut', 'Volume anni 70', 'butterfly cut: long hair with short voluminous face-framing layers and airy blowout', { len: 'chest', bang: 'curtain', vol: 3, wave: 1, shape: 'layers' }],
+      ['l15', 'Butterfly cut', 'Volume anni 70', 'butterfly cut: long hair with short voluminous face-framing layers and airy blowout', { len: 'waist', bang: 'curtain', vol: 5, wave: 2, shape: 'layers' }],
       ['l16', 'Lunghi effetto seta', 'Lucidi, lisci', 'long glass-smooth glossy straight hair, center part', { len: 'chest', part: 'c', shape: 'flat' }]
     ],
     medi: [
-      ['m1', 'Lisci medi', 'Sulle spalle', 'shoulder-length straight hair, center part', { len: 'shoulder', part: 'c' }],
+      ['m1', 'Lisci medi', 'Sulle spalle', 'shoulder-length straight hair, center part', { len: 'shoulder', part: 'c', vol: -1 }],
       ['m2', 'Lob', 'Caschetto lungo', 'lob: long bob just above the shoulders, blunt ends', { len: 'jaw', part: 's' }],
       ['m3', 'Lob mosso', 'Onde leggere', 'wavy lob with soft beachy waves', { len: 'shoulder', part: 's', wave: 1 }],
       ['m4', 'Scalato medio', 'Strati morbidi', 'medium length layered cut with soft movement', { len: 'shoulder', part: 'c', shape: 'layers', vol: 1 }],
-      ['m5', 'Shaggy', 'Scalato scomposto', 'shaggy layered cut with choppy layers and wispy bangs', { len: 'shoulder', bang: 'wispy', shape: 'layers', vol: 2, wave: 1 }],
-      ['m6', 'Wolf cut', 'Strati selvaggi', 'wolf cut: heavily layered, shaggy, voluminous top with curtain bangs', { len: 'shoulder', bang: 'curtain', shape: 'layers', vol: 3, wave: 1 }],
+      ['m5', 'Shaggy', 'Scalato scomposto', 'shaggy layered cut with choppy layers and wispy bangs', { len: 'shoulder', bang: 'wispy', shape: 'layers', vol: 4, wave: 2, jag: true }],
+      ['m6', 'Wolf cut', 'Strati selvaggi', 'wolf cut: heavily layered, shaggy, voluminous top with curtain bangs', { len: 'chest', bang: 'curtain', shape: 'layers', vol: 5, wave: 2, jag: true }],
       ['m7', 'Butterfly cut medio', 'Strati a farfalla', 'medium butterfly cut with airy face-framing layers', { len: 'shoulder', bang: 'curtain', shape: 'layers', vol: 2, wave: 1 }],
       ['m8', 'Mullet arruffato', 'Corto sopra, lungo dietro', 'soft feminine mullet: short choppy top with longer layered back', { len: 'shoulder', bang: 'wispy', shape: 'layers', vol: -1, top: 1, jag: true }],
       ['m9', 'Shag moderno', 'Texture e frangia', 'modern shag with textured layers and soft fringe', { len: 'shoulder', bang: 'curtain', shape: 'layers', vol: 2 }],
@@ -302,7 +322,7 @@
       ['m15', 'Scalato con riga laterale', 'Movimento', 'medium layered hair with a side part and movement', { len: 'shoulder', part: 's', shape: 'layers', vol: 1, wave: 1 }]
     ],
     corti: [
-      ['c1', 'Pixie', 'Corto definito', 'classic pixie cut: very short, cropped sides and back, slightly longer top', { len: 'ear', vol: -2, part: 's' }],
+      ['c1', 'Pixie', 'Corto definito', 'classic pixie cut: very short, cropped sides and back, slightly longer top', { len: 'ear', vol: -3, part: 's', top: 2 }],
       ['c2', 'Pixie con ciuffo', 'Ciuffo lungo', 'pixie cut with a long swept fringe on top', { len: 'ear', vol: -2, bang: 'sweep' }],
       ['c3', 'Bixie', 'Ibrido bob-pixie', 'bixie cut: hybrid between a bob and a pixie, choppy layers', { len: 'ear', vol: 1, bang: 'wispy', shape: 'layers' }],
       ['c4', 'Shixie', 'Shag e pixie', 'shixie cut: short shaggy pixie with textured layers', { len: 'ear', vol: 2, bang: 'wispy', shape: 'layers', jag: true }],
@@ -368,7 +388,7 @@
       ['o9', 'Spirali', 'Ricci a spirale', 'tight spiral curls', { len: 'shoulder', part: 'c', wave: 4, vol: 3 }],
       ['o10', 'Ricci corti', 'Al mento', 'short curly cut at chin length', { len: 'chin', part: 'c', wave: 3, vol: 3 }],
       ['o11', 'Ricci con frangia', 'Frangia riccia', 'curly hair with a curly fringe', { len: 'shoulder', bang: 'wispy', wave: 3, vol: 3 }],
-      ['o12', 'Afro naturale', 'Voluminoso', 'natural afro, round voluminous coily hair', { m: 'afro' }],
+      ['o12', 'Afro naturale', 'Voluminoso', 'natural afro, round voluminous coily hair', { m: 'afro', vol: 5 }],
       ['o13', 'Onde texturizzate', 'Textured waves', 'textured tousled waves with movement', { len: 'shoulder', part: 's', wave: 2, vol: 2, shape: 'layers' }],
       ['o14', 'Strati ondulati', 'Scalato mosso', 'wavy layers with soft movement', { len: 'chest', part: 'c', wave: 2, vol: 2, shape: 'layers' }],
       ['o15', 'Riccioli XXL', 'Maxi volume', 'extra-large voluminous curls', { len: 'chest', part: 'c', wave: 3, vol: 5 }]
@@ -409,5 +429,5 @@
       byId[p.id] = p; return p;
     });
   });
-  window.StylistaHairCatalog = { tabs: T, presets: presets, byId: byId, thumb: function (p) { return thumb(p.g || p); } };
+  window.StylistaHairCatalog = { tabs: T, presets: presets, byId: byId, photo: PHOTO, thumb: function (p) { var id = p && p.id; return thumb(p.g || p, id); } };
 })();
