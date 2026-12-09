@@ -1,8 +1,15 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.5.3';
+  const VERSION = '4.6.0';
   const LOG = [
+    { v: '4.6.0', date: '9 dicembre 2026', items: [
+      'Motore occhiali potenziato (scala tempie, roll, yaw leggero, ponte) ispirato ai try-on MediaPipe on-device.',
+      'UI semplificata in tutta l’app: testi più corti, status senza nomi tecnici, controlli occhiali più chiari.'
+    ] },
+    { v: '4.5.4', date: '9 dicembre 2026', items: [
+      'Occhiali: montature foto più larghe e allineate alle tempie; ombre sotto le lenti rimosse in acquisizione; ombra di contatto più soft.'
+    ] },
     { v: '4.5.3', date: '9 dicembre 2026', items: [
       'Corretto lo scroll verticale della pagina (overflow orizzontale non blocca più lo scorrimento).'
     ] },

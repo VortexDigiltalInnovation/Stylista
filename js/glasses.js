@@ -137,25 +137,31 @@
       if (a.x > b.x) { var tmp = a; a = b; b = tmp; }
       var unit = dist(a, b); if (!unit || unit < 4) return out;
       var eL = pts[234], eR = pts[454];
-      var faceW = (eL && eR) ? dist(eL, eR) : unit * 2.2;
-      var st = styleOf(styleId);
-      // larghezza totale montatura in unità IPD: ~ 2 * spacing + w  (spacing = 0.55 * sz)
-      // target: faceW * 0.92 ≈ unit * (w * sz + 1.1 * sz) → sz ≈ faceW*0.92 / (unit * (w+1.1))
-      var baseSpan = (st && st.single) ? (st.w || 1.2) : ((st && st.w || 1) + 1.1);
-      var target = faceW * 0.92;
-      var sz = target / (unit * Math.max(0.5, baseSpan));
-      out.size = Math.max(-25, Math.min(30, Math.round((sz - 1) * 100)));
-      // altezza: allinea il centro montatura al punto tra pupille e radice del naso (landmark 6 / 168)
+      var faceW = (eL && eR) ? dist(eL, eR) : unit * 2.35;
+      var isImg = String(styleId || '').indexOf('img:') === 0;
+      if (isImg) {
+        // Foto reale: base width = faceW * 0.98 (da tempia a tempia). size = scostamento % da quel target.
+        // applyModel usa W = faceW * (0.98 + size/100)
+        out.size = 0;
+      } else {
+        var st = styleOf(styleId);
+        // larghezza totale montatura in unità IPD
+        var baseSpan = (st && st.single) ? (st.w || 1.2) : ((st && st.w || 1) + 1.15);
+        var target = faceW * 0.97;
+        var sz = target / (unit * Math.max(0.5, baseSpan));
+        out.size = Math.max(-20, Math.min(35, Math.round((sz - 1) * 100)));
+      }
+      // altezza: allinea al ponte / radice del naso
       var bridge = pts[6] || pts[168] || pts[1];
       if (bridge) {
         var midY = (a.y + b.y) / 2;
         var ang = Math.atan2(b.y - a.y, b.x - a.x);
         var nx = -Math.sin(ang), ny = Math.cos(ang);
-        // proiezione del ponte sull'asse perpendicolare agli occhi (verso il basso del viso = +)
         var along = ((bridge.x - (a.x + b.x) / 2) * nx + (bridge.y - midY) * ny) / unit;
-        // default interno .04; vogliamo centrare circa along - 0.02
-        var dyU = along - 0.02 - 0.04;
-        out.dy = Math.max(-20, Math.min(25, Math.round(dyU * 100)));
+        // default interno per foto: .02; per disegnate: .04
+        var baseDy = isImg ? 0.02 : 0.04;
+        var dyU = along - 0.015 - baseDy;
+        out.dy = Math.max(-22, Math.min(28, Math.round(dyU * 100)));
       }
     } catch (e) { }
     return out;
@@ -277,6 +283,58 @@
           if (neigh < 2) d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = d[i * 4 + 3] = 0;
         }
       }
+      /* Ombre sotto le lenti / riflessi da foto prodotto:
+         - zone chiare/grigie morbide sotto la montatura
+         - blob chiari isolati non collegati a pixel scuri della montatura */
+      var keep = new Uint8Array(n);
+      for (i = 0; i < n; i++) {
+        var aa0 = d[i * 4 + 3];
+        if (aa0 < 30) continue;
+        var r0 = d[i * 4], g0 = d[i * 4 + 1], b0 = d[i * 4 + 2];
+        var lum = 0.299 * r0 + 0.587 * g0 + 0.114 * b0;
+        var sat = Math.max(r0, g0, b0) - Math.min(r0, g0, b0);
+        // struttura montatura: scura o colorata
+        if (lum < 175 || sat > 28) keep[i] = 1;
+      }
+      // dilata “keep” (montatura solida) di 2 px per proteggere i bordi
+      var keep2 = new Uint8Array(n);
+      for (var pass = 0; pass < 2; pass++) {
+        var srcK = pass ? keep2 : keep, dstK = pass ? keep : keep2;
+        for (var yk = 1; yk < h - 1; yk++) for (var xk = 1; xk < w - 1; xk++) {
+          var ik = yk * w + xk;
+          if (srcK[ik] || srcK[ik - 1] || srcK[ik + 1] || srcK[ik - w] || srcK[ik + w]) dstK[ik] = 1;
+        }
+      }
+      for (i = 0; i < n; i++) {
+        if (d[i * 4 + 3] < 20) continue;
+        var r1 = d[i * 4], g1 = d[i * 4 + 1], b1 = d[i * 4 + 2];
+        var lum1 = 0.299 * r1 + 0.587 * g1 + 0.114 * b1;
+        var sat1 = Math.max(r1, g1, b1) - Math.min(r1, g1, b1);
+        // ombra soft / alone grigio-chiaro non parte della montatura
+        var isSoftShadow = (lum1 > 140 && lum1 < 245 && sat1 < 22);
+        var isBrightBlob = (lum1 >= 230 && sat1 < 18);
+        if ((isSoftShadow || isBrightBlob) && !keep2[i] && !keep[i]) {
+          d[i * 4 + 3] = 0; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = 0;
+          continue;
+        }
+        // sotto la montatura: se il pixel è chiaro e sotto un pixel scuro tenuto, attenua/rimuovi
+        var yi = (i / w) | 0;
+        if (yi > 2 && (isSoftShadow || isBrightBlob)) {
+          var above = i - w * 2;
+          if (keep[above] && lum1 > 160) {
+            d[i * 4 + 3] = 0; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = 0;
+          }
+        }
+      }
+      // seconda erode leggera su alpha residuo chiaro
+      for (i = 0; i < n; i++) {
+        if (d[i * 4 + 3] < 1) continue;
+        var r2 = d[i * 4], g2 = d[i * 4 + 1], b2 = d[i * 4 + 2];
+        var lum2 = 0.299 * r2 + 0.587 * g2 + 0.114 * b2;
+        if (lum2 > 210 && (Math.max(r2, g2, b2) - Math.min(r2, g2, b2)) < 16 && !keep[i]) {
+          d[i * 4 + 3] = 0; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = 0;
+        }
+      }
       x.putImageData(im, 0, 0);
     }
     var cols = new Uint32Array(w), rows = new Uint32Array(h);
@@ -310,18 +368,48 @@
     var W = canvas.width = 150, H = canvas.height = 70, x = canvas.getContext('2d'); x.clearRect(0, 0, W, H); var e = CACHE[id]; if (!e) return;
     var k = Math.min((W - 10) / e.c.width, (H - 10) / e.c.height); x.drawImage(e.c, (W - e.c.width * k) / 2, (H - e.c.height * k) / 2, e.c.width * k, e.c.height * k);
   }
-  // Disegna la foto reale della montatura: larghezza dalle pupille e dalla larghezza del viso, inclinazione dagli occhi
+  // Motore prova occhiali on-device: MediaPipe landmarks → scala, roll, yaw leggero, ponte.
+  // Stessa famiglia di pipeline usate dai try-on web (Face Landmarker + ancoraggio), senza Three.js.
   function applyModel(ctx, pts, o, id) {
     var e = CACHE[id]; if (!e || !pts || !pts.length) return;
     var a = pts[468] || mid(pts[33], pts[133]), b = pts[473] || mid(pts[263], pts[362]); if (!a || !b) return;
     if (a.x > b.x) { var t = a; a = b; b = t; }
     var unit = dist(a, b); if (!unit || unit < 8) return;
-    var ang = Math.atan2(b.y - a.y, b.x - a.x), cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2, nx = -Math.sin(ang), ny = Math.cos(ang);
-    var fw = pts[234] && pts[454] ? dist(pts[234], pts[454]) : unit * 2.25;
-    var W = (2.25 * unit + .96 * fw) / 2 * 1.06 * (1 + (o.size || 0) / 100), H = W * e.c.height / e.c.width;
-    var dyU = (o.dy || 0) / 100 + .03; cx += nx * unit * dyU; cy += ny * unit * dyU;
-    ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang); ctx.shadowColor = 'rgba(0,0,0,.28)'; ctx.shadowBlur = unit * .09; ctx.shadowOffsetY = unit * .035;
-    ctx.drawImage(e.c, -W / 2, -H / 2, W, H); ctx.restore();
+    var oo = o;
+    if (o.auto !== false && (o.size == null || o._auto)) {
+      var af = autoFit(pts, 'img:' + id);
+      oo = Object.assign({}, o, { size: af.size, dy: af.dy, _auto: true });
+    }
+    var ang = Math.atan2(b.y - a.y, b.x - a.x);
+    var cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
+    var nx = -Math.sin(ang), ny = Math.cos(ang);
+    var eL = pts[234], eR = pts[454], outL = pts[33], outR = pts[263];
+    var fw = (eL && eR) ? dist(eL, eR) : unit * 2.35;
+    if (outL && outR) fw = Math.max(fw * 0.92, dist(outL, outR) * 1.12);
+    var W = fw * (0.99 + (oo.size || 0) / 100);
+    W = Math.max(unit * 1.9, Math.min(fw * 1.14, W));
+    var H = W * e.c.height / e.c.width;
+    var dyU = (oo.dy || 0) / 100 + 0.018;
+    cx += nx * unit * dyU; cy += ny * unit * dyU;
+    // yaw da asimmetria naso–orecchie → leggera prospettiva
+    var yaw = 0;
+    try {
+      var nose = pts[1] || pts[4];
+      if (nose && eL && eR) {
+        var dl = dist(nose, eL), dr = dist(nose, eR);
+        yaw = Math.max(-0.35, Math.min(0.35, (dr - dl) / ((dl + dr) / 2 || 1) * 0.45));
+      }
+    } catch (eY) {}
+    var sx = 1 - Math.abs(yaw) * 0.22, skew = yaw * 0.12;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(ang);
+    ctx.transform(sx, 0, skew, 1, 0, 0);
+    ctx.shadowColor = 'rgba(20,16,12,.16)';
+    ctx.shadowBlur = unit * 0.04;
+    ctx.shadowOffsetY = unit * 0.016;
+    ctx.drawImage(e.c, -W / 2, -H / 2, W, H);
+    ctx.restore();
   }
   function mid(p, q) { return p && q ? { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 } : null; }
   /* miniatura di stile: frame su fondo neutro */

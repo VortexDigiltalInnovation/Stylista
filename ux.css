@@ -373,3 +373,49 @@ html.onb2-open .onb2{
 }
 /* makeup fullscreen resta bloccato */
 html.mk-fs-open,html.mk-fs-open body{overflow:hidden!important}
+
+/* ===== 4.6.0 UX semplificata e leggibile ===== */
+:root{
+  --ux-gap:10px;
+  --ux-radius:12px;
+  --ux-title:1.05rem;
+  --ux-body:.9rem;
+  --ux-meta:.72rem;
+}
+/* intro pagine più corte */
+.screen-intro{padding:4px 2px 6px!important;margin:0 0 6px!important}
+.screen-intro h2{font-size:1.15rem!important;margin:0 0 2px!important;line-height:1.2!important}
+.screen-intro p,.screen-intro .sub{font-size:var(--ux-body)!important;margin:0!important;line-height:1.35!important;color:var(--muted)}
+/* card compatte */
+.panel .card{padding:12px 14px!important;margin:0 0 var(--ux-gap)!important;border-radius:var(--ux-radius)!important}
+.panel .card>h2,.panel .card>h3{font-size:var(--ux-title)!important;margin:0 0 6px!important}
+.panel .card .sub,.panel .card p{font-size:var(--ux-body)!important;line-height:1.4}
+/* nascondi testi troppo tecnici / lunghi di default */
+.panel .card>p.sub:nth-of-type(n+2){display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#panel-shopping .card>p.sub:last-of-type{display:none}
+/* bottoni più chiari */
+button.primary,button.secondary,.primary,.secondary{
+  min-height:44px;border-radius:10px;font-size:.86rem;letter-spacing:.02em;text-transform:none!important;font-weight:500
+}
+/* makeup editor: barra superiore leggera, status corto */
+#mkEditor .mk-top{padding:6px 8px!important;gap:6px!important}
+#mkEditor .mk-status,#mkStatus{
+  font-size:var(--ux-meta)!important;line-height:1.3!important;color:var(--muted);
+  max-height:2.6em;overflow:hidden;margin:4px 8px!important
+}
+#mkEditor .mk-dock{padding-top:4px}
+#mkEditor .mk-tabs button,#mkEditor .mk-dock [data-cat]{
+  font-size:.68rem!important;letter-spacing:.04em!important;text-transform:none!important
+}
+/* home: meno rumore */
+#panel-home .shopping-mode-hint,#shoppingModeHint{display:none!important}
+#panel-home .ui-stats span{font-size:.62rem}
+/* profilo già razionalizzato: conferma densità */
+#panel-profile .card{padding:12px 14px!important}
+/* fitting: intro corta */
+#panel-fitting .screen-intro{padding-bottom:2px!important}
+#panel-fitting .st-intro{min-height:0!important;padding:4px 0!important}
+/* armadio */
+#panel-wardrobe .screen-intro a.makeup-entry{font-size:.82rem}
+/* rimuovi eccessi di uppercase UI */
+.event-chip,.wd-chips button,.tab-btn span{text-transform:none!important;letter-spacing:.02em!important}

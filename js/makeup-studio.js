@@ -176,7 +176,7 @@
       if (S.pendingLook) { applyPending(); }
       $('mkEmpty').hidden = true; $('mkEditor').hidden = false; $('mkBeforeBtn').classList.remove('on');
       layoutStage(); drawBefore(); renderOrigOverlay(); renderAnalysis(); renderControls(); refreshTop(); renderPreview(); schedule();
-      status('Viso rilevato (' + det.engine + ')' + (cropped ? ', foto inquadrata sul viso per più dettaglio' : '') + '. Scegli un look o personalizza.');
+      status(cropped ? 'Viso pronto · foto inquadrata. Scegli look o occhiali.' : 'Viso pronto. Scegli un look o prova gli occhiali.');
     } catch (e) {
       console.warn('Trucco su foto', e);
       const m = e && /Punti del viso/.test(e.message) ? 'Viso trovato ma i punti non sono validi (' + (e.details || '') + '). Mandami questo testo.' : e && /Nessun viso/.test(e.message) ? 'Non trovo un viso nella foto: usa un selfie frontale, ben illuminato e senza il viso troppo coperto.' : 'Impossibile analizzare la foto' + (e && e.details ? ' (' + e.details + ')' : '') + '. Controlla la connessione per il primo avvio e riprova.';
@@ -850,12 +850,12 @@
 
   function renderGlasses(box) {
     const G = window.StylistaGlasses, g = S.glasses || (S.glasses = { style: null, frame: 'nero', tint: 'chiare', size: 0, dy: 0 });
-    box.appendChild(row('mk-ctl-head', el('b', '', 'Occhiali'), el('span', 'sub', 'Prova montature reali: importa la foto di un modello.')));
+    box.appendChild(row('mk-ctl-head', el('b', '', 'Occhiali'), el('span', 'sub', 'Importa una foto della montatura e adattala.')));
     if (!G) { box.appendChild(el('p', 'sub', 'Modulo occhiali non disponibile.')); return; }
     if (!G._hook) { G._hook = true; G.onChange(() => { try { if (S.cat === 'glasses') renderControls(); schedule(); } catch (e) { } }); }
     const isImg = typeof g.style === 'string' && g.style.indexOf('img:') === 0, curId = isImg ? g.style.slice(4) : null;
     /* --- Modelli reali --- */
-    box.appendChild(el('div', 'mk-gl-lab', 'Modelli reali (foto importate)'));
+    box.appendChild(el('div', 'mk-gl-lab', 'Le tue montature'));
     const strip0 = el('div', 'mk-looks mk-gl-styles');
     const imp = el('label', 'mk-look mk-gl-import', '<span>+ Importa foto</span>'); const fi = document.createElement('input'); fi.type = 'file'; fi.accept = 'image/*'; fi.multiple = true; fi.hidden = true; imp.appendChild(fi);
     fi.addEventListener('change', async () => {
@@ -878,7 +878,7 @@
       strip0.appendChild(b);
     });
     box.appendChild(strip0);
-    if (!G.models.length) box.appendChild(el('p', 'sub', 'Importa una foto frontale della montatura su fondo uniforme (come nei negozi online): l\u2019app toglie lo sfondo e la posiziona sul tuo viso. Le foto restano sul dispositivo.'));
+    if (!G.models.length) box.appendChild(el('p', 'sub', 'Foto frontale su fondo chiaro: togliamo lo sfondo e la mettiamo sul viso (resta sul dispositivo).'));
     const cm = curId && G.models.filter(m => m.id === curId)[0];
     if (cm && !cm.cut) {
       const w = el('label', 'mk-gl-sl', '<span>Pulizia sfondo</span>'); const i = document.createElement('input'); i.type = 'range'; i.min = 15; i.max = 130; i.value = cm.tol;
@@ -889,14 +889,14 @@
         const w = el('label', 'mk-gl-sl', '<span>' + esc(label) + '</span>'); const i = document.createElement('input'); i.type = 'range'; i.min = min; i.max = max; i.value = g[key] || 0;
         i.addEventListener('pointerdown', beginDrag); i.addEventListener('input', () => { g[key] = +i.value; g._auto = false; schedule(); }); i.addEventListener('change', endDrag); w.appendChild(i); box.appendChild(w);
       };
-      const autoBtn = el('button', 'secondary mk-small', 'Adatta al viso'); autoBtn.type = 'button';
+      const autoBtn = el('button', 'secondary mk-small', 'Adatta'); autoBtn.type = 'button';
       autoBtn.addEventListener('click', () => { if (!G.autoFit || !S.pts) return; change(() => { const af = G.autoFit(S.pts, g.style); g.size = af.size; g.dy = af.dy; g._auto = true; }); renderControls(); });
       box.appendChild(autoBtn);
-      sl('Grandezza', 'size', -25, 30); sl('Altezza sul naso', 'dy', -20, 25);
+      sl('Larghezza', 'size', -25, 30); sl('Su/giù', 'dy', -20, 25);
     }
     /* --- Montature disegnate (alternativa) --- */
     const dt = document.createElement('details'); dt.className = 'mk-gl-drawn'; dt.open = !!g.style && !isImg;
-    dt.appendChild(el('summary', '', 'Montature disegnate (senza foto)'));
+    dt.appendChild(el('summary', '', 'Forme base'));
     const shape = S.pts ? G.faceShape(S.pts) : 'ovale', rec = G.recommend(shape);
     dt.appendChild(el('p', 'sub mk-gl-tip', 'Viso ' + esc(shape) + ' (stima indicativa). ' + esc(G.SHAPE_TIP[shape] || '')));
     const strip = el('div', 'mk-looks mk-gl-styles');
