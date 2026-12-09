@@ -354,9 +354,20 @@
   }
   function drawBefore() {
     const vb = (S.hairState === 'preview' && S.hairBase) ? S.hairBase : S;
-    const c = $('mkBefore'), x = c.getContext('2d'), p = vb.pts, xs = [p[234].x, p[454].x], ys = [p[10].y, p[152].y];
-    const cx = (xs[0] + xs[1]) / 2, cy = (ys[0] + ys[1]) / 2, sz = Math.max(Math.abs(xs[1] - xs[0]), Math.abs(ys[1] - ys[0])) * 1.25;
-    x.clearRect(0, 0, 120, 120); x.drawImage(vb.src, cx - sz / 2, cy - sz / 2, sz, sz, 0, 0, 120, 120);
+    const c = $('mkBefore'), x = c.getContext('2d'), p = vb.pts, src = vb.src; if (!src) return;
+    x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.clearRect(0, 0, 120, 120);
+    let sx = 0, sy = 0, sw = src.width, sh = src.height;
+    try {
+      const xs = [p[234].x, p[454].x], ys = [p[10].y, p[152].y];
+      const cx = (xs[0] + xs[1]) / 2, cy = (ys[0] + ys[1]) / 2, sz = Math.max(Math.abs(xs[1] - xs[0]), Math.abs(ys[1] - ys[0])) * 1.25;
+      if (isFinite(cx + cy + sz) && sz > 8) {
+        // ritaglio quadrato attorno al viso, sempre contenuto nella foto
+        const side = Math.min(sz, src.width, src.height), x0 = Math.max(0, Math.min(src.width - side, cx - side / 2)), y0 = Math.max(0, Math.min(src.height - side, cy - side / 2));
+        sx = x0; sy = y0; sw = side; sh = side;
+      }
+    } catch (e) { }
+    if (sw === src.width && sh === src.height) { const m = Math.min(src.width, src.height); sx = (src.width - m) / 2; sy = (src.height - m) / 2; sw = sh = m; }
+    x.drawImage(src, sx, sy, sw, sh, 0, 0, 120, 120);
   }
   function renderOrigOverlay() { const c = $('mkOrigOverlay'); c.width = S.prev.width; c.height = S.prev.height; c.getContext('2d').drawImage(S.prev, 0, 0); applySplit(); }
   function applySplit() {
@@ -1072,7 +1083,7 @@
     const h = $('mkHandles'); h.hidden = !S.adjusting; if (!S.adjusting) return; h.innerHTML = '';
     const pts = E.applyAdjust(S.pts, S.adjust);
     Object.keys(E.GROUPS).forEach(g => {
-      const c = U.centroid(pts, E.GROUPS[g]), b = el('button', 'mk-handle' + (g === S.selGroup ? ' on' : '')); b.type = 'button'; b.style.left = (c.x / S.W * 100) + '%'; b.style.top = (c.y / S.H * 100) + '%'; b.setAttribute('aria-label', 'Sposta ' + GROUP_NAMES[g]); b.dataset.g = g;
+      const c = U.centroid(pts, E.GROUPS[g]), b = el('button', 'mk-handle' + (g === S.selGroup ? ' on' : '')); b.type = 'button'; b.style.left = clamp(c.x / S.W * 100, 3, 97) + '%'; b.style.top = clamp(c.y / S.H * 100, 3, 97) + '%'; b.setAttribute('aria-label', 'Sposta ' + GROUP_NAMES[g]); b.dataset.g = g;
       let last = null;
       b.addEventListener('pointerdown', ev => { S.selGroup = g; b.setPointerCapture(ev.pointerId); last = { x: ev.clientX, y: ev.clientY }; beginDrag(); ev.preventDefault(); });
       b.addEventListener('pointermove', ev => {

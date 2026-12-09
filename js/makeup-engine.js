@@ -105,6 +105,30 @@
     fm.onResults(r => { detectors.mesh.result = r; });
     return detectors.mesh;
   }
+  // Un solo rilevamento FaceMesh alla volta: l'oggetto condiviso ha un solo «slot» risultato, e due richieste
+  // in parallelo (es. Studio trucco + analisi foto profilo) si scambiavano i landmark → punti/trucco/«Prima» fuori posto.
+  let meshChain = Promise.resolve();
+  const meshQueue = fn => { const run = meshChain.then(fn, fn); meshChain = run.catch(() => { }); return run; };
+  // Controllo di coerenza dei 468/478 punti: ordine fronte → occhi → naso → labbra → mento lungo l'asse del viso, proporzioni, dentro il frame
+  function plausibleFace(lm) {
+    try {
+      if (!lm || lm.length < 468) return false;
+      const P = i => lm[i]; let bad = 0;
+      lm.forEach(p => { if (!isFinite(p.x) || !isFinite(p.y)) bad++; });
+      if (bad) return false;
+      const top = P(10), chin = P(152), L = P(234), R = P(454);
+      const ax = chin.x - top.x, ay = chin.y - top.y, len = Math.hypot(ax, ay);
+      if (len < 0.02) return false;
+      const t = q => ((q.x - top.x) * ax + (q.y - top.y) * ay) / (len * len);
+      const eyes = { x: (P(33).x + P(263).x) / 2, y: (P(33).y + P(263).y) / 2 }, nose = P(1), lips = { x: (P(13).x + P(14).x) / 2, y: (P(13).y + P(14).y) / 2 };
+      const te = t(eyes), tn = t(nose), tl = t(lips);
+      if (!(te > 0.12 && te < 0.6 && tn > te && tn < 0.85 && tl > tn && tl < 0.95)) return false;
+      const fw = Math.hypot(R.x - L.x, R.y - L.y); if (fw < 0.02) return false;
+      const ratio = len / fw; if (ratio < 0.7 || ratio > 2.2) return false;
+      const inside = lm.filter(p => p.x > -0.35 && p.x < 1.35 && p.y > -0.35 && p.y < 1.35).length;
+      return inside > lm.length * 0.97;
+    } catch (e) { return false; }
+  }
   // canvas → { landmarks:[{x,y,z}...478] normalizzati, engine }
   async function detectOnce(canvas, onStatus, opt) {
     opt = opt || {};
@@ -116,7 +140,7 @@
         if (eng === 'tasks') {
           const lm = await Promise.race([initTasks(onStatus), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout rilevatore online')), 8000))]);
           const r = lm.detect(canvas);
-          if (r && r.faceLandmarks && r.faceLandmarks[0] && r.faceLandmarks[0].length >= 468) { rememberEngine('tasks'); return { landmarks: r.faceLandmarks[0], engine: 'FaceLandmarker (IMAGE)' }; }
+          if (r && r.faceLandmarks && r.faceLandmarks[0] && r.faceLandmarks[0].length >= 468 && plausibleFace(r.faceLandmarks[0])) { rememberEngine('tasks'); return { landmarks: r.faceLandmarks[0], engine: 'FaceLandmarker (IMAGE)' }; }
           lastErr = new Error('Nessun viso trovato'); noFace = true;
         } else {
           const m = await initMesh(onStatus);
@@ -124,15 +148,22 @@
           // Dopo un cambio di dimensione il risultato può arrivare in ritardo: attendo e, se serve, riprovo una volta
           // Su telefono il primo invio compila il modello e può impiegare diversi secondi: attendo fino a ~20 s finché il motore non è «caldo»,
           // così un risultato in ritardo non viene scambiato per quello del tentativo successivo (landmark spostati → trucco e «Prima» fuori posto).
-          const cold = !m.warm, maxW = cold ? 500 : (opt.fast ? 30 : 50);
-          for (let attempt = 0; attempt < (opt.fast && !cold ? 1 : 2) && !l; attempt++) {
-            m.result = null; await m.fm.send({ image: canvas });
-            for (let w = 0; w < maxW && !m.result; w++) await new Promise(r => setTimeout(r, 40));
-            if (m.result) m.warm = true;
-            l = m.result && m.result.multiFaceLandmarks && m.result.multiFaceLandmarks[0];
-            if (!l) { await new Promise(r => setTimeout(r, 700)); m.result = null; }
-          }
-          if (l && l.length >= 468) { rememberEngine('mesh'); return { landmarks: l, engine: 'FaceMesh locale' }; }
+          // Ora: richieste in coda (una alla volta) e il risultato vale solo se il frame di origine ha le stesse dimensioni della foto inviata.
+          l = await meshQueue(async () => {
+            let got = null;
+            const cold = !m.warm, maxW = cold ? 500 : (opt.fast ? 30 : 50);
+            for (let attempt = 0; attempt < (opt.fast && !cold ? 1 : 2) && !got; attempt++) {
+              m.result = null; await m.fm.send({ image: canvas });
+              const okRes = () => { const r = m.result; if (!r) return false; const im = r.image; return !im || !im.width || (im.width === canvas.width && im.height === canvas.height); };
+              for (let w = 0; w < maxW && !(m.result && okRes()); w++) { if (m.result && !okRes()) m.result = null; await new Promise(r => setTimeout(r, 40)); }
+              if (m.result && okRes()) m.warm = true;
+              const cand = m.result && okRes() && m.result.multiFaceLandmarks && m.result.multiFaceLandmarks[0];
+              if (cand && plausibleFace(cand)) got = cand;
+              if (!got) { await new Promise(r => setTimeout(r, 700)); m.result = null; }
+            }
+            return got;
+          });
+                  if (l && l.length >= 468) { rememberEngine('mesh'); return { landmarks: l, engine: 'FaceMesh locale' }; }
           lastErr = new Error('Nessun viso trovato'); noFace = true;
         }
       } catch (e) { lastErr = e; if (eng === 'tasks') detectors.tasksDead = true; errs.push((eng === 'tasks' ? 'FaceLandmarker' : 'FaceMesh') + ': ' + String(e && e.message || e).slice(0, 90)); }

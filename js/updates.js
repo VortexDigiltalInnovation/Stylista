@@ -1,16 +1,16 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.2.1';
+  const VERSION = '4.2.2';
   const LOG = [
-    { v: '4.2.1', date: '8 dicembre 2026', items: [
+    { v: '4.2.2', date: '8 dicembre 2026', items: [
       'Correzione: su telefono il rilevatore del viso impiegava pi\u00f9 tempo del previsto al primo avvio e le ricerche successive ricevevano risultati sfasati (trucco, occhiali e riquadro \u00abPrima\u00bb fuori posto). Ora attende il primo risultato e controlla che i punti del viso siano coerenti.'
     ] },
-    { v: '4.2.1', date: '8 dicembre 2026', items: [
+    { v: '4.2.2', date: '8 dicembre 2026', items: [
       'Trucco: nuova categoria «Occhiali» con 12 montature (tondi, panto, cat-eye, aviator\u2026), 12 colori, 9 tipi di lente, regolazione di grandezza e altezza. Si posizionano su pupille e inclinazione del viso e suggeriscono le forme adatte al tuo viso.',
       'Riconoscimento del viso molto pi\u00f9 robusto: se la prima analisi fallisce, l\u2019app riprova con foto schiarita, ingrandendo le zone di pelle e ruotando la foto.'
     ] },
-    { v: '4.2.1', date: '8 dicembre 2026', items: [
+    { v: '4.2.2', date: '8 dicembre 2026', items: [
       'Trucco: nuova sezione «Dove comprare». Dal look scelto (colori e finish) ricava i prodotti e li cerca per fascia: accessibile, profumeria, professionale.',
       'Home: le occasioni (Auto, Giorno, Sera\u2026) ora scorrono con il dito e restano dentro la scheda.'
     ] },
