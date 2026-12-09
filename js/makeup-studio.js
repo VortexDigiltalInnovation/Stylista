@@ -126,6 +126,31 @@
     wire();
     buildCatbar();
   }
+  /* ---------- Chiusura editor: dialogo interno (niente confirm() bloccante), anti doppio-tocco, integrazione con il tasto/gesto Indietro ---------- */
+  function inAppConfirm(msg, okLabel, cancelLabel) {
+    return new Promise(res => {
+      const ov = el('div', 'mk-confirm'); ov.setAttribute('role', 'alertdialog'); ov.setAttribute('aria-modal', 'true');
+      const box = el('div', 'mk-confirm-box'); box.appendChild(el('p', '', esc(msg)));
+      const row = el('div', 'mk-confirm-row');
+      const no = el('button', 'secondary', esc(cancelLabel || 'Annulla')), ok = el('button', 'primary', esc(okLabel || 'OK'));
+      no.type = ok.type = 'button';
+      const done = v => { ov.remove(); res(v); };
+      no.addEventListener('click', () => done(false)); ok.addEventListener('click', () => done(true));
+      row.appendChild(no); row.appendChild(ok); box.appendChild(row); ov.appendChild(box); document.body.appendChild(ov);
+      try { no.focus(); } catch (e) { }
+    });
+  }
+  let _closing = false;
+  async function requestClose(fromPop) {
+    if (_closing) return; _closing = true;
+    try {
+      let go = true;
+      if (S.undo.length) go = await inAppConfirm('Chiudere l\u2019editor? Le modifiche non salvate andranno perse.', 'Chiudi', 'Continua a modificare');
+      if (!go) { if (fromPop) { try { history.pushState({ mkEditor: 1 }, ''); S._edHist = true; } catch (e) { } } return; }
+      $('mkEditor').hidden = true; $('mkEmpty').hidden = false; S.src = null; status('');
+      if (!fromPop && S._edHist) { S._edHist = false; try { history.back(); } catch (e) { } } else S._edHist = false;
+    } finally { _closing = false; }
+  }
   function status(msg) { const a = $('mkStatus'), b = $('mkEmptyStatus'); if (a) a.textContent = msg || ''; if (b) b.textContent = msg || ''; }
   function toast(m) { if (window.stylistaToast) return window.stylistaToast(m); let t = $('mkToast'); if (!t) { t = el('div', 'shopping-toast'); t.id = 'mkToast'; t.setAttribute('role', 'status'); document.body.appendChild(t); } t.textContent = m; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2800); }
 
@@ -191,7 +216,7 @@
       S.prev = scaledCopy(canvas, S.k); S.ptsP = pts.map(p => ({ x: p.x * S.k, y: p.y * S.k }));
       S.look = E.defaultLook(); S.strength = 1;
       if (S.pendingLook) { applyPending(); }
-      $('mkEmpty').hidden = true; $('mkEditor').hidden = false; $('mkBeforeBtn').classList.remove('on');
+      $('mkEmpty').hidden = true; $('mkEditor').hidden = false; $('mkBeforeBtn').classList.remove('on'); if (!S._edHist) { try { history.pushState({ mkEditor: 1 }, ''); S._edHist = true; } catch (e) { } }
       layoutStage(); drawBefore(); renderOrigOverlay(); renderAnalysis(); renderControls(); refreshTop(); renderPreview(); schedule();
       status(cropped ? 'Viso pronto · foto inquadrata. Scegli look o occhiali.' : 'Viso pronto. Scegli un look o prova gli occhiali.');
     } catch (e) {
@@ -1057,7 +1082,7 @@
       actions.appendChild(acc); actions.appendChild(rev);
     }
     actions.appendChild(ok);
-    box.appendChild(actions);
+    if (H.selectedId || H.mode === 'tinta' || preview) box.appendChild(actions);
     box.appendChild(el('p', 'sub', 'Taglio reale via proxy AI. La tinta locale è solo anteprima.'));
   }
 
@@ -1249,7 +1274,8 @@
       };
       setTimeout(add, 1500); window.addEventListener('stylista:profile-face', add);
     })();
-    $('mkBack').addEventListener('click', () => { if (S.undo.length && !confirm('Chiudere l\u2019editor? Le modifiche non salvate andranno perse.')) return; $('mkEditor').hidden = true; $('mkEmpty').hidden = false; S.src = null; status(''); });
+    $('mkBack').addEventListener('click', () => requestClose(false));
+    window.addEventListener('popstate', () => { const ed = $('mkEditor'); if (ed && !ed.hidden) { S._edHist = false; requestClose(true); } });
     $('mkUndo').addEventListener('click', doUndo); $('mkRedo').addEventListener('click', doRedo); $('mkSave').addEventListener('click', exportPNG);
     $('mkFav').addEventListener('click', toggleFav);
     $('mkHelp').addEventListener('click', () => sheet(HELP_HTML)); $('mkNotes').addEventListener('click', () => sheet(summaryHtml()));

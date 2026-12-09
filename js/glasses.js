@@ -79,45 +79,105 @@
     return key;
   }
 
+  /* ---------- luce della scena: campiono guance e fronte per adattare ombre, riflessi e colore della montatura ---------- */
+  var ENV = { lum: .6, dir: 0, rgb: [255, 255, 255] }, SNAP = null, SNAPC = null;
+  function sampleEnv(ctx, pts) {
+    var env = { lum: .6, dir: 0, rgb: [255, 255, 255] };
+    try {
+      var cv = ctx.canvas, W = cv.width, H = cv.height, fw = dist(pts[234], pts[454]) || 100, r = Math.max(4, fw * .05);
+      var patch = function (p) {
+        if (!p) return null;
+        var x = Math.max(0, Math.round(p.x - r)), y = Math.max(0, Math.round(p.y - r)), w = Math.min(W - x, Math.round(2 * r)), h = Math.min(H - y, Math.round(2 * r));
+        if (w < 2 || h < 2) return null;
+        var d = ctx.getImageData(x, y, w, h).data, R = 0, G = 0, B = 0, n = 0;
+        for (var i = 0; i < d.length; i += 8) { R += d[i]; G += d[i + 1]; B += d[i + 2]; n++; }
+        return n ? [R / n, G / n, B / n] : null;
+      };
+      var cl = patch(pts[205]), cr = patch(pts[425]), fh = patch(pts[151] || pts[10]);
+      var L = function (c) { return c ? (.299 * c[0] + .587 * c[1] + .114 * c[2]) / 255 : null; };
+      var ll = L(cl), lr = L(cr), lf = L(fh), arr = [ll, lr, lf].filter(function (v) { return v != null; });
+      if (arr.length) env.lum = Math.max(.15, Math.min(1, arr.reduce(function (q, v) { return q + v; }, 0) / arr.length));
+      if (ll != null && lr != null) env.dir = Math.max(-1, Math.min(1, (lr - ll) / ((lr + ll) || 1) * 3));
+      var cs = [cl, cr, fh].filter(Boolean);
+      if (cs.length) { var m = [0, 1, 2].map(function (k) { return cs.reduce(function (q, c) { return q + c[k]; }, 0) / cs.length; }), mx = Math.max(m[0], m[1], m[2]) || 1; env.rgb = m.map(function (v) { return Math.round(v / mx * 255); }); }
+    } catch (e) { }
+    return env;
+  }
+  function snapshot(ctx) {
+    try {
+      var cv = ctx.canvas; if (!SNAPC) SNAPC = document.createElement('canvas');
+      if (SNAPC.width !== cv.width || SNAPC.height !== cv.height) { SNAPC.width = cv.width; SNAPC.height = cv.height; }
+      var sc = SNAPC.getContext('2d'); sc.setTransform(1, 0, 0, 1, 0, 0); sc.globalCompositeOperation = 'source-over'; sc.clearRect(0, 0, SNAPC.width, SNAPC.height); sc.drawImage(cv, 0, 0);
+      return SNAPC;
+    } catch (e) { return null; }
+  }
+  function solidOf(key, fill) { if (key === 'tort') return '#4a2c12'; if (key === 'gold') return '#b8912e'; if (key === 'silver') return '#9aa0a8'; if (key === 'clear') return '#dfe6ec'; return typeof fill === 'string' && fill.charAt(0) === '#' ? fill : '#222222'; }
+  function hexA(hex, a) { var h = String(hex).replace('#', ''); if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2]; var n = parseInt(h, 16) || 0; return 'rgba(' + (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + a + ')'; }
+
   /* ---------- disegno ---------- */
   // o: {style, frame, tint, size, dy}; unit = distanza pupillare in pixel; cx,cy centro ponte; ang rotazione; sxL,sxR scala prospettica
   function drawGlasses(ctx, st, o, cx, cy, unit, ang, sxL, sxR, ears) {
-    var f = byId(FRAMES, o.frame), tn = byId(TINTS, o.tint), key = f[2];
+    var env = ENV, f = byId(FRAMES, o.frame), tn = byId(TINTS, o.tint), key = f[2];
     var sz = 1 + (o.size || 0) / 100, w = st.w * sz, h = st.h * sz, t = st.t * (key === 'clear' ? 1.15 : 1);
     var spacing = st.single ? 0 : .55 * sz;
+    var sdx = -env.dir * .035, sdy = .045, shA = (.16 + .26 * env.lum).toFixed(3);      // ombra: cade dal lato opposto alla luce
+    var dk = .62 + .38 * Math.min(1, env.lum * 1.25), scene = 'rgb(' + Math.round(env.rgb[0] * dk) + ',' + Math.round(env.rgb[1] * dk) + ',' + Math.round(env.rgb[2] * dk) + ')';
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang); ctx.scale(unit, unit);
-    var lw = t, fill = frameFill(ctx, key, -h / 2, h / 2);
+    var lw = t, fill = frameFill(ctx, key, -h / 2, h / 2), solid = solidOf(key, fill);
     var sides = st.single ? [0] : [-1, 1];
-    // aste verso le orecchie
+    // aste: sfumano verso l'orecchio (spariscono dietro il padiglione) e proiettano una leggera ombra
     if (ears && t > 0) {
-      ctx.save(); ctx.lineCap = 'round'; ctx.strokeStyle = typeof fill === 'string' ? fill : (key === 'tort' ? '#4a2c12' : fill); ctx.globalAlpha = .9; ctx.lineWidth = Math.max(.02, t * .75);
-      [-1, 1].forEach(function (s) { var e = ears[s < 0 ? 0 : 1]; if (!e) return; ctx.beginPath(); ctx.moveTo(s * (spacing + w / 2 * (st.single ? .5 : 1)) , -h * .12); ctx.lineTo(e.x, e.y); ctx.stroke(); });
-      ctx.restore();
+      [-1, 1].forEach(function (s) {
+        var e = ears[s < 0 ? 0 : 1]; if (!e) return;
+        var x0 = s * (spacing + w / 2 * (st.single ? .5 : 1)), y0 = -h * .12;
+        var g = ctx.createLinearGradient(x0, y0, e.x, e.y); g.addColorStop(0, hexA(solid, 1)); g.addColorStop(.55, hexA(solid, .85)); g.addColorStop(1, hexA(solid, .15));
+        ctx.save(); ctx.lineCap = 'round'; ctx.strokeStyle = g; ctx.lineWidth = Math.max(.02, t * .7);
+        ctx.shadowColor = 'rgba(15,8,4,' + (shA * .8) + ')'; ctx.shadowBlur = .045 * unit; ctx.shadowOffsetX = sdx * unit; ctx.shadowOffsetY = sdy * unit * .8;
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(e.x, e.y); ctx.stroke(); ctx.restore();
+      });
     }
     // ponte
     if (!st.single && t > 0) {
-      ctx.save(); ctx.lineWidth = Math.max(.02, t * 1.05); ctx.strokeStyle = typeof fill === 'string' ? fill : (key === 'tort' ? '#4a2c12' : fill); ctx.lineCap = 'round';
+      ctx.save(); ctx.lineWidth = Math.max(.02, t * 1.05); ctx.strokeStyle = typeof fill === 'string' ? fill : solid; ctx.lineCap = 'round';
+      ctx.shadowColor = 'rgba(15,8,4,' + shA + ')'; ctx.shadowBlur = .04 * unit; ctx.shadowOffsetX = sdx * unit; ctx.shadowOffsetY = sdy * unit * .7;
       ctx.beginPath(); ctx.moveTo(-(spacing - w / 2) + .01, -h * .2); ctx.quadraticCurveTo(0, -h * .42, (spacing - w / 2) - .01, -h * .2); ctx.stroke(); ctx.restore();
     }
     sides.forEach(function (s) {
       ctx.save(); ctx.translate(s * spacing, 0); ctx.scale((s < 0 ? sxL : s > 0 ? sxR : 1) * (s < 0 ? -1 : 1), 1);
-      var W2 = st.single ? w : w; lensPath(ctx, st.id, W2, h);
+      var sg = (env.dir >= 0 ? 1 : -1) * (s < 0 ? -1 : 1);                               // lato da cui arriva il riflesso (nel sistema locale della lente)
+      lensPath(ctx, st.id, w, h);
+      var m0 = null; try { m0 = ctx.getTransform(); } catch (e0) { }
       // lente
       ctx.save(); ctx.clip();
+      if (SNAP && m0) { ctx.save(); var kk = 1.045; ctx.setTransform(kk, 0, 0, kk, m0.e * (1 - kk), m0.f * (1 - kk)); ctx.globalAlpha = .92; ctx.drawImage(SNAP, 0, 0); ctx.restore(); }   // rifrazione: la pelle dietro la lente appare appena ingrandita
       if (tn[2] || tn[3]) {
-        if (tn[3] === 'grad') { var g = ctx.createLinearGradient(0, -h / 2, 0, h / 2); g.addColorStop(0, 'rgba(30,30,34,.7)'); g.addColorStop(1, 'rgba(30,30,34,.05)'); ctx.fillStyle = g; }
-        else if (tn[3] === 'mirror') { var g2 = ctx.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2); g2.addColorStop(0, 'rgba(150,200,235,.7)'); g2.addColorStop(.5, 'rgba(90,130,175,.55)'); g2.addColorStop(1, 'rgba(200,170,220,.6)'); ctx.fillStyle = g2; }
-        else { ctx.globalAlpha = tn[3]; ctx.fillStyle = tn[2]; }
-        ctx.fillRect(-w, -h, w * 2, h * 2); ctx.globalAlpha = 1;
-      } else { ctx.fillStyle = 'rgba(190,215,235,.10)'; ctx.fillRect(-w, -h, w * 2, h * 2); }
-      var gl = ctx.createLinearGradient(-w / 2, -h / 2, w * .1, h / 2); gl.addColorStop(0, 'rgba(255,255,255,.34)'); gl.addColorStop(.35, 'rgba(255,255,255,.08)'); gl.addColorStop(.36, 'rgba(255,255,255,0)'); ctx.fillStyle = gl; ctx.fillRect(-w, -h, w * 2, h * 2);
+        if (tn[3] === 'grad') { var g = ctx.createLinearGradient(0, -h / 2, 0, h / 2); g.addColorStop(0, 'rgba(30,30,34,.7)'); g.addColorStop(1, 'rgba(30,30,34,.05)'); ctx.fillStyle = g; ctx.fillRect(-w, -h, w * 2, h * 2); }
+        else if (tn[3] === 'mirror') { var g2 = ctx.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2); g2.addColorStop(0, 'rgba(150,200,235,.7)'); g2.addColorStop(.5, 'rgba(90,130,175,.55)'); g2.addColorStop(1, 'rgba(200,170,220,.6)'); ctx.fillStyle = g2; ctx.fillRect(-w, -h, w * 2, h * 2); }
+        else { ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = Math.min(1, tn[3] * 1.15); ctx.fillStyle = tn[2]; ctx.fillRect(-w, -h, w * 2, h * 2); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = tn[3] * .22; ctx.fillRect(-w, -h, w * 2, h * 2); ctx.globalAlpha = 1; }
+      } else { ctx.fillStyle = 'rgba(190,215,235,.08)'; ctx.fillRect(-w, -h, w * 2, h * 2); }
+      // bordo della lente più scuro (spessore del vetro)
+      var vg = ctx.createRadialGradient(0, 0, Math.min(w, h) * .3, 0, 0, Math.max(w, h) * .66); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(10,20,30,.16)'); ctx.fillStyle = vg; ctx.fillRect(-w, -h, w * 2, h * 2);
+      // riflessi coerenti con la luce della foto
+      var gl = ctx.createLinearGradient(-sg * w / 2, -h / 2, sg * w * .1, h / 2); gl.addColorStop(0, 'rgba(255,255,255,' + (.10 + .30 * env.lum).toFixed(3) + ')'); gl.addColorStop(.4, 'rgba(255,255,255,.05)'); gl.addColorStop(.41, 'rgba(255,255,255,0)'); ctx.fillStyle = gl; ctx.fillRect(-w, -h, w * 2, h * 2);
+      ctx.save(); ctx.rotate(-.5 * sg); ctx.fillStyle = 'rgba(255,255,255,' + (.06 + .12 * env.lum).toFixed(3) + ')'; ctx.fillRect(-sg * w * .18 - w * .03, -h, w * .06, h * 2); ctx.restore();
       ctx.restore();
       // montatura
       if (t > 0) {
-        ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.28)'; ctx.shadowBlur = .05 * 100 / 100 * unit; ctx.shadowOffsetY = .03 * unit;
-        ctx.lineJoin = 'round'; ctx.lineWidth = lw; ctx.strokeStyle = fill; lensPath(ctx, st.id, w, h); ctx.stroke();
-        ctx.restore();
-        if (st.id === 'browline') { ctx.save(); ctx.fillStyle = fill; ctx.beginPath(); ctx.moveTo(-w / 2 - lw / 2, -h / 2 - lw * .9); ctx.lineTo(w / 2 + lw / 2, -h / 2 - lw * .9); ctx.lineTo(w / 2 + lw / 2, -h * .18); ctx.lineTo(-w / 2 - lw / 2, -h * .18); ctx.closePath(); ctx.fill(); ctx.restore(); }
+        ctx.save(); ctx.lineJoin = 'round'; ctx.lineWidth = lw; ctx.strokeStyle = fill;
+        ctx.shadowColor = 'rgba(15,8,4,' + shA + ')'; ctx.shadowBlur = .075 * unit; ctx.shadowOffsetX = sdx * unit; ctx.shadowOffsetY = sdy * unit;
+        lensPath(ctx, st.id, w, h); ctx.stroke(); ctx.restore();
+        ctx.save(); ctx.lineJoin = 'round'; ctx.lineWidth = lw; ctx.strokeStyle = fill;
+        ctx.shadowColor = 'rgba(15,8,4,' + (shA * 1.2) + ')'; ctx.shadowBlur = .014 * unit; ctx.shadowOffsetY = .01 * unit;
+        lensPath(ctx, st.id, w, h); ctx.stroke(); ctx.restore();
+        if (key !== 'clear') {
+          // smusso: luce sul bordo superiore, ombra su quello inferiore
+          ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+          ctx.translate(0, -lw * .2); ctx.lineWidth = lw * .3; ctx.globalCompositeOperation = 'screen'; ctx.strokeStyle = 'rgba(255,255,255,' + ((key === 'gold' || key === 'silver' ? .22 : .10) + .22 * env.lum).toFixed(3) + ')'; lensPath(ctx, st.id, w, h); ctx.stroke();
+          ctx.translate(0, lw * .42); ctx.globalCompositeOperation = 'multiply'; ctx.strokeStyle = 'rgba(0,0,0,.28)'; lensPath(ctx, st.id, w, h); ctx.stroke(); ctx.restore();
+        }
+        // colore della scena sulla montatura (ambienti scuri o caldi la scuriscono/scaldano)
+        ctx.save(); ctx.lineJoin = 'round'; ctx.lineWidth = lw; ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = .55; ctx.strokeStyle = scene; lensPath(ctx, st.id, w, h); ctx.stroke(); ctx.restore();
+        if (st.id === 'browline') { ctx.save(); ctx.fillStyle = fill; ctx.beginPath(); ctx.moveTo(-w / 2 - lw / 2, -h / 2 - lw * .9); ctx.lineTo(w / 2 + lw / 2, -h / 2 - lw * .9); ctx.lineTo(w / 2 + lw / 2, -h * .18); ctx.lineTo(-w / 2 - lw / 2, -h * .18); ctx.closePath(); ctx.fill(); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = .55; ctx.fillStyle = scene; ctx.fill(); ctx.restore(); }
         if (key === 'clear') { ctx.save(); ctx.lineWidth = lw * .25; ctx.strokeStyle = 'rgba(255,255,255,.7)'; lensPath(ctx, st.id, w - lw * .5, h - lw * .5); ctx.stroke(); ctx.restore(); }
       } else { ctx.save(); ctx.lineWidth = .012; ctx.strokeStyle = 'rgba(120,120,130,.6)'; lensPath(ctx, st.id, w, h); ctx.stroke(); ctx.restore(); }
       ctx.restore();
@@ -180,6 +240,7 @@
       var af = autoFit(pts, o.style);
       oo = Object.assign({}, o, { size: af.size, dy: af.dy, _auto: true });
     }
+    ENV = sampleEnv(ctx, pts); SNAP = snapshot(ctx);
     var ang = Math.atan2(b.y - a.y, b.x - a.x), cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
     var dyU = ((oo.dy || 0) / 100) + .04;
     var nx = -Math.sin(ang), ny = Math.cos(ang);
@@ -413,9 +474,12 @@
     ctx.translate(cx, cy);
     ctx.rotate(ang);
     ctx.transform(sx, 0, skew, 1, 0, 0);
-    ctx.shadowColor = 'rgba(20,16,12,.16)';
-    ctx.shadowBlur = unit * 0.04;
-    ctx.shadowOffsetY = unit * 0.016;
+    var env2 = sampleEnv(ctx, pts);
+    ctx.shadowColor = 'rgba(20,12,8,' + (.14 + .2 * env2.lum).toFixed(3) + ')';
+    ctx.shadowBlur = unit * 0.07;
+    ctx.shadowOffsetX = -env2.dir * unit * 0.035;
+    ctx.shadowOffsetY = unit * 0.04;
+    try { ctx.filter = 'brightness(' + (.72 + .34 * env2.lum).toFixed(2) + ') saturate(' + (.9 + .1 * env2.lum).toFixed(2) + ')'; } catch (eF) {}
     ctx.drawImage(e.c, -W / 2, -H / 2, W, H);
     ctx.restore();
   }

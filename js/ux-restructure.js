@@ -174,6 +174,22 @@
       [status, controls, analysis].forEach(function (n) { if (n) scroll.appendChild(n); });
       catwrap.addEventListener('click', function (e) { if (e.target.closest('.mk-cat')) setTimeout(function () { scroll.scrollTop = 0; }, 0); });
       dock.appendChild(scroll); dock.appendChild(catwrap); if (sheet) dock.appendChild(sheet);
+      /* barra categorie a scomparsa: si nasconde scorrendo verso il basso, torna scorrendo verso l'alto o toccando la maniglia */
+      var handle = document.createElement('button'); handle.type = 'button'; handle.className = 'mk-bar-handle'; handle.id = 'mkBarHandle'; handle.setAttribute('aria-label', 'Mostra la barra delle categorie'); handle.innerHTML = '<span></span>';
+      dock.appendChild(handle);
+      var barLast = 0, barAcc = 0, barLock = 0;
+      function barHide(v) { ed.classList.toggle('mk-bar-hidden', v); barLock = Date.now() + 450; barAcc = 0; barLast = scroll.scrollTop; }
+      scroll.addEventListener('scroll', function () {
+        var y = scroll.scrollTop, d = y - barLast; barLast = y;
+        if (Date.now() < barLock) return;
+        if (d * barAcc < 0) barAcc = 0; barAcc += d;
+        var hidden = ed.classList.contains('mk-bar-hidden');
+        if (!hidden && barAcc > 36 && y > 60 && scroll.scrollHeight - scroll.clientHeight > 140) barHide(true);
+        else if (hidden && (barAcc < -24 || y < 16)) barHide(false);
+      }, { passive: true });
+      handle.addEventListener('click', function () { barHide(false); });
+      catwrap.addEventListener('click', function () { if (ed.classList.contains('mk-bar-hidden')) barHide(false); });
+      new MutationObserver(function () { if (ed.hidden) ed.classList.remove('mk-bar-hidden'); }).observe(ed, { attributes: true, attributeFilter: ['hidden'] });
       box.insertAdjacentElement('afterend', dock);
       /* il pannello ha una transform (animazione) che bloccherebbe il «fixed»: la tolgo mentre l'editor è aperto */
       var panel = $('panel-makeup');

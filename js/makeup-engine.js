@@ -970,17 +970,36 @@
         product('color', 0.7 * a, r * 0.06, null, draw, col); product('soft-light', 0.4 * a, r * 0.05, null, draw, col);
       });
     }
-    /* 8. Matita per occhi: tratto sulla rima ciliare superiore + codina, linea inferiore leggera */
+    /* 8. Matita per occhi: segue la rima ciliare reale (spessore variabile); la codina prolunga la linea inferiore dell'occhio ed è rastremata */
     if (amt(look.liner) > 0) {
       const stL = (LINER_STYLES[look.liner.style] || LINER_STYLES.classic);
-      const a = amt(look.liner) * (stL.thick || 1), col = look.liner.color, wingMul = stL.wing || 0.35;
-      product('multiply', 0.8 * a, fw * 0.0035, null, c => {
-        c.strokeStyle = col; c.lineCap = 'round'; c.lineJoin = 'round';
+      const a = amt(look.liner) * (stL.thick || 1), col = look.liner.color, wingK = (stL.wing || 0.35) / 0.35;
+      product('multiply', clamp(0.55 + 0.4 * amt(look.liner), 0, 0.95), fw * 0.0022, null, c => {
+        c.strokeStyle = col; c.fillStyle = col; c.lineCap = 'round'; c.lineJoin = 'round';
         eyes.forEach(e => {
-          const n = e.U.length, o = e.U[0], d = norm2(sub(o, e.U[2])), up = norm2(sub(e.B[0], e.U[0])), wing = fw * 0.075 * a;
-          const tip = add(add(o, mul(d, wing * (wingMul / 0.35))), mul(up, wing * 0.38 * (wingMul / 0.35)));
-          c.lineWidth = fw * (0.008 + 0.012 * a); smoothPath(c, [tip, o].concat(e.U.slice(1)), false); c.stroke();
-          c.lineWidth = fw * 0.005; c.globalAlpha = 0.5 * a; smoothPath(c, e.Lw.slice(0, 7), false); c.stroke(); c.globalAlpha = 1;
+          const n = e.U.length, o = e.U[0], inn = e.U[n - 1];
+          const ax = norm2(sub(o, inn));
+          let nrm = perp(ax); const tb = sub(e.B[0], o); if (nrm.x * tb.x + nrm.y * tb.y < 0) nrm = mul(nrm, -1); // verso l'alto (sopracciglio)
+          const lowDir = norm2(sub(o, e.Lw[3]));
+          const dir = norm2(add(mul(lowDir, 0.75), mul(nrm, 0.25)));
+          const wl = Math.min(fw * 0.075, fw * 0.03 * wingK * (0.6 + 0.4 * a));
+          const tip = add(o, mul(dir, wl));
+          const w0 = fw * (0.0055 + 0.007 * Math.min(a, 1.4));
+          // linea sulla rima superiore: segmenti con spessore massimo a metà palpebra
+          for (let k = 0; k < n - 1; k++) {
+            c.lineWidth = w0 * (0.65 + 0.7 * Math.sin(Math.PI * (k + 0.5) / (n - 1)));
+            c.beginPath(); c.moveTo(e.U[k].x, e.U[k].y); c.lineTo(e.U[k + 1].x, e.U[k + 1].y); c.stroke();
+          }
+          if (wl > fw * 0.006) {
+            const base = e.U[Math.min(2, n - 1)], mid = lerp(o, tip, 0.5);
+            c.beginPath();
+            c.moveTo(base.x + nrm.x * w0 * 0.6, base.y + nrm.y * w0 * 0.6);
+            c.quadraticCurveTo(mid.x + nrm.x * w0 * 0.55, mid.y + nrm.y * w0 * 0.55, tip.x, tip.y);
+            c.quadraticCurveTo(mid.x - nrm.x * w0 * 0.1, mid.y - nrm.y * w0 * 0.1, base.x - nrm.x * w0 * 0.5, base.y - nrm.y * w0 * 0.5);
+            c.closePath(); c.fill();
+          }
+          // linea inferiore leggera, solo dall'angolo esterno verso il centro
+          c.save(); c.globalAlpha = 0.45 * Math.min(a, 1); c.lineWidth = w0 * 0.55; smoothPath(c, e.Lw.slice(0, 7), false); c.stroke(); c.restore();
         });
       }, col);
     }

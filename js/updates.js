@@ -1,8 +1,15 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.6.10';
+  const VERSION = '4.6.11';
   const LOG = [
+    { v: '4.6.11', date: '9 dicembre 2026', items: [
+      'Matita occhi: segue la rima ciliare e la codina prolunga la linea dell’occhio (più corta e rastremata).',
+      'Indietro dall’editor trucco: niente più blocco, la conferma è un dialogo dell’app e il gesto/tasto Indietro chiude solo l’editor.',
+      'Occhiali più realistici: ombre dal lato giusto, riflessi e colore della montatura adattati alla luce della foto, lenti con leggera rifrazione, aste che sfumano verso l’orecchio.',
+      'Capelli: la lista scorre in verticale anche toccando le miniature; «Applica taglio AI» è un pulsante compatto che compare solo dopo aver scelto uno stile.',
+      'Barra inferiore a scomparsa: si nasconde scorrendo verso il basso e torna scorrendo verso l’alto o toccando la maniglia.'
+    ] },
     { v: '4.6.10', date: '9 dicembre 2026', items: [
       'Trucco: la faccia non è più allargata (aspect-ratio rispettato, ritaglio 3:4).',
       'Pagine e controlli dello studio: scroll verticale ripristinato.'
