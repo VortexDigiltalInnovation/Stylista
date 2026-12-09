@@ -520,6 +520,21 @@
       });
     });
   }
+
+  function appendBuy(box, cat) {
+    try {
+      const Shop = window.StylistaMakeupShop;
+      if (!Shop || !Shop.productBox) return;
+      const buyCats = ['lips', 'shadow', 'blush', 'liner', 'lashes', 'brows', 'base', 'concealer', 'contour', 'highlight'];
+      if (buyCats.indexOf(cat) < 0) return;
+      // forza amt > 0 per mostrare link utili sul colore scelto
+      const L = S.look[cat] || {};
+      const look = Object.assign({}, S.look, { [cat]: Object.assign({}, L, { amt: L.amt > 0 ? L.amt : 40 }) });
+      const node = Shop.productBox(cat, look);
+      if (node && !node.hidden) box.appendChild(node);
+    } catch (e) { /* facoltativo */ }
+  }
+
   function renderControls() {
     saveControlScrolls();
     const box = $('mkControls'); if (!box) return; box.innerHTML = ''; box.hidden = S.collapsed;
@@ -565,17 +580,19 @@
       const mk = (key, label) => { const r = el('div', 'mk-sw-row'); r.appendChild(el('span', 'mk-sw-label', label)); E.SW[cat].forEach(([n, h]) => r.appendChild(swatch(h, n, L[key].toLowerCase() === h, () => { change(() => { L[key] = h; ensureAmt(cat); }); renderControls(); }, L.finish))); const w = el('div', 'mk-sw-group'); w.appendChild(r); w.appendChild(cname(L[key], label)); return w; };
       box.appendChild(mk('color', L.mode === 'solid' ? 'Colore' : 'Colore 1'));
       if (L.mode !== 'solid') box.appendChild(mk('color2', 'Colore 2'));
+      appendBuy(box, cat);
       restoreControlScrolls();
       return;
     }
     if (cat === 'base') {
       const r = el('div', 'mk-sw-row'); r.appendChild(el('span', 'mk-sw-label', 'Tono'));
-      E.SW.base.forEach(([k, name]) => r.appendChild(swatch(E.baseTone(S.an.skinRGB, k), name, L.tone === k, () => { change(() => { L.tone = k; ensureAmt('base'); }); renderControls(); }, 'matte'))); box.appendChild(r); restoreControlScrolls(); return;
+      E.SW.base.forEach(([k, name]) => r.appendChild(swatch(E.baseTone(S.an.skinRGB, k), name, L.tone === k, () => { change(() => { L.tone = k; ensureAmt('base'); }); renderControls(); }, 'matte'))); box.appendChild(r); appendBuy(box, 'base'); restoreControlScrolls(); return;
     }
     if (SWKEY[cat]) {
       const r = el('div', 'mk-sw-row'); r.appendChild(el('span', 'mk-sw-label', 'Colore'));
-      E.SW[SWKEY[cat]].forEach(([n, h]) => r.appendChild(swatch(h, n, (L.color || '').toLowerCase() === h, () => { change(() => { L.color = h; ensureAmt(cat); }); renderControls(); }, 'satin'))); box.appendChild(r); box.appendChild(cname(L.color)); restoreControlScrolls(); return;
+      E.SW[SWKEY[cat]].forEach(([n, h]) => r.appendChild(swatch(h, n, (L.color || '').toLowerCase() === h, () => { change(() => { L.color = h; ensureAmt(cat); }); renderControls(); }, 'satin'))); box.appendChild(r); box.appendChild(cname(L.color)); appendBuy(box, cat); restoreControlScrolls(); return;
     }
+    appendBuy(box, cat);
     const b = el('button', 'secondary mk-small', L && L.amt ? 'Azzera ' + title.toLowerCase() : 'Applica ' + title.toLowerCase()); b.type = 'button';
     b.addEventListener('click', () => { change(() => { L.amt = L.amt ? 0 : DEFAULT_AMT[cat] || 40; }); renderControls(); }); box.appendChild(b);
     restoreControlScrolls();

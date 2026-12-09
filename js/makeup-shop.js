@@ -50,13 +50,44 @@
     return 'https://www.google.com/search?q=' + q + '+' + encodeURIComponent('(' + STORES[tier].site + ')');
   }
   function tierNow() { try { var t = localStorage.getItem(KEY); if (STORES[t]) return t; } catch (e) {} return 'medio'; }
-  function box(look) {
-    var tier = tierNow(), list = items(look);
-    var wrap = document.createElement('div'); wrap.className = 'mks';
-    if (!list.length) { wrap.hidden = true; return wrap; }
-    var h = '<h4>Dove comprare</h4><div class="mk-pills mks-tiers" role="group" aria-label="Fascia">' +
-      Object.keys(STORES).map(function (k) { return '<button type="button" class="mk-pill' + (k === tier ? ' on' : '') + '" data-tier="' + k + '" aria-pressed="' + (k === tier) + '">' + STORES[k].label + '</button>'; }).join('') +
-      '</div><p class="sub mks-hint">' + esc(STORES[tier].hint) + ' Ricerche mirate ai colori del tuo look, senza prezzi.</p><ul class="mks-list">';
+  var CAT_LABEL = {
+    lips: 'Rossetto', shadow: 'Ombretto', blush: 'Blush', liner: 'Eyeliner', lashes: 'Mascara',
+    brows: 'Sopracciglia', base: 'Base', concealer: 'Correttore', contour: 'Contour', highlight: 'Illuminante'
+  };
+  /** Una sola categoria (es. lips, shadow) → riga prodotto + link */
+  function itemForCat(cat, look) {
+    var l = look || {}, g = function (k) { return l[k] || { amt: 0 }; };
+    if (cat === 'lips') {
+      var lp = g('lips'), ln = nameOf(lp.color || '#c8202f');
+      return ['Labbra', 'rossetto ' + ln + ' ' + (FIN[lp.finish] || 'satinato'), 'rossetto ' + ln + ' ' + (FIN[lp.finish] || '')];
+    }
+    if (cat === 'shadow') {
+      var s = g('shadow'), n1 = nameOf(s.color || '#8a7566');
+      var n2 = s.color2 && (s.mode === 'two' || s.mode === 'gradient') ? nameOf(s.color2) : '';
+      return ['Ombretto', 'ombretto ' + n1 + (n2 && n2 !== n1 ? ' e ' + n2 : '') + ' ' + (FIN[s.finish] || ''), 'palette ombretti ' + n1 + (n2 ? ' ' + n2 : '') + ' ' + (FIN[s.finish] || '')];
+    }
+    if (cat === 'blush') return ['Blush', 'blush ' + nameOf(g('blush').color || '#c9959a'), 'blush ' + nameOf(g('blush').color || '#c9959a')];
+    if (cat === 'liner') {
+      var ls = g('liner');
+      return ['Eyeliner', 'eyeliner ' + nameOf(ls.color || '#15110f'), 'eyeliner ' + nameOf(ls.color || '#15110f') + (ls.style === 'smoky' ? ' kajal' : ' liquido')];
+    }
+    if (cat === 'lashes') return ['Mascara', LASH[g('lashes').style] || 'mascara', LASH[g('lashes').style] || 'mascara volumizzante'];
+    if (cat === 'brows') return ['Sopracciglia', 'matita o gel ' + nameOf(g('brows').color || '#4a2f20'), 'matita sopracciglia ' + nameOf(g('brows').color || '#4a2f20')];
+    if (cat === 'base') return ['Base', 'fondotinta', 'fondotinta ' + (g('base').amt > 50 ? 'media copertura' : 'leggero')];
+    if (cat === 'concealer') return ['Correttore', 'correttore', 'correttore viso occhi'];
+    if (cat === 'contour') return ['Contour', 'terra contour ' + nameOf(g('contour').color || '#9a6b50'), 'contour bronzer ' + nameOf(g('contour').color || '#9a6b50')];
+    if (cat === 'highlight') return ['Illuminante', 'illuminante ' + nameOf(g('highlight').color || '#f3dcc0'), 'illuminante ' + nameOf(g('highlight').color || '#f3dcc0')];
+    return null;
+  }
+  function renderList(wrap, list, onTier) {
+    var tier = tierNow();
+    if (!list.length) { wrap.hidden = true; return; }
+    wrap.hidden = false;
+    var h = '<div class="mk-pills mks-tiers" role="group" aria-label="Fascia">' +
+      Object.keys(STORES).map(function (k) {
+        return '<button type="button" class="mk-pill' + (k === tier ? ' on' : '') + '" data-tier="' + k + '" aria-pressed="' + (k === tier) + '">' + STORES[k].label + '</button>';
+      }).join('') +
+      '</div><p class="sub mks-hint">' + esc(STORES[tier].hint) + ' Solo ricerche, senza prezzi né affiliazioni.</p><ul class="mks-list">';
     list.forEach(function (r) {
       h += '<li><div><b>' + esc(r[0]) + '</b><span>' + esc(r[1]) + '</span></div><div class="mks-links">' +
         '<a href="' + url('store', r[2], tier) + '" target="_blank" rel="noopener">Negozi</a>' +
@@ -67,9 +98,36 @@
     wrap.addEventListener('click', function (e) {
       var b = e.target.closest && e.target.closest('[data-tier]'); if (!b) return;
       try { localStorage.setItem(KEY, b.dataset.tier); } catch (x) {}
-      var n = box(look); wrap.replaceWith(n);
+      if (onTier) onTier();
     });
+  }
+  function box(look) {
+    var wrap = document.createElement('div'); wrap.className = 'mks';
+    var list = items(look);
+    if (!list.length) { wrap.hidden = true; return wrap; }
+    var title = document.createElement('h4'); title.textContent = 'Dove comprare';
+    wrap.appendChild(title);
+    var body = document.createElement('div'); wrap.appendChild(body);
+    function paint() { body.innerHTML = ''; var w = document.createElement('div'); body.appendChild(w); renderList(w, items(look), function () { paint(); }); }
+    paint();
     return wrap;
   }
-  window.StylistaMakeupShop = { box: box, items: items, nameOf: nameOf };
+  /** Pannello compatto per un solo trucco (rossetto, ombretto, …) */
+  function productBox(cat, look) {
+    var wrap = document.createElement('div'); wrap.className = 'mks mks-one';
+    var row = itemForCat(cat, look);
+    if (!row) { wrap.hidden = true; return wrap; }
+    var title = document.createElement('h4');
+    title.textContent = 'Dove comprare · ' + (CAT_LABEL[cat] || row[0]);
+    wrap.appendChild(title);
+    var body = document.createElement('div'); wrap.appendChild(body);
+    function paint() {
+      body.innerHTML = '';
+      var w = document.createElement('div'); body.appendChild(w);
+      renderList(w, [itemForCat(cat, look)], function () { paint(); });
+    }
+    paint();
+    return wrap;
+  }
+  window.StylistaMakeupShop = { box: box, productBox: productBox, items: items, itemForCat: itemForCat, nameOf: nameOf };
 })();

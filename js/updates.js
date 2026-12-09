@@ -1,8 +1,14 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.6.7';
+  const VERSION = '4.6.9';
   const LOG = [
+    { v: '4.6.9', date: '9 dicembre 2026', items: [
+      'Trucco: pannello controlli scorrevole in verticale (si vede «Dove comprare»).'
+    ] },
+    { v: '4.6.8', date: '9 dicembre 2026', items: [
+      'Trucco: «Dove comprare» anche sui singoli prodotti (rossetto, ombretto, blush, mascara…).'
+    ] },
     { v: '4.6.7', date: '9 dicembre 2026', items: [
       'Foto viso: scelta libera tra galleria e fotocamera (niente apertura diretta della camera).'
     ] },

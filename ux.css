@@ -658,3 +658,74 @@ html.tutor-open{overflow:hidden}
   touch-action:pan-x;
   scrollbar-width:thin;
 }
+
+/* Dove comprare · singolo prodotto */
+.mks.mks-one{margin:10px 0 4px;padding:10px 12px;border:1px solid var(--border,#e5ddd0);border-radius:12px;background:var(--surface-2,rgba(0,0,0,.03))}
+.mks.mks-one h4{margin:0 0 8px;font-size:.78rem;letter-spacing:.06em;text-transform:none}
+.mks-list{list-style:none;margin:0;padding:0}
+.mks-list li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--border,#e8e0d4)}
+.mks-list li:first-child{border-top:0;padding-top:0}
+.mks-list b{display:block;font-size:.85rem}
+.mks-list span{display:block;font-size:.72rem;color:var(--muted)}
+.mks-links{display:flex;flex-wrap:wrap;gap:6px}
+.mks-links a{font-size:.72rem;padding:6px 10px;border-radius:999px;border:1px solid var(--gold-line,rgba(180,140,70,.4));color:var(--text);text-decoration:none;background:var(--surface,#fff)}
+.mks-tiers{margin-bottom:6px}
+
+/* ===== Dock trucco: scroll verticale dei controlli (Dove comprare, swatch, …) ===== */
+@media (max-width:900px){
+  #mkEditor:not([hidden]){
+    display:flex!important;
+    flex-direction:column!important;
+    height:100dvh!important;
+    max-height:100dvh!important;
+  }
+  #mkEditor .mk-top{flex:0 0 auto}
+  #mkEditor .mk-stage{
+    flex:1 1 0!important;
+    min-height:0!important;
+    max-height:42dvh!important;
+    width:100%!important;
+    margin:0 auto!important;
+  }
+  #mkEditor .mk-status{
+    flex:0 0 auto;
+    margin:.25rem 12px 0!important;
+    padding:0!important;
+  }
+  /* area scrollabile: qui stanno finish, colori e «Dove comprare» */
+  #mkEditor .mk-controls{
+    flex:1 1 auto!important;
+    min-height:0!important;
+    max-height:none!important;
+    overflow-x:hidden!important;
+    overflow-y:auto!important;
+    -webkit-overflow-scrolling:touch!important;
+    overscroll-behavior:contain;
+    touch-action:pan-y!important;
+    padding:4px 12px 16px!important;
+    margin:0!important;
+  }
+  #mkEditor .mk-catwrap{
+    flex:0 0 auto!important;
+    position:relative;
+    z-index:2;
+    background:var(--surface,#fff);
+    border-top:1px solid var(--border,#e5ddd0);
+    padding-bottom:env(safe-area-inset-bottom,0);
+  }
+  /* non far prendere tutto lo spazio alle pill orizzontali */
+  #mkEditor .mk-controls .mk-pills,
+  #mkEditor .mk-controls .mk-sw-row{
+    flex-shrink:0;
+  }
+  #mkEditor .mks,
+  #mkEditor .mks-one{
+    margin-bottom:12px!important;
+  }
+}
+/* Desktop: stesso principio se editor full */
+#mkEditor:not([hidden]) .mk-controls{
+  overflow-y:auto;
+  -webkit-overflow-scrolling:touch;
+  max-height:min(40vh,420px);
+}
