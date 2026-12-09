@@ -188,3 +188,17 @@
 .mk-gl-dot.on{outline:2px solid currentColor;outline-offset:2px}
 .mk-gl-sl{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:12px}.mk-gl-sl span{min-width:110px}.mk-gl-sl input{flex:1}
 .mk-gl-tip{margin:6px 0}
+
+/* 4.4.10: chip wrap + Altro, zero scroll pagina */
+#dailyOutfitCard{overflow-x:clip!important;max-width:100%!important}
+#dailyOutfitCard #eventChips{
+  display:flex!important;flex-wrap:wrap!important;gap:6px!important;align-items:center;
+  margin:6px 0 8px!important;padding:0!important;
+  max-width:100%!important;width:100%!important;
+  overflow:visible!important;overflow-x:visible!important;
+  scroll-snap-type:none!important;touch-action:manipulation!important
+}
+#dailyOutfitCard #eventChips .event-chip{flex:0 0 auto!important;scroll-snap-align:none!important}
+#dailyOutfitCard #eventChips .event-chips-more{display:flex;flex-wrap:wrap;gap:6px;width:100%;margin-top:2px}
+#dailyOutfitCard #eventChips .event-chips-more[hidden]{display:none!important}
+#dailyOutfitCard #eventChips .event-chip-more{border-style:dashed}

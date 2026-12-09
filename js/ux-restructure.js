@@ -115,7 +115,11 @@
     var ed = $('profileEditor'), btn = $('profileEditBtn'); if (!ed) return;
     var has = false; try { has = !!localStorage.getItem('wardrobe_mvp_profile'); } catch (e) {}
     ed.open = !has;
-    if (btn) btn.addEventListener('click', function () { ed.open = true; ed.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    if (btn) btn.addEventListener('click', function () {
+      ed.open = true;
+      try { ed.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
+      var face = $('profileFaceInput'); if (face) try { face.focus(); } catch (e2) {}
+    });
   }
 
   /* ---------- 5. Armadio: filtri rapidi, strumenti di aggiunta comprimibili ---------- */

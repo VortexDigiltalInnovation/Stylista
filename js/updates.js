@@ -1,8 +1,12 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.4.9';
+  const VERSION = '4.5.0';
   const LOG = [
+    { v: '4.5.0', date: '9 dicembre 2026', items: [
+      'Profilo: vista stato (Viso/Corpo/Armocromia) + modifica; foto separate viso e figura intera; effetti del profilo spiegati.',
+      'Home: chip occasione principali + «Altro» (niente scroll orizzontale di pagina).'
+    ] },
     { v: '4.4.9', date: '9 dicembre 2026', items: [
       'Home: eliminato lo scroll orizzontale della pagina causato dalla barra «Cosa mi metto oggi» (chip contenute).',
       'Profilo: layout razionalizzato, meno spazio morto, editor più compatto e leggibile.'

@@ -2534,14 +2534,13 @@ Restituisci JSON con "missing_items_note" e "outfits" (max 2 elementi, ciascuno 
       const summary = document.getElementById('profileSummary');
       const pre = document.getElementById('profileJson');
       if (!state.profile) {
-        card.style.display = 'none';
+        if (card) card.style.display = 'none';
         try { renderThreadCard(); } catch (e) {}
         return;
       }
-      card.style.display = 'block';
+      if (card) card.style.display = 'block';
       const p = state.profile;
       const face = p.face || {};
-      const body = p.body || {};
       const faceBadges = [
         prettyLabel(face.shape, '') && `Viso: ${prettyLabel(face.shape)}`,
         prettyLabel(face.undertone, '') && `Sottotono: ${prettyLabel(face.undertone)}`,
@@ -2551,14 +2550,21 @@ Restituisci JSON con "missing_items_note" e "outfits" (max 2 elementi, ciascuno 
         prettyLabel(face.hairValue, '') && `Capelli: ${prettyLabel(face.hairValue)}${prettyLabel(face.hairTemp, '') ? ' · ' + prettyLabel(face.hairTemp) : ''}`
       ].filter(Boolean);
       const cleanSummary = sanitizeSummary(p.summary, p.gender || (document.body && document.body.dataset.persona) || '');
-      summary.innerHTML = `
-        ${faceBadges.length ? `<div>${faceBadges.map(b => `<span class="badge">${escapeHtml(b)}</span>`).join(' ')}</div>` : ''}
+      if (summary) summary.innerHTML = `
+        ${faceBadges.length ? `<div class="pf-badges">${faceBadges.map(b => `<span class="badge">${escapeHtml(b)}</span>`).join('')}</div>` : ''}
         ${cleanSummary ? `<p class="profile-summary-text">${escapeHtml(cleanSummary)}</p>` : ''}
         ${Array.isArray(p.styling_rules) && p.styling_rules.length
           ? `<details class="profile-rules"><summary>Regole di stile (${p.styling_rules.length})</summary><ul>${p.styling_rules.map(r => `<li>${escapeHtml(sanitizeSummary(r, ''))}</li>`).join('')}</ul></details>`
           : ''}
       `;
-      if (pre) pre.textContent = JSON.stringify(p, null, 2); // solo diagnostica, contenitore nascosto
+      if (pre) pre.textContent = JSON.stringify(p, null, 2);
+      // sincronizza select con profilo salvato
+      try {
+        const fit = document.getElementById('fitPrefSelect');
+        if (fit && p.fit_preference) fit.value = String(p.fit_preference).toLowerCase().includes('slim') ? 'slim' : (String(p.fit_preference).toLowerCase().includes('relax') || String(p.fit_preference).toLowerCase().includes('over') ? 'relaxed' : 'regular');
+        const bs = document.getElementById('bodyShapeSelect');
+        if (bs && p.body_shape && [...bs.options].some(o => o.value === p.body_shape)) bs.value = p.body_shape;
+      } catch (e) {}
       try { renderThreadCard(); } catch (e) {}
     }
 
@@ -2567,26 +2573,59 @@ Restituisci JSON con "missing_items_note" e "outfits" (max 2 elementi, ciascuno 
       const badges = document.getElementById('threadBadges');
       if (!sum || !badges) return;
       const t = (window.stylistaGetThread && window.stylistaGetThread()) || {};
+      const p = state.profile || {};
+      const hasFace = !!(p.face && (p.face.shape || p.face.undertone || p.face.season || p.color_season));
+      const hasBody = !!(p.body_shape && p.body_shape !== 'non_definita') || !!(p.body && p.body.body_shape);
+      const hasSeason = !!(p.color_season || (t.seasonLabel));
+      const setDot = (id, ok, label) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.dataset.state = ok ? 'ok' : 'no';
+        el.textContent = label + (ok ? ' ok' : '');
+      };
+      setDot('pfDotFace', hasFace, 'Viso');
+      setDot('pfDotBody', hasBody, 'Corpo');
+      setDot('pfDotSeason', hasSeason, 'Armocromia');
       sum.textContent = (t.summaryLine && t.summaryLine()) || 'Un solo profilo guida colori, abiti, trucco e capelli.';
       const bits = [];
-      if (t.seasonLabel) bits.push(['Armocromia', prettyLabel(t.seasonLabel)]);
-      if (prettyLabel(t.body_shape, '')) bits.push(['Silhouette', prettyLabel(t.body_shape)]);
-      if (prettyLabel(t.fit_preference, '')) bits.push(['Fit', prettyLabel(t.fit_preference)]);
+      if (t.seasonLabel || p.color_season) bits.push(['Armocromia', prettyLabel(t.seasonLabel || p.color_season)]);
+      if (prettyLabel(t.body_shape || p.body_shape, '')) bits.push(['Silhouette', prettyLabel(t.body_shape || p.body_shape)]);
+      if (prettyLabel(t.fit_preference || p.fit_preference, '')) bits.push(['Fit', prettyLabel(t.fit_preference || p.fit_preference)]);
       if (t.metals) bits.push(['Metalli', t.metals.split(',')[0].trim()]);
-      if (t.occasion && t.occasion.known) bits.push(['Codice', t.occasion.label || t.occasion.id]);
       badges.innerHTML = bits.map(([k,v]) => '<span class="badge">' + k + ': ' + escapeHtml(String(v)) + '</span>').join('');
-      if (!t.ready) {
-        sum.textContent = 'Filo non attivo: apri Profilo, carica una foto (viso o figura intera) e analizza. Poi abiti, trucco e capelli useranno la stessa stagione e silhouette.';
+      const fx = document.getElementById('pfEffects');
+      if (fx) {
+        const lines = [];
+        const fit = prettyLabel(p.fit_preference || t.fit_preference, '');
+        const season = prettyLabel(p.color_season || t.seasonLabel, '');
+        if (fit) lines.push('Nei look privilegio taglio ' + fit);
+        if (season) lines.push('Colori in linea con la stagione ' + season);
+        if (hasBody) lines.push('Silhouette usata per filtrare i capi poco adatti');
+        if (lines.length) { fx.hidden = false; fx.textContent = lines.join(' · ') + '.'; }
+        else { fx.hidden = true; fx.textContent = ''; }
+      }
+      if (!t.ready && !state.profile) {
+        sum.textContent = 'Profilo non attivo: carica foto viso e/o figura intera, poi Salva analisi.';
       }
     }
 
 
     document.getElementById('analyzeProfileBtn').addEventListener('click', async () => {
       const statusEl = document.getElementById('profileStatus');
-      const fileInput = document.getElementById('profilePhotoInput');
-      const file = fileInput.files[0];
-      if (!file) {
-        setStatus(statusEl, 'Seleziona una foto (viso o figura intera).', 'err');
+      const faceFile = document.getElementById('profileFaceInput')?.files?.[0]
+        || document.getElementById('profilePhotoInput')?.files?.[0];
+      const bodyFile = document.getElementById('profileBodyInput')?.files?.[0]
+        || ((!document.getElementById('profileFaceInput')?.files?.[0] && document.getElementById('profilePhotoInput')?.files?.[0])
+          ? document.getElementById('profilePhotoInput').files[0] : null);
+      // se solo un file legacy, usalo per entrambi i tentativi
+      const singleLegacy = document.getElementById('profilePhotoInput')?.files?.[0]
+        && !document.getElementById('profileFaceInput')?.files?.[0]
+        && !document.getElementById('profileBodyInput')?.files?.[0]
+        ? document.getElementById('profilePhotoInput').files[0] : null;
+      const fileFace = faceFile || singleLegacy;
+      const fileBody = bodyFile || singleLegacy;
+      if (!fileFace && !fileBody) {
+        setStatus(statusEl, 'Aggiungi almeno una foto: viso e/o figura intera.', 'err');
         return;
       }
 
@@ -2597,57 +2636,72 @@ Restituisci JSON con "missing_items_note" e "outfits" (max 2 elementi, ciascuno 
       const bodyFromUser = bodySelect && bodySelect.value && bodySelect.value !== 'auto' ? bodySelect.value : null;
       const height = document.getElementById('heightInput')?.value || '';
       const notes = document.getElementById('notesInput')?.value || '';
-      const preferLocal = true; // local-first: regole interne prima di tutto
 
       try {
         setStatus(statusEl, 'Analisi in corso…');
-        const dataUrl = await fileToResizedDataUrl(file, 960, 0.88);
-
         let localProfile = null;
         let faceOk = false;
         let bodyOk = false;
         let faceAnalysis = null;
         let bodyAnalysis = null;
+        let dataUrl = null; // ultima foto usata (fallback AI)
 
-        try {
+        const loadCanvas = async (file) => {
+          const url = await fileToResizedDataUrl(file, 960, 0.88);
+          dataUrl = url;
           const img = await new Promise((resolve, reject) => {
-            const i = new Image();
-            i.onload = () => resolve(i);
-            i.onerror = reject;
-            i.src = dataUrl;
+            const i = new Image(); i.onload = () => resolve(i); i.onerror = reject; i.src = url;
           });
           const canvas = document.createElement('canvas');
           canvas.width = img.naturalWidth || img.width;
           canvas.height = img.naturalHeight || img.height;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0);
+          canvas.getContext('2d').drawImage(img, 0, 0);
+          return canvas;
+        };
+
+        try {
           const Eng = window.StylistaMakeupEngine;
 
-          // 1a) Volto
-          if (Eng && Eng.detect && Eng.analyze) {
+          // 1a) Volto — preferisci foto viso dedicata
+          if (fileFace && Eng && Eng.detect && Eng.analyze) {
             try {
-              const det = await Eng.detect(canvas, msg => setStatus(statusEl, msg || 'Rilevamento volto...'));
+              const canvas = await loadCanvas(fileFace);
+              setStatus(statusEl, 'Riconosco il volto…');
+              const det = await Eng.detect(canvas, msg => setStatus(statusEl, msg || 'Rilevamento volto…'));
               if (det && det.landmarks && det.landmarks.length >= 468) {
                 const pts = Eng.toPixels ? Eng.toPixels(det.landmarks, canvas.width, canvas.height) : det.landmarks;
                 faceAnalysis = Eng.analyze(canvas, pts);
                 faceOk = true;
-                setStatus(statusEl, 'Volto ok · stagione ' + (faceAnalysis.season || '') + ' · forma ' + (faceAnalysis.shape || '') + '. Cerco postura…');
+                setStatus(statusEl, 'Viso ok · ' + (faceAnalysis.season || '') + ' · ' + (faceAnalysis.shape || ''));
               }
             } catch (faceErr) {
               console.warn('Analisi locale volto non riuscita:', faceErr);
             }
           }
 
-          // 1b) Corpo con MediaPipe Pose
-          if (Eng && Eng.detectPose && Eng.analyzeBody) {
+          // 1b) Corpo — preferisci foto figura intera
+          if (fileBody && Eng && Eng.detectPose && Eng.analyzeBody) {
             try {
+              const canvas = await loadCanvas(fileBody);
+              setStatus(statusEl, 'Riconosco la figura…');
               const poseDet = await Eng.detectPose(canvas, msg => setStatus(statusEl, msg || 'Rilevamento postura…'));
               if (poseDet && poseDet.landmarks) {
                 bodyAnalysis = Eng.analyzeBody(poseDet.landmarks, canvas.width, canvas.height);
                 if (bodyAnalysis && bodyAnalysis.body_shape) {
                   bodyOk = true;
-                  setStatus(statusEl, 'Postura ok · silhouette ' + bodyAnalysis.body_shape + ' (conf. ' + Math.round((bodyAnalysis.confidence || 0) * 100) + '%)');
+                  setStatus(statusEl, 'Corpo ok · silhouette ' + bodyAnalysis.body_shape);
                 }
+              }
+              // se non c'era foto viso, prova comunque il volto sulla figura intera
+              if (!faceOk && Eng.detect && Eng.analyze) {
+                try {
+                  const det = await Eng.detect(canvas, msg => setStatus(statusEl, msg || 'Cerco il volto nella figura…'));
+                  if (det && det.landmarks && det.landmarks.length >= 468) {
+                    const pts = Eng.toPixels ? Eng.toPixels(det.landmarks, canvas.width, canvas.height) : det.landmarks;
+                    faceAnalysis = Eng.analyze(canvas, pts);
+                    faceOk = true;
+                  }
+                } catch (e2) { /* ok */ }
               }
             } catch (poseErr) {
               console.warn('Analisi Pose non riuscita:', poseErr);

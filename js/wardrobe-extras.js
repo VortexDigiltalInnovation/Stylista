@@ -222,24 +222,12 @@
     const mkBtn = document.getElementById('dailyMakeupApply');
     if (!body) return;
     if (chips && !chips.children.length) {
-      const auto = document.createElement('button');
-      auto.type='button'; auto.className='event-chip'; auto.dataset.event='auto';
-      auto.innerHTML = '<span aria-hidden="true">'+window.stylistaIcon('sparkles',16)+'</span>Auto';
-      auto.title = 'Suggerimento automatico in base a ora e meteo';
-      auto.addEventListener('click', function(){
-        clearHomeOcc(); currentEvent = 'auto';
-        try { localStorage.setItem('daily_outfit_event', 'auto'); } catch {}
-        try { localStorage.removeItem('daily_outfit_salt'); } catch {}
-        renderChips(); dailyOutfit();
-      });
-      chips.appendChild(auto);
-      for (const [key,ev] of Object.entries(EVENTS)) {
-        const b = document.createElement('button');
-        b.type='button'; b.className='event-chip'; b.dataset.event=key;
-        b.innerHTML = '<span aria-hidden="true">'+window.stylistaIcon(ev.icon,16)+'</span>'+ev.label;
+      const PRIMARY = ['giorno','sera','casual','lavoro'];
+      const bindChip = (b, key) => {
         b.addEventListener('click', function(){
           clearHomeOcc();
-          if (key === 'casuale') currentEvent = (currentEvent === 'casuale') ? 'auto' : 'casuale';
+          if (key === 'auto') currentEvent = 'auto';
+          else if (key === 'casuale') currentEvent = (currentEvent === 'casuale') ? 'auto' : 'casuale';
           else if (key === 'giorno' || key === 'sera') {
             const cur = (currentEvent === 'auto' || currentEvent === 'casuale') ? [] : String(currentEvent).split('+');
             const i = cur.indexOf(key); if (i >= 0) cur.splice(i, 1); else cur.push(key);
@@ -256,8 +244,37 @@
           try { localStorage.removeItem('daily_outfit_salt'); } catch {}
           renderChips(); dailyOutfit();
         });
-        chips.appendChild(b);
+      };
+      const auto = document.createElement('button');
+      auto.type='button'; auto.className='event-chip'; auto.dataset.event='auto';
+      auto.innerHTML = '<span aria-hidden="true">'+window.stylistaIcon('sparkles',16)+'</span>Auto';
+      auto.title = 'Suggerimento automatico in base a ora e meteo';
+      bindChip(auto, 'auto');
+      chips.appendChild(auto);
+      const moreWrap = document.createElement('div');
+      moreWrap.className = 'event-chips-more'; moreWrap.hidden = true;
+      for (const [key,ev] of Object.entries(EVENTS)) {
+        const b = document.createElement('button');
+        b.type='button'; b.className='event-chip'; b.dataset.event=key;
+        b.innerHTML = '<span aria-hidden="true">'+window.stylistaIcon(ev.icon,16)+'</span>'+ev.label;
+        bindChip(b, key);
+        if (PRIMARY.indexOf(key) >= 0) chips.appendChild(b);
+        else moreWrap.appendChild(b);
       }
+      const moreBtn = document.createElement('button');
+      moreBtn.type = 'button'; moreBtn.className = 'event-chip event-chip-more';
+      moreBtn.textContent = 'Altro';
+      moreBtn.addEventListener('click', function(){
+        const open = moreWrap.hidden;
+        moreWrap.hidden = !open;
+        moreBtn.textContent = open ? 'Meno' : 'Altro';
+        if (open) {
+          const inp = document.getElementById('homeOccasionInput');
+          if (inp) { inp.focus(); }
+        }
+      });
+      chips.appendChild(moreBtn);
+      chips.appendChild(moreWrap);
       renderChips();
     } else if (chips) renderChips();
     const wardrobe = (typeof state !== 'undefined' && state.wardrobe) ? state.wardrobe : [];
