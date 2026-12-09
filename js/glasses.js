@@ -193,30 +193,100 @@
   function dbOpen() { return new Promise(function (res, rej) { if (!window.indexedDB) return rej(new Error('IndexedDB non disponibile')); var r = indexedDB.open(DBN, 1); r.onupgradeneeded = function () { r.result.createObjectStore('m', { keyPath: 'id' }); }; r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; }); }
   function dbDo(mode, fn) { return dbOpen().then(function (db) { return new Promise(function (res, rej) { var tx = db.transaction('m', mode), out = fn(tx.objectStore('m')); tx.oncomplete = function () { res(out && out.result); db.close(); }; tx.onerror = function () { rej(tx.error); }; }); }); }
   function loadImg(src) { return new Promise(function (res, rej) { var i = new Image(); i.onload = function () { res(i); }; i.onerror = function () { rej(new Error('Immagine non leggibile')); }; i.src = src; }); }
-  // Toglie lo sfondo uniforme (colore mediano del bordo), anche dentro le lenti trasparenti, e ritaglia la montatura
+  // Toglie lo sfondo, pulisce i bordi frastagliati (morfologia + feather) e ritaglia la montatura
   function keyOut(srcC, tol, cut) {
     var w = srcC.width, h = srcC.height, c = document.createElement('canvas'); c.width = w; c.height = h;
     var x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(srcC, 0, 0);
     var im = x.getImageData(0, 0, w, h), d = im.data, i, n = w * h;
     if (!cut) {
-      var rs = [], gs = [], bs = [], ring = Math.max(2, Math.round(Math.min(w, h) * .012));
-      for (var yy = 0; yy < h; yy++) for (var xx = 0; xx < w; xx++) if (xx < ring || yy < ring || xx >= w - ring || yy >= h - ring) { var k = (yy * w + xx) * 4; rs.push(d[k]); gs.push(d[k + 1]); bs.push(d[k + 2]); }
-      var med = function (a) { a.sort(function (p, q) { return p - q; }); return a[a.length >> 1]; };
-      var br = med(rs), bg = med(gs), bb = med(bs), f = Math.max(12, tol * .7);
+      var rs = [], gs = [], bs = [], ring = Math.max(3, Math.round(Math.min(w, h) * .02));
+      // Campiona solo i bordi esterni (più robusto di 1-2 px)
+      for (var yy = 0; yy < h; yy++) for (var xx = 0; xx < w; xx++) {
+        if (xx < ring || yy < ring || xx >= w - ring || yy >= h - ring) {
+          var k = (yy * w + xx) * 4; rs.push(d[k]); gs.push(d[k + 1]); bs.push(d[k + 2]);
+        }
+      }
+      var med = function (a) { a = a.slice().sort(function (p, q) { return p - q; }); return a[a.length >> 1]; };
+      var br = med(rs), bg = med(gs), bb = med(bs);
+      // Tolleranza più morbida ai bordi per evitare aloni
+      var baseTol = Math.max(18, tol || 46);
+      var f = Math.max(14, baseTol * 0.85);
+      var alpha = new Float32Array(n);
       for (i = 0; i < n; i++) {
-        var o = i * 4, dr = d[o] - br, dg = d[o + 1] - bg, db = d[o + 2] - bb, a = (Math.sqrt(dr * dr + dg * dg + db * db) - tol) / f;
+        var o = i * 4, dr = d[o] - br, dg = d[o + 1] - bg, dbv = d[o + 2] - bb;
+        var dist = Math.sqrt(dr * dr + dg * dg + dbv * dbv);
+        var a = (dist - baseTol) / f;
         a = a < 0 ? 0 : a > 1 ? 1 : a;
-        if (a > 0.04 && a < 1) { d[o] = Math.max(0, Math.min(255, (d[o] - br * (1 - a)) / a)); d[o + 1] = Math.max(0, Math.min(255, (d[o + 1] - bg * (1 - a)) / a)); d[o + 2] = Math.max(0, Math.min(255, (d[o + 2] - bb * (1 - a)) / a)); }
-        d[o + 3] = Math.round(a * d[o + 3]);
+        // curve smoothstep: bordi meno “a scalino”
+        a = a * a * (3 - 2 * a);
+        alpha[i] = a;
+        if (a > 0.02 && a < 0.98) {
+          // unpremultiply residual background
+          var inv = 1 / Math.max(0.08, a);
+          d[o] = Math.max(0, Math.min(255, Math.round((d[o] - br * (1 - a)) * inv * a + br * (1 - a))));
+          d[o + 1] = Math.max(0, Math.min(255, Math.round((d[o + 1] - bg * (1 - a)) * inv * a + bg * (1 - a))));
+          d[o + 2] = Math.max(0, Math.min(255, Math.round((d[o + 2] - bb * (1 - a)) * inv * a + bb * (1 - a))));
+        }
+      }
+      // Morfologia leggera sull’alpha: erode → dilate per togliere baffi e isolati
+      var a2 = new Float32Array(n);
+      var erode = function (src, dst, thr) {
+        for (var y = 1; y < h - 1; y++) for (var x2 = 1; x2 < w - 1; x2++) {
+          var idx = y * w + x2, m = src[idx];
+          if (src[idx - 1] < m) m = src[idx - 1];
+          if (src[idx + 1] < m) m = src[idx + 1];
+          if (src[idx - w] < m) m = src[idx - w];
+          if (src[idx + w] < m) m = src[idx + w];
+          dst[idx] = m < thr ? 0 : src[idx];
+        }
+      };
+      var dilate = function (src, dst) {
+        for (var y = 1; y < h - 1; y++) for (var x2 = 1; x2 < w - 1; x2++) {
+          var idx = y * w + x2, m = src[idx];
+          if (src[idx - 1] > m) m = src[idx - 1];
+          if (src[idx + 1] > m) m = src[idx + 1];
+          if (src[idx - w] > m) m = src[idx - w];
+          if (src[idx + w] > m) m = src[idx + w];
+          dst[idx] = m;
+        }
+      };
+      erode(alpha, a2, 0.18); dilate(a2, alpha); dilate(alpha, a2);
+      // Feather 1px sui bordi dell’alpha
+      for (i = 0; i < n; i++) {
+        var aa = a2[i];
+        if (aa > 0.02 && aa < 0.98) {
+          // media locale soft
+          var y = (i / w) | 0, x2 = i % w, s = aa, ctn = 1;
+          if (x2 > 0) { s += a2[i - 1]; ctn++; }
+          if (x2 < w - 1) { s += a2[i + 1]; ctn++; }
+          if (y > 0) { s += a2[i - w]; ctn++; }
+          if (y < h - 1) { s += a2[i + w]; ctn++; }
+          aa = s / ctn;
+        }
+        d[i * 4 + 3] = Math.round(Math.max(0, Math.min(1, aa)) * 255);
+      }
+      // Rimuovi pixel isolati (rumore) e aloni quasi trasparenti
+      for (i = 0; i < n; i++) {
+        if (d[i * 4 + 3] < 18) { d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = d[i * 4 + 3] = 0; continue; }
+        if (d[i * 4 + 3] < 40) {
+          var y3 = (i / w) | 0, x3 = i % w, neigh = 0;
+          if (x3 > 0 && d[(i - 1) * 4 + 3] > 40) neigh++;
+          if (x3 < w - 1 && d[(i + 1) * 4 + 3] > 40) neigh++;
+          if (y3 > 0 && d[(i - w) * 4 + 3] > 40) neigh++;
+          if (y3 < h - 1 && d[(i + w) * 4 + 3] > 40) neigh++;
+          if (neigh < 2) d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = d[i * 4 + 3] = 0;
+        }
       }
       x.putImageData(im, 0, 0);
     }
     var cols = new Uint32Array(w), rows = new Uint32Array(h);
-    for (i = 0; i < n; i++) if (d[i * 4 + 3] > 90) { cols[i % w]++; rows[(i / w) | 0]++; }
-    var tc = Math.max(2, h * .012), tr = Math.max(2, w * .012), x0 = 0, x1 = w - 1, y0 = 0, y1 = h - 1;
+    for (i = 0; i < n; i++) if (d[i * 4 + 3] > 40) { cols[i % w]++; rows[(i / w) | 0]++; }
+    var tc = Math.max(2, h * .008), tr = Math.max(2, w * .008), x0 = 0, x1 = w - 1, y0 = 0, y1 = h - 1;
     while (x0 < x1 && cols[x0] < tc) x0++; while (x1 > x0 && cols[x1] < tc) x1--;
     while (y0 < y1 && rows[y0] < tr) y0++; while (y1 > y0 && rows[y1] < tr) y1--;
-    var cw = x1 - x0 + 1, ch = y1 - y0 + 1; if (cw < w * .08 || ch < h * .03) return null;
+    // padding 2px per non tagliare il bordo feathered
+    x0 = Math.max(0, x0 - 2); y0 = Math.max(0, y0 - 2); x1 = Math.min(w - 1, x1 + 2); y1 = Math.min(h - 1, y1 + 2);
+    var cw = x1 - x0 + 1, ch = y1 - y0 + 1; if (cw < w * .06 || ch < h * .025) return null;
     var o2 = document.createElement('canvas'); o2.width = cw; o2.height = ch; o2.getContext('2d').drawImage(c, x0, y0, cw, ch, 0, 0, cw, ch); return o2;
   }
   function build(m) { return loadImg(m.src).then(function (img) { var sc = document.createElement('canvas'); sc.width = img.naturalWidth; sc.height = img.naturalHeight; sc.getContext('2d').drawImage(img, 0, 0); SRC[m.id] = sc; var k = keyOut(sc, m.tol, m.cut); CACHE[m.id] = k ? { c: k } : null; }); }
@@ -229,7 +299,7 @@
       var d = x.getImageData(0, 0, c.width, c.height).data, tr = 0, tot = 0, ring = Math.max(2, Math.round(Math.min(c.width, c.height) * .012));
       for (var yy = 0; yy < c.height; yy += 2) for (var xx = 0; xx < c.width; xx += 2) if (xx < ring || yy < ring || xx >= c.width - ring || yy >= c.height - ring) { tot++; if (d[(yy * c.width + xx) * 4 + 3] < 200) tr++; }
       var cut = tot > 0 && tr / tot > .5;
-      var m = { id: 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: String(file.name || 'Montatura').replace(/\.[^.]+$/, '').slice(0, 24), src: cut ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', .9), tol: 46, cut: cut, t: Date.now() };
+      var m = { id: 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: String(file.name || 'Montatura').replace(/\.[^.]+$/, '').slice(0, 24), src: cut ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', .9), tol: cut ? 40 : 52, cut: cut, t: Date.now() };
       return build(m).then(function () { if (!CACHE[m.id]) throw new Error('Non trovo la montatura nella foto: usa una foto frontale su fondo uniforme.'); MODELS.push(m); fire(); return dbDo('readwrite', function (st) { return st.put(m); }).catch(function () { }).then(function () { return m; }); });
     });
   }

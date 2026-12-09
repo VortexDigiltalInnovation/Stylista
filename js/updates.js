@@ -1,8 +1,15 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.4.5';
+  const VERSION = '4.4.7';
   const LOG = [
+    { v: '4.4.7', date: '9 dicembre 2026', items: [
+      'Occhiali: sagome più pulite in acquisizione (rimozione alone, morfologia bordi, feather).',
+      'Pulsanti superiori allineati ai colori di quelli inferiori (oro / scuro attivo).'
+    ] },
+    { v: '4.4.6', date: '9 dicembre 2026', items: [
+      'Rilevamento landmark potenziato: punteggio qualità del mesh, multi-esposizione, multi-scala, più finestre pelle, rotazioni ±90/180, mirror; confidence più basse; Pose complexity 2.'
+    ] },
     { v: '4.4.5', date: '9 dicembre 2026', items: [
       'Primo avvio: riconoscimento corpo più tollerante (visibility Pose, più esposizioni, mirror).',
       'Guardaroba iniziale con foto reali di indumenti (studio product), non più sole icone SVG.',

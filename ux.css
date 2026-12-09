@@ -188,3 +188,45 @@ h2,h3,.mk-ctl-head b{font-family:var(--font-display),'Bodoni Moda',serif;font-we
 /* Onboarding status leggibile */
 .onb2-status{font-size:var(--type-ui)!important;line-height:1.4}
 .onb2-status.bad{color:var(--err,#c44)}
+
+/* ===== Pulsanti superiori = stessi colori di quelli inferiori ===== */
+#mkEditor .mk-top .mk-ic,
+#mkEditor .mk-tools .mk-ic,
+#mkEditor .mk-tools .mk-pill,
+#mkEditor .mk-tools button,
+.mk-top .mk-ic,
+.mk-tools .mk-pill,
+.mk-tools button{
+  background:linear-gradient(180deg,#e0c992 0%,#c9a96a 100%)!important;
+  color:#1a1612!important;
+  border:1px solid #b8955a!important;
+  box-shadow:0 1px 0 rgba(255,255,255,.35) inset,0 4px 12px -8px rgba(0,0,0,.4)!important;
+  border-radius:10px!important;
+  font-weight:500!important;
+}
+#mkEditor .mk-top .mk-ic[aria-pressed="true"],
+#mkEditor .mk-tools .mk-pill.on,
+.mk-top .mk-ic[aria-pressed="true"],
+.mk-tools .mk-pill.on{
+  background:linear-gradient(180deg,#1c1a17 0%,#2a2622 100%)!important;
+  color:#f6f2ea!important;
+  border-color:#1c1a17!important;
+  box-shadow:0 1px 0 rgba(255,255,255,.08) inset!important;
+}
+#mkEditor .mk-top .mk-ic svg,
+.mk-top .mk-ic svg{
+  stroke:#1a1612!important;
+}
+#mkEditor .mk-top .mk-ic[aria-pressed="true"] svg,
+.mk-top .mk-ic[aria-pressed="true"] svg{
+  stroke:#f6f2ea!important;
+}
+/* Barra categorie inferiori: stesso linguaggio visivo */
+.mk-cat.on{
+  color:#1a1612!important;
+}
+.mk-catbar .mk-cat.on{
+  background:linear-gradient(180deg,#e0c992 0%,#c9a96a 100%)!important;
+  border-radius:10px 10px 0 0;
+  box-shadow:inset 0 2px 0 #b8955a;
+}
