@@ -100,14 +100,18 @@
       '<label class="secondary mk-file">' + svg('camera', 18) + ' Scatta<input type="file" accept="image/*" capture="user" id="mkCamInput" hidden></label></div>' +
       '<p class="sub mk-status" id="mkEmptyStatus" role="status"></p></div>' +
       '<div class="mk-editor" id="mkEditor" hidden>' +
-      '<div class="mk-top"><button type="button" class="mk-ic" id="mkBack" aria-label="Chiudi l\u2019editor">' + svg('back') + '</button>' +
+      '<div class="mk-top" id="mkTopBar">' +
+      '<button type="button" class="mk-ic" id="mkBack" aria-label="Chiudi l\u2019editor">' + svg('back') + '</button>' +
       '<label class="mk-ic" aria-label="Cambia foto" title="Cambia foto">' + svg('person') + '<input type="file" accept="image/*" id="mkChangeInput" hidden></label>' +
-      '<span class="mk-grow"></span><button type="button" class="mk-ic" id="mkUndo" aria-label="Annulla">' + svg('undo') + '</button><button type="button" class="mk-ic" id="mkRedo" aria-label="Ripeti">' + svg('redo') + '</button>' +
+      '<button type="button" class="mk-ic" id="mkUndo" aria-label="Annulla">' + svg('undo') + '</button>' +
+      '<button type="button" class="mk-ic" id="mkRedo" aria-label="Ripeti">' + svg('redo') + '</button>' +
+      '<button type="button" class="mk-ic" id="mkAdjust" aria-pressed="false" aria-label="Ritocca i punti del viso" title="Ritocca i punti">' + svg('adjust') + '</button>' +
+      '<button type="button" class="mk-ic" id="mkSplitBtn" aria-pressed="false" aria-label="Confronto diviso" title="Confronto">' + svg('split') + '</button>' +
+      '<button type="button" class="mk-ic" id="mkFav" aria-pressed="false" aria-label="Preferiti" title="Preferiti">' + svg('heart') + '</button>' +
+      '<button type="button" class="mk-ic" id="mkNotes" aria-label="Riepilogo" title="Riepilogo">' + svg('notes') + '</button>' +
+      '<button type="button" class="mk-ic" id="mkHelp" aria-label="Aiuto" title="Aiuto">' + svg('help') + '</button>' +
+      '<span class="mk-grow"></span>' +
       '<button type="button" class="primary mk-save" id="mkSave">Salva</button></div>' +
-      '<div class="mk-tools"><button type="button" class="mk-ic" id="mkAdjust" aria-pressed="false" aria-label="Ritocca i punti del viso" title="Ritocca i punti">' + svg('adjust') + '</button>' +
-      '<button type="button" class="mk-ic" id="mkHelp" aria-label="Aiuto" title="Aiuto">' + svg('help') + '</button><button type="button" class="mk-ic" id="mkNotes" aria-label="Riepilogo del look" title="Riepilogo">' + svg('notes') + '</button>' +
-      '<button type="button" class="mk-ic" id="mkSplitBtn" aria-pressed="false" aria-label="Confronto diviso" title="Confronto diviso">' + svg('split') + '</button>' +
-      '<button type="button" class="mk-ic" id="mkFav" aria-pressed="false" aria-label="Salva tra i preferiti" title="Salva il look">' + svg('heart') + '</button></div>' +
       '<div class="mk-stage" id="mkStage"><canvas id="mkCanvas" aria-label="Foto con il trucco applicato"></canvas><canvas id="mkOrigOverlay" aria-hidden="true"></canvas>' +
       '<div class="mk-split" id="mkSplit" hidden><span></span></div><div class="mk-handles" id="mkHandles" hidden></div>' +
       '<button type="button" class="mk-before" id="mkBeforeBtn" aria-label="Prima: tocca per vedere l\u2019originale, tieni premuto per confrontare"><canvas id="mkBefore" width="120" height="120"></canvas><span>Prima</span></button>' +

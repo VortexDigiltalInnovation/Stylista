@@ -1,8 +1,16 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.6.0';
+  const VERSION = '4.6.2';
   const LOG = [
+    { v: '4.6.2', date: '9 dicembre 2026', items: [
+      'Prova capi: area foto e tile indumenti più ampie (object-fit contain).',
+      'Armadio: nuova vista Icone con foto piccole e griglia densa.'
+    ] },
+    { v: '4.6.1', date: '9 dicembre 2026', items: [
+      'Gesture Android: swipe dal bordo per indietro, swipe categorie trucco, swipe down per comprimere il pannello, swipe tra tab.',
+      'Trucco: barra superiore unificata in una sola riga.'
+    ] },
     { v: '4.6.0', date: '9 dicembre 2026', items: [
       'Motore occhiali potenziato (scala tempie, roll, yaw leggero, ponte) ispirato ai try-on MediaPipe on-device.',
       'UI semplificata in tutta l’app: testi più corti, status senza nomi tecnici, controlli occhiali più chiari.'

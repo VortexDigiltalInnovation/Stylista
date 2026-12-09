@@ -2880,17 +2880,18 @@ Restituisci JSON con:
 
       const viewMode = (document.getElementById('wardrobeViewSelect') || {}).value || 'details';
       wardrobeGrid.dataset.view = viewMode;
-      if (viewMode === 'photos') {
+      if (viewMode === 'photos' || viewMode === 'icons') {
         const catIcon = { top:'tshirt', bottom:'pants', outerwear:'coat2', shoes:'shoe', full_body:'dress', hat:'hat' };
         const icons = window.stylistaChoiceIcon || {};
         const availLabel = it => it.availability === 'wash' ? 'da lavare' : it.availability === 'unavailable' ? 'non disponibile' : 'disponibile';
+        const isIcons = viewMode === 'icons';
         wardrobeGrid.innerHTML = filtered.map(item => {
           const url = safeImageUrl(item.imageDataUrl);
           const name = item.sub_category || item.category || 'Capo';
           const flag = item.availability === 'wash' ? (icons.drop || '') : item.availability === 'unavailable' ? (icons.ban || '') : '';
-          return `<button type="button" class="photo-tile${item.availability === 'wash' || item.availability === 'unavailable' ? ' is-away' : ''}" data-item-id="${escapeHtml(item.id)}" title="${escapeHtml(name)}" aria-label="${escapeHtml(name + ', ' + (item.primary_color || '') + ', ' + availLabel(item) + '. Tocca per modificare')}" onclick="openEditItem(this.dataset.itemId)">`
+          return `<button type="button" class="photo-tile${isIcons ? ' photo-tile-icon' : ''}${item.availability === 'wash' || item.availability === 'unavailable' ? ' is-away' : ''}" data-item-id="${escapeHtml(item.id)}" title="${escapeHtml(name)}" aria-label="${escapeHtml(name + ', ' + (item.primary_color || '') + ', ' + availLabel(item) + '. Tocca per modificare')}" onclick="openEditItem(this.dataset.itemId)">`
             + (url ? `<img src="${escapeHtml(url)}" alt="" loading="lazy" />` : `<span class="pt-empty">${icons[catIcon[item.category]] || ''}</span>`)
-            + `<span class="pt-cat">${icons[catIcon[item.category]] || ''}</span>`
+            + (isIcons ? `<span class="pt-label">${escapeHtml(name)}</span>` : `<span class="pt-cat">${icons[catIcon[item.category]] || ''}</span>`)
             + (flag ? `<span class="pt-flag">${flag}</span>` : '')
             + `</button>`;
         }).join('');

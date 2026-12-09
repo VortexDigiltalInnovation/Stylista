@@ -71,7 +71,7 @@
     geminiProtocol:{auto:['Automatica','wand'],interactions:['Interactions','bolt'],legacy:['Compatibilità','shield']},
     modelSelect:{_auto:'spark'},groqModelSelect:{_auto:'bolt'},
     fitPlaceMode:{auto:['Adatta al corpo','scan'],standard:['Posizione standard','grid']},
-    wardrobeViewSelect:{details:['Dettagli','list'],photos:['Solo foto','imggrid']},
+    wardrobeViewSelect:{details:['Dettagli','list'],photos:['Solo foto','imggrid'],icons:['Icone','grid']},
     makeupFinish:{soft:['Morbida','drop'],matte:['Opaca','square'],glossy:['Lucida','sparkles']},
     editAvailabilitySelect:{available:['Disponibile','check'],wash:['Da lavare','drop'],unavailable:['Non disponibile','ban']}
   };
@@ -136,7 +136,7 @@
   function run(){ Object.keys(CONFIG).forEach(id=>{const s=document.getElementById(id);if(s)enhance(s);}); }
   (function wardrobeView(){
     const vs=document.getElementById('wardrobeViewSelect');if(!vs)return;
-    try{const saved=localStorage.getItem('stylista_wardrobe_view');if(saved==='photos'||saved==='details')vs.value=saved;}catch(e){}
+    try{const saved=localStorage.getItem('stylista_wardrobe_view');if(saved==='photos'||saved==='details'||saved==='icons')vs.value=saved;}catch(e){}
     vs.addEventListener('change',()=>{try{localStorage.setItem('stylista_wardrobe_view',vs.value);}catch(e){} if(typeof renderWardrobe==='function')renderWardrobe();});
   })();
   run();

@@ -419,3 +419,149 @@ button.primary,button.secondary,.primary,.secondary{
 #panel-wardrobe .screen-intro a.makeup-entry{font-size:.82rem}
 /* rimuovi eccessi di uppercase UI */
 .event-chip,.wd-chips button,.tab-btn span{text-transform:none!important;letter-spacing:.02em!important}
+
+/* ===== Barra trucco a UNA sola riga + gesture ===== */
+#mkEditor .mk-top,
+#mkEditor #mkTopBar{
+  display:flex!important;
+  flex-wrap:nowrap!important;
+  align-items:center!important;
+  gap:4px!important;
+  padding:4px 6px!important;
+  margin:0!important;
+  min-height:44px!important;
+  max-height:48px!important;
+  overflow-x:auto!important;
+  overflow-y:hidden!important;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:none;
+}
+#mkEditor .mk-top::-webkit-scrollbar{display:none}
+#mkEditor .mk-tools{display:none!important} /* fusa nella top */
+#mkEditor .mk-top .mk-ic,
+#mkEditor #mkTopBar .mk-ic{
+  width:36px!important;height:36px!important;min-width:36px!important;min-height:36px!important;
+  flex:0 0 auto;padding:0!important;border-radius:10px!important
+}
+#mkEditor .mk-top .mk-save,
+#mkEditor #mkTopBar .mk-save{
+  flex:0 0 auto;min-height:36px!important;height:36px!important;padding:0 12px!important;
+  font-size:.78rem!important;margin:0!important;border-radius:10px!important
+}
+#mkEditor .mk-top .mk-grow{flex:1 1 auto;min-width:4px}
+/* spazio gesture bordo sinistro (safe visual) */
+#mkEditor .mk-stagebox{touch-action:pan-y}
+#mkEditor .mk-catbar{touch-action:pan-x}
+#mkEditor .mk-dock{touch-action:pan-y}
+
+/* ===== Prova capi: più spazio visibile ai capi ===== */
+#panel-fitting .st-view,
+#panel-fitting.has-photo .st-view{
+  height:min(48vh,520px)!important;
+  max-height:min(52vh,560px)!important;
+  min-height:220px!important;
+}
+#panel-fitting.st-collapsed .st-view,
+#panel-fitting.st-collapsed.has-photo .st-view{
+  height:min(72dvh,720px)!important;
+  max-height:min(72dvh,720px)!important;
+}
+#panel-fitting .st-view img,
+#panel-fitting .st-view canvas,
+#panel-fitting #stCanvas,
+#panel-fitting #stPerson{
+  object-fit:contain!important;
+  width:100%!important;
+  height:100%!important;
+  max-height:100%!important;
+}
+/* griglia capi in prova: tile più alte, foto intera */
+#stGrid{
+  grid-template-columns:repeat(auto-fill,minmax(108px,1fr))!important;
+  gap:8px!important;
+  max-height:min(42vh,420px)!important;
+  overflow-y:auto!important;
+  padding:4px 2px 12px!important;
+}
+#stGrid .st-tile{
+  min-height:132px!important;
+  aspect-ratio:3/4!important;
+  padding:4px!important;
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:stretch!important;
+}
+#stGrid .st-tile img{
+  flex:1 1 auto!important;
+  width:100%!important;
+  height:auto!important;
+  min-height:88px!important;
+  object-fit:contain!important;
+  object-position:center center!important;
+  background:var(--surface-2,rgba(0,0,0,.04));
+  border-radius:8px;
+}
+#stGrid .st-name{
+  font-size:.62rem!important;
+  line-height:1.2!important;
+  padding:4px 2px 0!important;
+  -webkit-line-clamp:2!important;
+  text-align:center;
+}
+#stGrid .st-add{min-height:132px!important;justify-content:center;align-items:center}
+
+/* ===== Armadio: modalità Icone (foto piccole, griglia densa) ===== */
+#wardrobeGrid[data-view="icons"]{
+  display:grid!important;
+  grid-template-columns:repeat(auto-fill,minmax(72px,1fr))!important;
+  gap:8px!important;
+}
+#wardrobeGrid[data-view="icons"] .photo-tile,
+#wardrobeGrid .photo-tile-icon{
+  aspect-ratio:1/1!important;
+  border-radius:12px!important;
+  padding:4px!important;
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:2px;
+  min-height:0!important;
+}
+#wardrobeGrid[data-view="icons"] .photo-tile img,
+#wardrobeGrid .photo-tile-icon img{
+  width:72%!important;
+  height:72%!important;
+  max-width:56px!important;
+  max-height:56px!important;
+  object-fit:contain!important;
+  border-radius:6px!important;
+}
+#wardrobeGrid[data-view="icons"] .pt-label,
+#wardrobeGrid .photo-tile-icon .pt-label{
+  font-size:.58rem!important;
+  line-height:1.15!important;
+  text-align:center;
+  max-width:100%;
+  overflow:hidden;
+  display:-webkit-box;
+  -webkit-line-clamp:2;
+  -webkit-box-orient:vertical;
+  color:var(--muted);
+}
+#wardrobeGrid[data-view="icons"] .pt-cat{display:none}
+#wardrobeGrid[data-view="icons"] .pt-flag{
+  position:absolute;top:2px;right:2px;font-size:.7rem
+}
+#wardrobeGrid[data-view="photos"]{
+  display:grid!important;
+  grid-template-columns:repeat(auto-fill,minmax(110px,1fr))!important;
+  gap:10px!important;
+}
+#wardrobeGrid[data-view="photos"] .photo-tile{
+  aspect-ratio:3/4!important;
+}
+#wardrobeGrid[data-view="photos"] .photo-tile img{
+  object-fit:contain!important;
+  width:100%;height:100%;
+}
