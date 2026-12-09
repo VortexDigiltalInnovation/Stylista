@@ -896,7 +896,7 @@
       const autoBtn = el('button', 'secondary mk-small', 'Adatta'); autoBtn.type = 'button';
       autoBtn.addEventListener('click', () => { if (!G.autoFit || !S.pts) return; change(() => { const af = G.autoFit(S.pts, g.style); g.size = af.size; g.dy = af.dy; g._auto = true; }); renderControls(); });
       box.appendChild(autoBtn);
-      sl('Larghezza', 'size', -25, 30); sl('Su/giù', 'dy', -20, 25);
+      sl('Larghezza', 'size', -20, 45); sl('Su/giù', 'dy', -20, 25);
     }
     /* --- Montature disegnate (alternativa) --- */
     const dt = document.createElement('details'); dt.className = 'mk-gl-drawn'; dt.open = !!g.style && !isImg;

@@ -140,9 +140,9 @@
       var faceW = (eL && eR) ? dist(eL, eR) : unit * 2.35;
       var isImg = String(styleId || '').indexOf('img:') === 0;
       if (isImg) {
-        // Foto reale: base width = faceW * 0.98 (da tempia a tempia). size = scostamento % da quel target.
-        // applyModel usa W = faceW * (0.98 + size/100)
-        out.size = 0;
+        // Foto prodotto: montatura completa (lenti+ponte). Default più larga: ~ tempie.
+        // applyModel: W = faceW * (1.12 + size/100)
+        out.size = 8;
       } else {
         var st = styleOf(styleId);
         // larghezza totale montatura in unità IPD
@@ -384,12 +384,20 @@
     var cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
     var nx = -Math.sin(ang), ny = Math.cos(ang);
     var eL = pts[234], eR = pts[454], outL = pts[33], outR = pts[263];
-    var fw = (eL && eR) ? dist(eL, eR) : unit * 2.35;
-    if (outL && outR) fw = Math.max(fw * 0.92, dist(outL, outR) * 1.12);
-    var W = fw * (0.99 + (oo.size || 0) / 100);
-    W = Math.max(unit * 1.9, Math.min(fw * 1.14, W));
+    // Larghezza riferimento: tempie (234–454) e, se più affidabile, angoli occhi esterni
+    var fw = (eL && eR) ? dist(eL, eR) : unit * 2.5;
+    if (outL && outR) {
+      var eyeOut = dist(outL, outR);
+      // la montatura frontale supera di poco la distanza angoli occhi esterni
+      fw = Math.max(fw, eyeOut * 1.28);
+    }
+    // Base ampia: le foto prodotto sono strette se scalate 1:1 sul faceW
+    var scale = 1.12 + (oo.size || 0) / 100;
+    var W = fw * scale;
+    // limiti: almeno ~2.45 IPD, al massimo poco oltre le tempie
+    W = Math.max(unit * 2.45, Math.min(fw * 1.32, W));
     var H = W * e.c.height / e.c.width;
-    var dyU = (oo.dy || 0) / 100 + 0.018;
+    var dyU = (oo.dy || 0) / 100 + 0.012;
     cx += nx * unit * dyU; cy += ny * unit * dyU;
     // yaw da asimmetria naso–orecchie → leggera prospettiva
     var yaw = 0;

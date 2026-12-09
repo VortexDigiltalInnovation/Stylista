@@ -1,8 +1,14 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.6.2';
+  const VERSION = '4.6.4';
   const LOG = [
+    { v: '4.6.4', date: '9 dicembre 2026', items: [
+      'Occhiali: montature foto molto più larghe (scala tempie/occhi esterni); slider larghezza ampliato; tocca Adatta.'
+    ] },
+    { v: '4.6.3', date: '9 dicembre 2026', items: [
+      'Tutor interattivo: tour guidato di Oggi, Armadio, Prova capi, Trucco e Profilo; riavviabile dal Profilo.'
+    ] },
     { v: '4.6.2', date: '9 dicembre 2026', items: [
       'Prova capi: area foto e tile indumenti più ampie (object-fit contain).',
       'Armadio: nuova vista Icone con foto piccole e griglia densa.'
