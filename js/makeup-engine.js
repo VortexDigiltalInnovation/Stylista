@@ -81,7 +81,13 @@
   function loadScript(src) {
     return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.async = true; s.onload = res; s.onerror = () => rej(new Error('Impossibile caricare ' + src)); document.head.appendChild(s); });
   }
-  async function initTasks(onStatus) {
+  let tasksP = null;
+  function initTasks(onStatus) {
+    if (detectors.tasks) return Promise.resolve(detectors.tasks);
+    if (!tasksP) tasksP = initTasksRaw(onStatus).catch(e => { tasksP = null; throw e; });
+    return tasksP;
+  }
+  async function initTasksRaw(onStatus) {
     if (detectors.tasks) return detectors.tasks;
     onStatus && onStatus('Preparo il rilevatore del viso…');
     let api;
@@ -132,15 +138,15 @@
   // canvas → { landmarks:[{x,y,z}...478] normalizzati, engine }
   async function detectOnce(canvas, onStatus, opt) {
     opt = opt || {};
-    // Prima sempre il rilevatore locale (immediato, niente attesa di rete né contesa GPU col modello online); l'online solo come ripiego
-    let order = ['mesh', 'tasks'];
-    if (detectors.tasksDead || opt.fast) order = ['mesh'];
+    // Prima il modello FaceLandmarker (su Android gira su CPU: affidabile); il FaceMesh WebGL locale è il ripiego (su alcuni telefoni dà punti senza senso)
+    let order = ['tasks', 'mesh'];
+    if (detectors.tasksDead) order = ['mesh'];
     if (opt.only) order = [opt.only];
     let lastErr = null, noFace = false; const errs = [];
     for (const eng of order) {
       try {
         if (eng === 'tasks') {
-          const lm = await Promise.race([initTasks(onStatus), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout rilevatore online')), 8000))]);
+          const lm = await Promise.race([initTasks(onStatus), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout rilevatore online')), detectors.tasks ? 4000 : 35000))]);
           const r = lm.detect(canvas);
           if (r && r.faceLandmarks && r.faceLandmarks[0] && r.faceLandmarks[0].length >= 468 && plausibleFace(r.faceLandmarks[0])) { rememberEngine('tasks'); return { landmarks: r.faceLandmarks[0], engine: 'FaceLandmarker (IMAGE)' }; }
           lastErr = new Error('Nessun viso trovato'); noFace = true;
@@ -160,7 +166,7 @@
               for (let w = 0; w < maxW && !(m.result && okRes()); w++) { if (m.result && !okRes()) m.result = null; await new Promise(r => setTimeout(r, 40)); }
               if (m.result && okRes()) m.warm = true;
               const cand = m.result && okRes() && m.result.multiFaceLandmarks && m.result.multiFaceLandmarks[0];
-              if (cand && cand.length >= 468) { if (plausibleFace(cand)) got = cand; else if (!lastCand) lastCand = cand; }
+              if (cand && cand.length >= 468) { if (plausibleFace(cand)) got = cand; else if (!lastCand && cand.every(q => isFinite(q.x) && isFinite(q.y) && q.x > -0.35 && q.x < 1.35 && q.y > -0.35 && q.y < 1.35)) lastCand = cand; }
               if (!got) { await new Promise(r => setTimeout(r, 700)); m.result = null; }
             }
             return got || lastCand; // ultima risorsa: meglio i punti del rilevatore che nessun viso
@@ -168,7 +174,7 @@
                   if (l && l.length >= 468) { rememberEngine('mesh'); return { landmarks: l, engine: 'FaceMesh locale' }; }
           lastErr = new Error('Nessun viso trovato'); noFace = true;
         }
-      } catch (e) { lastErr = e; if (eng === 'tasks') detectors.tasksDead = true; errs.push((eng === 'tasks' ? 'FaceLandmarker' : 'FaceMesh') + ': ' + String(e && e.message || e).slice(0, 90)); }
+      } catch (e) { lastErr = e; if (eng === 'tasks' && !/timeout/.test(String(e && e.message))) detectors.tasksDead = true; errs.push((eng === 'tasks' ? 'FaceLandmarker' : 'FaceMesh') + ': ' + String(e && e.message || e).slice(0, 90)); }
     }
     const out = new Error(noFace ? 'Nessun viso trovato nella foto' : 'Rilevamento non riuscito'); out.details = errs.join(' | '); throw out;
   }
