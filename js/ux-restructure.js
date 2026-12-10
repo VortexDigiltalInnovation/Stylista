@@ -184,8 +184,9 @@
         if (Date.now() < barLock) return;
         if (d * barAcc < 0) barAcc = 0; barAcc += d;
         var hidden = ed.classList.contains('mk-bar-hidden');
-        if (!hidden && barAcc > 36 && y > 60 && scroll.scrollHeight - scroll.clientHeight > 140) barHide(true);
-        else if (hidden && (barAcc < -24 || y < 16)) barHide(false);
+        // Soglie più alte: la barra si nasconde solo con scroll intenzionale verso il basso
+        if (!hidden && barAcc > 80 && y > 120 && scroll.scrollHeight - scroll.clientHeight > 200) barHide(true);
+        else if (hidden && (barAcc < -40 || y < 24)) barHide(false);
       }, { passive: true });
       handle.addEventListener('click', function () { barHide(false); });
       catwrap.addEventListener('click', function () { if (ed.classList.contains('mk-bar-hidden')) barHide(false); });

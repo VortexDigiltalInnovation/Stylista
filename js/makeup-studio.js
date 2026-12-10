@@ -525,6 +525,7 @@
     S.adjusting = false;
     const tool = resolveTool(S.cat);
     $('mkStage').classList.toggle('painting', tool === 'paint');
+    const ed = $('mkEditor'); if (ed) ed.classList.toggle('mk-paint-on', tool === 'paint');
     S.collapsed = false;
     paintCatbar();
     renderControls();

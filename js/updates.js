@@ -1,20 +1,20 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.6.13';
+  const VERSION = '4.6.14';
   const LOG = [
-    { v: '4.6.13', date: '9 dicembre 2026', items: [
-      'Prova capi: il cambio di tessuto resta nella zona scelta (Superiore o Inferiore); il resto della foto viene rimesso identico all’originale.'
+    { v: '4.6.14', date: '10 dicembre 2026', items: [
+      'Miniature materiali più realistiche: texture fotografiche per Seta Metallica, Piume Rosa, Cotone Nero, Lino Beige, Lana Verde Menta, Velluto Verde, Seta e Denim.',
+      'Barra categorie trucco a scomparsa: soglie più alte, si nasconde solo con scroll intenzionale (meno “ovunque”).',
+      'Disegno/Matita su foto: miglior cattura dei pointer (touch-action none in modalità pittura) per ripristinare il funzionamento del pennello.',
+      'Prova capi: supporto migliorato alle miniature dei materiali e coerenza con le texture reali.'
     ] },
     { v: '4.6.13', date: '9 dicembre 2026', items: [
+      'Prova capi: il cambio di tessuto resta nella zona scelta (Superiore o Inferiore); il resto della foto viene rimesso identico all’originale.',
       'Occhiali da foto: le stanghette visibili in trasparenza dietro le lenti vengono tolte.',
-      'Cursore intensità nella foto: sottile e quasi trasparente, si evidenzia solo mentre lo trascini.'
-    ] },
-    { v: '4.6.13', date: '9 dicembre 2026', items: [
+      'Cursore intensità nella foto: sottile e quasi trasparente, si evidenzia solo mentre lo trascini.',
       'Matita occhi: segue la rima ciliare e la codina prolunga la linea dell’occhio (più corta e rastremata).',
       'Indietro dall’editor trucco: niente più blocco, la conferma è un dialogo dell’app e il gesto/tasto Indietro chiude solo l’editor.',
-      'Occhiali più realistici: ombre dal lato giusto, riflessi e colore della montatura adattati alla luce della foto, lenti con leggera rifrazione, aste che sfumano verso l’orecchio.',
-      'Capelli: la lista scorre in verticale anche toccando le miniature; «Applica taglio AI» è un pulsante compatto che compare solo dopo aver scelto uno stile.',
       'Barra inferiore a scomparsa: si nasconde scorrendo verso il basso e torna scorrendo verso l’alto o toccando la maniglia.'
     ] },
     { v: '4.6.10', date: '9 dicembre 2026', items: [

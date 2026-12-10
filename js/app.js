@@ -4847,13 +4847,13 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
         ['lino','Lino','naturali','#d9cdb4','#b4a584','linen','textured linen with visible slubs and soft natural creasing','natural flax beige'],
         ['lana','Lana','naturali','#6f6c68','#4a4846','wool','soft woolen cloth with a brushed matte surface and body','heathered grey'],
         ['cashmere','Cashmere','naturali','#b79f86','#8d7762','pile','ultra-soft cashmere knit with a fine halo of fuzz','camel'],
-        ['seta','Seta','naturali','#e9d9c3','#fff8ea','sheen','fluid silk with a soft luminous sheen and liquid drape','champagne'],
+        ['seta','Seta','naturali','#e9d9c3','#fff8ea','sheen','fluid silk with a soft luminous sheen and liquid drape','champagne','assets/materials/seta.jpg'],
         ['satin','Satin','sofisticati','#7a2f45','#d27a93','sheen','glossy satin with long liquid highlights and a fluid drape','deep burgundy'],
         ['velluto','Velluto','sofisticati','#1f3b3a','#53908a','pile','plush velvet with a dense pile that shifts with the light','deep teal'],
         ['tweed','Tweed','sofisticati','#7b6a55','#cdbd9f','fleck','heavy tweed with a flecked woolen weave and visible texture','heather brown'],
         ['jacquard','Jacquard','sofisticati','#3b2f4a','#a58bc2','jacquard','brocade jacquard with an embossed woven motif','aubergine'],
         ['chiffon','Chiffon','sofisticati','#e7c9c9','#fff1f1','sheer','lightweight sheer chiffon that floats, gathers softly and is slightly translucent','blush'],
-        ['denim','Denim','casual','#3f5f8a','#2b4467','twill','indigo denim with a diagonal twill and light natural fading','indigo'],
+        ['denim','Denim','casual','#3f5f8a','#2b4467','twill','indigo denim with a diagonal twill and light natural fading','indigo','assets/materials/denim.jpg'],
         ['jersey','Jersey','casual','#9aa3ad','#78828c','knit','stretch cotton jersey with a smooth fine knit that follows the body','heather grey'],
         ['felpa','Felpa','casual','#b9b4ad','#968f86','pile','soft brushed fleece sweatshirt fabric with a cozy matte surface','soft grey'],
         ['coste','Maglia a coste','casual','#8a6f5a','#66503f','rib','ribbed knit with clearly visible vertical ribs','mocha'],
@@ -4865,14 +4865,14 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
         ['paillettes','Paillettes','pelle','#3a3f6b','#dfe3ff','sequin','all-over sequins that catch the light and sparkle','midnight blue'],
         ['paillettes_oro','Paillettes Oro','sofisticati','#c9a227','#fff3b0','sequin','dense gold sequins with strong specular sparkle','rich gold'],
         ['paillettes_rosa','Paillettes Rosa','sofisticati','#c96b8a','#ffd6e5','sequin','pink sequins with soft romantic sparkle','rose gold pink'],
-        ['seta_metallica','Seta Metallica','sofisticati','#e8e4dc','#ffffff','sheen','metallic silk with liquid silver highlights and fluid drape','metallic ivory'],
-        ['piume','Piume Rosa','sofisticati','#e8b4c4','#fff0f5','pile','soft feather-like texture with airy volume','dusty rose'],
-        ['cotone_nero','Cotone Nero','casual','#1a1a1a','#3a3a3a','weave','matte black cotton poplin','true black'],
-        ['lino_beige','Lino Beige','naturali','#d4c4a8','#b8a88a','linen','natural beige linen with visible texture','sand beige'],
-        ['lana_menta','Lana Verde Menta','caldo','#7a9e8e','#a8c4b5','wool','soft mint green wool with brushed surface','mint green'],
+        ['seta_metallica','Seta Metallica','sofisticati','#e8e4dc','#ffffff','sheen','metallic silk with liquid silver highlights and fluid drape','metallic ivory','assets/materials/seta_metallica.jpg'],
+        ['piume','Piume Rosa','sofisticati','#e8b4c4','#fff0f5','pile','soft feather-like texture with airy volume','dusty rose','assets/materials/piume.jpg'],
+        ['cotone_nero','Cotone Nero','casual','#1a1a1a','#3a3a3a','weave','matte black cotton poplin','true black','assets/materials/cotone_nero.jpg'],
+        ['lino_beige','Lino Beige','naturali','#d4c4a8','#b8a88a','linen','natural beige linen with visible texture','sand beige','assets/materials/lino_beige.jpg'],
+        ['lana_menta','Lana Verde Menta','caldo','#7a9e8e','#a8c4b5','wool','soft mint green wool with brushed surface','mint green','assets/materials/lana_menta.jpg'],
         ['seta_rossa','Seta Rossa','sofisticati','#8b1a2b','#d44a5e','sheen','deep red silk with liquid drape and soft sheen','ruby red'],
-        ['velluto_verde','Velluto Verde','sofisticati','#1a3d32','#3d7a65','pile','deep green velvet with dense light-shifting pile','emerald']
-      ].map(a=>({id:a[0],label:a[1],group:a[2],base:a[3],alt:a[4],kind:a[5],en:a[6],tone:a[7]}));
+        ['velluto_verde','Velluto Verde','sofisticati','#1a3d32','#3d7a65','pile','deep green velvet with dense light-shifting pile','emerald','assets/materials/velluto_verde.jpg']
+      ].map(a=>({id:a[0],label:a[1],group:a[2],base:a[3],alt:a[4],kind:a[5],en:a[6],tone:a[7],img:a[8]||null}));
       const S={zone:'top',tab:'wardrobe',macro:'all',matGroup:'all',mat:null,sel:[],versions:[],idx:0,consent:true,controller:null,uploading:false,history:[],counter:0};
       const thumbCache=new Map(), macroCache=new WeakMap(), swatchCache=new Map();
       const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
@@ -4951,6 +4951,11 @@ DOMANDA UTENTE: ${JSON.stringify(question)}`;
       }
       function swatchUrl(m,size){
         const k=m.id+'|'+size;if(swatchCache.has(k))return swatchCache.get(k);
+        // Prefer photorealistic texture if available
+        if(m.img){
+          const u=m.img+(m.img.indexOf('?')>=0?'&':'?')+'v=4.6.14';
+          swatchCache.set(k,u);return u;
+        }
         const c=document.createElement('canvas');c.width=c.height=size;paintMaterial(c.getContext('2d'),size,m);
         const u=c.toDataURL('image/png');swatchCache.set(k,u);return u;
       }

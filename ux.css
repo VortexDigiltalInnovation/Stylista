@@ -853,3 +853,12 @@ main,
 #mkEditor .mk-vs-knob b{display:none}
 #mkEditor .mk-vs.on .mk-vs-knob{width:20px;height:20px}
 #mkEditor .mk-vs.on .mk-vs-knob b{display:block}
+
+/* Matita / Disegno: canvas deve catturare i pointer senza interferenze di scroll */
+#mkEditor.mk-paint-on .mk-stagebox,
+#mkEditor.mk-paint-on .mk-stage,
+#mkEditor.mk-paint-on canvas#mkCanvas{
+  touch-action:none!important;
+}
+#mkEditor.mk-paint-on .mk-dock-scroll{touch-action:pan-y!important}
+
