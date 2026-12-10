@@ -884,3 +884,46 @@ body[data-persona=uomo] .prova-switch{display:none}
 /* Barra dell'editor: Salva sempre visibile, le icone scorrono se lo spazio non basta */
 #mkEditor :has(>#mkSave){overflow-x:auto;scrollbar-width:none}
 #mkEditor #mkSave{position:sticky;right:0;flex:0 0 auto;min-height:44px;z-index:2}
+
+/* 4.11.0: target 44px, zone leggibili, Oggi col look in alto */
+#eventChips{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none}
+#eventChips .event-chip{flex:0 0 auto;min-height:44px;min-width:56px}
+#panel-fitting .st-zones button,.prova-switch a,#stHistoryBtn,#stCollapse,#stTabWardrobe,#stTabMaterial,.st-chips button,#panel-wardrobe [class*=chip],#themeToggleBtn,summary{min-height:44px!important}
+#themeToggleBtn{min-width:44px!important}
+#panel-profile input:not([type=checkbox]):not([type=file]),#panel-profile select,#homeOccasionInput{min-height:44px}
+#panel-fitting .st-zones button:not(.on){color:var(--text)!important;opacity:1!important}
+.home-more>summary{display:flex;align-items:center;cursor:pointer}
+#dailyOutfitBody img{width:100%;height:auto;aspect-ratio:4/5;object-fit:cover}
+html body #eventChips button.event-chip,html body #panel-wardrobe button,html body #panel-profile select{min-height:44px!important;height:auto}
+html body #panel-wardrobe button{min-width:44px}
+html body #dailyOutfitCard #eventChips{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;grid-template-columns:none!important}
+html body #dailyOutfitBody .daily-piece.with-photo{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:6px}
+html body #dailyOutfitBody .daily-piece img.dp-img{width:100%!important;height:auto!important;max-width:none!important;max-height:none!important;aspect-ratio:4/5;object-fit:cover}
+
+/* 4.12.0: Guardaroba, griglia subito e foglio "+" */
+#panel-wardrobe #addHub,#addVeil{display:none!important}
+#panel-wardrobe.adding #addVeil{display:block!important;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000}
+#panel-wardrobe.adding #addHub{display:block!important;position:fixed;left:0;right:0;bottom:0;margin:0;max-height:85dvh;overflow-y:auto;overscroll-behavior:contain;z-index:1001;border-radius:20px 20px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+#addClose{float:right}
+html body #panel-wardrobe #addFab{position:fixed;right:16px;bottom:calc(80px + env(safe-area-inset-bottom,0px));width:56px;height:56px;border-radius:50%;padding:0;font-size:30px;line-height:1;background:#cdae6f;color:#14110f;border:0;box-shadow:0 6px 18px rgba(0,0,0,.3);z-index:900}
+#panel-wardrobe{padding-bottom:72px}
+html body #panel-wardrobe{animation:none!important;transform:none!important;filter:none!important;contain:none!important;will-change:auto!important}
+#addHub>h2{pointer-events:none}#addHub>h2::after{display:none!important}
+html body #panel-wardrobe.adding #addVeil{z-index:10000!important}
+html body #panel-wardrobe.adding #addHub{z-index:10001!important}
+html body #panel-wardrobe #addFab{border-radius:50%!important}
+
+/* 4.13.0: ricerca e filtri su una riga */
+html body #panel-wardrobe .compact-filters{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;align-content:start;align-items:center}
+html body #panel-wardrobe .compact-filters>*{grid-column:1/-1;min-width:0}
+html body #panel-wardrobe .compact-filters>.search-box{grid-column:1;margin:0}
+html body #panel-wardrobe .compact-filters>.search-box label{display:none}
+html body #panel-wardrobe .compact-filters>.filters-details:not([open]){grid-column:2;margin:0}
+/* 4.14.0: Prova con più spazio alla foto; categoria non duplicata */
+body[data-screen="fitting"] header{display:none!important}
+body[data-screen="fitting"] #panel-fitting{padding-top:env(safe-area-inset-top,0px)}
+#panel-wardrobe label[for="filterCategorySelect"],#filterCategorySelect,#filterCategorySelect+.choice-row{display:none!important}
+
+html body #panel-fitting #stSubtitle{display:none!important}
+#personaHost.persona-locked select,#personaHost.persona-locked .choice-row{display:none!important}
+#personaValue{font-weight:600;margin:4px 0}

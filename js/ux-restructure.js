@@ -206,3 +206,18 @@
   function boot() { initStudioDock(); initProfile(); initWardrobe(); initHome(); initMakeupTabs(); initFitting(); initScrub(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
+
+/* 4.13.0: vista e filtri nello stesso pannello, accanto alla ricerca */
+(function () {
+  function compact(tries) {
+    var view = document.getElementById('wardrobeViewSelect'), card = view && view.closest('.card');
+    var details = card && card.querySelector('.filters-details'), box = card && card.querySelector('.search-box');
+    if (!details || !box) { if (tries) setTimeout(function () { compact(tries - 1); }, 250); return; }
+    var moved = [];
+    for (var n = card.querySelector('label[for="wardrobeViewSelect"]') || view.previousElementSibling || view; n && n !== box; n = n.nextElementSibling) moved.push(n);
+    var summary = details.querySelector('summary'); summary.textContent = 'Filtri'; summary.after.apply(summary, moved);
+    var q = box.querySelector('input'); if (q) { q.placeholder = 'Cerca un capo'; q.setAttribute('aria-label', 'Cerca per sottocategoria, colore o note'); }
+    card.classList.add('compact-filters');
+  }
+  compact(20);
+})();

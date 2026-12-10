@@ -165,15 +165,12 @@
     return c.toDataURL('image/jpeg', 0.9);
   }
   var REAL_PHOTO = {
-    tee: 'assets/starter/tee.jpg', long: 'assets/starter/sweater.jpg', polo: 'assets/starter/tee.jpg',
-    shirt: 'assets/starter/shirt.jpg', sweater: 'assets/starter/sweater.jpg', cardigan: 'assets/starter/sweater.jpg',
-    jeans: 'assets/starter/jeans.jpg', trousers: 'assets/starter/trousers.jpg', skirt: 'assets/starter/skirt.jpg',
+    tee: 'assets/starter/tee.jpg', polo: 'assets/starter/tee.jpg',
+    shirt: 'assets/starter/shirt.jpg', trousers: 'assets/starter/trousers.jpg', skirt: 'assets/starter/skirt.jpg',
     dress: 'assets/starter/dress.jpg', dress2: 'assets/starter/dress2.jpg', blouse: 'assets/starter/blouse.jpg',
     hoodie: 'assets/starter/hoodie.jpg', blazer: 'assets/starter/blazer.jpg', coat: 'assets/starter/coat.jpg',
     jacket: 'assets/starter/coat.jpg', sneaker: 'assets/starter/sneaker.jpg', sneaker2: 'assets/starter/sneakers2.jpg',
-    heel: 'assets/starter/sneaker.jpg', flat: 'assets/starter/sneaker.jpg', boot: 'assets/starter/sneaker.jpg',
-    loafer: 'assets/starter/sneaker.jpg'
-  };
+    };
   function loadRealPhoto(src) {
     return new Promise(function (res) {
       var i = new Image();

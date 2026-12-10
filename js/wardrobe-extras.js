@@ -48,9 +48,14 @@
     if (themeBtn) themeBtn.innerHTML = theme === 'dark' ? window.stylistaIcon('sun',18) : window.stylistaIcon('moon',18);
     if (themeColorMeta) themeColorMeta.setAttribute('content', theme === 'dark' ? '#0c0b0a' : '#f6f2ea');
   }
-  let theme = 'light';
-  try { theme = localStorage.getItem(THEME_KEY) || 'light'; } catch {}
+  const mq = window.matchMedia('(prefers-color-scheme: dark)');
+  let theme = mq.matches ? 'dark' : 'light';
+  try { theme = localStorage.getItem(THEME_KEY) || theme; } catch {}
   applyTheme(theme);
+  if (mq.addEventListener) mq.addEventListener('change', function(e){
+    try { if (localStorage.getItem(THEME_KEY)) return; } catch {}
+    theme = e.matches ? 'dark' : 'light'; applyTheme(theme);
+  });
   if (themeBtn) themeBtn.addEventListener('click', function(){
     theme = theme === 'dark' ? 'light' : 'dark';
     try { localStorage.setItem(THEME_KEY, theme); } catch {}

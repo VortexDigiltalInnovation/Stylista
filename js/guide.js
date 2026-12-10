@@ -70,3 +70,16 @@
     });
   }
 })();
+
+/* 4.15.0: se la scelta è bloccata, nel Profilo si mostra solo il valore */
+(function () {
+  function show() {
+    var host = document.getElementById('personaHost'), P = window.StylistaPersona;
+    if (!host || !P || !P.isLocked()) return;
+    var v = document.getElementById('personaValue');
+    if (!v) { v = document.createElement('p'); v.id = 'personaValue'; var l = host.querySelector('label'); if (l) l.after(v); else host.prepend(v); }
+    v.textContent = P.get() === 'uomo' ? 'Uomo' : 'Donna';
+    host.classList.add('persona-locked');
+  }
+  window.addEventListener('stylista:persona-locked', show); show();
+})();
