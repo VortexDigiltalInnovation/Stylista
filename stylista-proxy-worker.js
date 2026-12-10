@@ -99,7 +99,8 @@ export default {
     let body;
     try { body = await request.json(); } catch (e) { return json({ error: 'JSON non valido' }, 400, cors); }
     // Controllo del contatore: non consuma richieste e non chiama nessun fornitore.
-    if (body && body.action === 'usage') return json({ usage: await usageOf(env, uid) }, 200, cors);
+    if (!body || typeof body !== 'object') return json({ error: 'JSON non valido' }, 400, cors);
+    if (body.action === 'usage') return json({ usage: await usageOf(env, uid) }, 200, cors);
     if (await rateLimited(env, token, ip)) return json({ error: 'Troppe richieste in poco tempo. Riprova tra qualche minuto.', code: 'rate' }, 429, cors);
     if (!String(body.prompt || '')) return json({ error: 'Prompt mancante' }, 400, cors);
     const provider = String(body.provider || '');
@@ -143,10 +144,10 @@ async function callGemini(env, body) {
   if (body.responseSchema && typeof body.responseSchema === 'object') generationConfig.responseSchema = lowerSchemaTypes(body.responseSchema);
   let lastError = 'nessun modello Gemini disponibile';
   for (const model of chain) {
-    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
+    const res = await fetchWithTimeout('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
       body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig }),
-    });
+    }, 60000);
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       lastError = ((data.error && data.error.message) || ('Gemini HTTP ' + res.status)) + ' [' + model + ']';
@@ -174,10 +175,10 @@ async function callGeminiImage(env, body) {
   }
   let lastError = 'nessun modello immagine disponibile';
   for (const model of chain) {
-    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
+    const res = await fetchWithTimeout('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
       body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { responseModalities: ['TEXT', 'IMAGE'] } }),
-    });
+    }, 60000);
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       lastError = ((data.error && data.error.message) || ('Gemini HTTP ' + res.status)) + ' [' + model + ']';
@@ -300,7 +301,7 @@ async function callOpenAICompatible(env, body, provider) {
   if (body.systemPrompt) messages.push({ role: 'system', content: String(body.systemPrompt) });
   const image = provider === 'openrouter' ? parseDataUrl(body.dataUrl) : null; // Groq (Llama 3.3) non accetta immagini
   messages.push({ role: 'user', content: image ? [{ type: 'text', text: String(body.prompt) }, { type: 'image_url', image_url: { url: body.dataUrl } }] : String(body.prompt) });
-  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key }, body: JSON.stringify({ model, messages, temperature: 0.7, max_tokens: 4096 }) });
+  const res = await fetchWithTimeout(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key }, body: JSON.stringify({ model, messages, temperature: 0.7, max_tokens: 4096 }) }, 45000);
   const data = await res.json();
   if (!res.ok) throw new Error((data.error && data.error.message) || (provider + ' HTTP ' + res.status));
   return { answer: data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content || '' };

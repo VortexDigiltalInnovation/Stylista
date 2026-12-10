@@ -661,7 +661,7 @@ html.tutor-open{overflow:hidden}
 /* Dove comprare · singolo prodotto */
 .mks.mks-one{margin:10px 0 4px;padding:10px 12px;border:1px solid var(--border,#e5ddd0);border-radius:12px;background:var(--surface-2,rgba(0,0,0,.03))}
 .mks.mks-one h4{margin:0 0 8px;font-size:.78rem;letter-spacing:.06em;text-transform:none}
-.mks-list{list-style:none;margin:0;padding:0}
+
 .mks-list li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--border,#e8e0d4)}
 .mks-list li:first-child{border-top:0;padding-top:0}
 .mks-list b{display:block;font-size:.85rem}
@@ -881,3 +881,6 @@ body[data-persona=uomo] .prova-switch{display:none}
 .ai-wait-msg{margin:0;font-weight:600}
 .ai-wait-row{display:flex;justify-content:space-between;align-items:center}
 .ai-wait button{min-height:44px;min-width:96px}
+/* Barra dell'editor: Salva sempre visibile, le icone scorrono se lo spazio non basta */
+#mkEditor :has(>#mkSave){overflow-x:auto;scrollbar-width:none}
+#mkEditor #mkSave{position:sticky;right:0;flex:0 0 auto;min-height:44px;z-index:2}

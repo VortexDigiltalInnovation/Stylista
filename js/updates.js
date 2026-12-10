@@ -1,8 +1,16 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.8.0';
+  const VERSION = '4.10.0';
   const LOG = [
+    { v: '4.10.0', date: '10 dicembre 2026', items: [
+      'Avvio senza attese di rete; gli aggiornamenti arrivano tutti insieme.',
+      'Chiamate AI con tempo massimo.'
+    ] },
+    { v: '4.9.0', date: '10 dicembre 2026', items: [
+      'Tasto Salva dell’editor trucco di nuovo interamente visibile.',
+      'Codice principale diviso in file più piccoli.'
+    ] },
     { v: '4.8.0', date: '10 dicembre 2026', items: [
       'Quattro schede: Oggi, Guardaroba, Prova (capi, trucco e capelli), Profilo. L’outfit del giorno è in cima.',
       'Attese AI: avanzamento in secondi, Annulla e messaggi di errore chiari.'

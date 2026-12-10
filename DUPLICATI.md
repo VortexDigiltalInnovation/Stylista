@@ -1,0 +1,142 @@
+# Duplicati (10/12/2026)
+
+Regole CSS identiche rimosse (restava valida solo l’ultima): 4
+
+## Funzioni con lo stesso nome in più file JS (da verificare: il corpo può differire)
+- `analyze`: makeup-engine.js, shopping.js
+- `apply`: glasses.js, makeup-plus.js
+- `boot`: gestures.js, tutor.js, ux-restructure.js
+- `build`: choice-enhancer.js, glasses.js, makeup-studio.js, tutor.js
+- `check`: dresscode.js, updates.js
+- `close`: ai-wait.js, onboarding.js
+- `describe`: outfit-engine.js, standards.js
+- `detect`: dresscode.js, makeup-engine.js
+- `done`: onboarding.js, tutor.js
+- `esc`: makeup-plus.js, makeup-shop.js
+- `fileToCanvas`: makeup-studio.js, onboarding.js
+- `generate`: app.js, outfit-engine.js
+- `init`: shopping.js, updates.js
+- `makeCtx`: outfit-engine.js, shopping.js
+- `paint`: makeup-shop.js, makeup-studio.js
+- `pick`: app.js, outfit-engine.js
+- `promptFor`: dresscode.js, shopping.js
+- `recommend`: glasses.js, makeup-engine.js
+- `render`: app.js, data-check.js, install.js, makeup-engine.js, makeup-plus.js, tutor.js
+- `renderChips`: app.js, wardrobe-extras.js
+- `rng`: app.js, makeup-engine.js
+- `run`: choice-enhancer.js, onboarding.js
+- `setStatus`: app-base.js, shopping.js
+- `slotOf`: app.js, outfit-engine.js
+- `start`: onboarding.js, tutor.js
+- `sync`: choice-enhancer.js, ux-restructure.js
+- `thumb`: glasses.js, hair-catalog.js
+- `toast`: makeup-studio.js, shopping.js
+- `validate`: app-base.js, outfit-engine.js
+- `wire`: makeup-studio.js, ux-restructure.js
+
+## Variabili globali assegnate in più file
+- `__stylistaForceAi`: app.js, wardrobe-extras.js
+- `__stylistaWeatherMsg`: app-outfit.js, app.js
+- `stylistaFormalFilter`: app.js, dresscode.js
+- `stylistaFormalGuard`: app.js, dresscode.js
+- `stylistaHardCasual`: app.js, dresscode.js
+- `stylistaIsWhiteTie`: app.js, dresscode.js
+- `stylistaOccasionFormalityFloor`: app.js, dresscode.js
+- `stylistaOccasionLevel`: app.js, dresscode.js
+
+## Selettori CSS definiti in più fogli (non accorpati)
+- `:root` : app.css, fashion.css, home.css, styles.css, ux.css
+- `body` : fashion.css, styles.css, ux.css
+- `.container` : app.css, fashion.css, styles.css
+- `header` : app.css, fashion.css, styles.css
+- `.sub` : fashion.css, styles.css
+- `.tabs` : app.css, fashion.css, styles.css
+- `.tab-btn` : fashion.css, styles.css
+- `.tab-btn.active` : fashion.css, styles.css
+- `.panel` : styles.css, ux.css
+- `.panel.active` : fashion.css, styles.css
+- `label` : fashion.css, styles.css
+- `.checkbox-row` : fashion.css, styles.css
+- `.checkbox-row input[type="checkbox"]` : fashion.css, styles.css
+- `.filter-bar` : fashion.css, styles.css
+- `.status` : fashion.css, styles.css
+- `.badge` : fashion.css, styles.css
+- `.badge-shift` : fashion.css, styles.css
+- `.missing-warn-text` : fashion.css, styles.css
+- `.outfit-card` : fashion.css, styles.css
+- `.layering-note` : fashion.css, styles.css
+- `.outfit-pieces` : fashion.css, styles.css
+- `.piece-chip` : fashion.css, styles.css
+- `.piece-chip img` : fashion.css, styles.css
+- `.modal-footer` : fashion.css, styles.css
+- `.tab-btn.active .nav-icon svg` : fashion.css, styles.css
+- `.shortcut-symbol` : fashion.css, styles.css
+- `.event-chips` : fashion.css, styles.css
+- `.event-chip` : fashion.css, styles.css
+- `.event-chip.active` : fashion.css, styles.css
+- `html` : fashion.css, styles.css, ux.css
+- `.onboarding-overlay` : fashion.css, styles.css
+- `.onboarding-card` : fashion.css, styles.css
+- `.onboarding-card h2` : fashion.css, styles.css
+- `.onboarding-card p` : fashion.css, styles.css
+- `.persona-chip` : fashion.css, styles.css
+- `.onboarding-dots span` : fashion.css, styles.css
+- `.onboarding-dots span.active` : fashion.css, styles.css
+- `.assistant-fab` : fashion.css, styles.css
+- `:focus-visible` : fashion.css, styles.css
+- `.stylista-toast` : app.css, styles.css
+- `.ui-stats` : app.css, fashion.css, styles.css
+- `.home-weather` : app.css, styles.css
+- `.choice` : fashion.css, styles.css
+- `.checkbox-row input[type="checkbox"]::after` : fashion.css, styles.css
+- `.checkbox-row input[type="checkbox"]:checked` : fashion.css, styles.css
+- `.checkbox-row input[type="checkbox"]:checked::after` : fashion.css, styles.css
+- `.brand-lockup` : fashion.css, styles.css
+- `.brand-mark` : fashion.css, styles.css
+- `.brand-eyebrow` : fashion.css, styles.css
+- `header h1` : fashion.css, styles.css
+- `.ui-welcome` : fashion.css, styles.css
+- `.ui-welcome h2` : fashion.css, styles.css
+- `.ui-welcome h2 em` : fashion.css, styles.css
+- `.ui-welcome p` : fashion.css, styles.css
+- `.ui-stats>div` : app.css, fashion.css, styles.css
+- `.ui-stats strong` : app.css, fashion.css, styles.css
+- `.ui-stats span` : app.css, fashion.css, styles.css
+- `#wardrobeCount` : fashion.css, styles.css
+- `input,select,textarea` : fashion.css, styles.css
+- `input:focus,select:focus,textarea:focus` : fashion.css, styles.css
+- `input[type=range]` : fashion.css, styles.css
+- `button:disabled` : fashion.css, styles.css
+- `.item-body strong` : fashion.css, styles.css
+- `.json-box,pre` : fashion.css, styles.css
+- `.screen-intro` : styles.css, ux.css
+- `.screen-intro h2` : styles.css, ux.css
+- `.back-home` : fashion.css, styles.css
+- `.home-section-title` : fashion.css, styles.css
+- `.home-section-title span` : fashion.css, styles.css
+- `.home-shortcuts` : styles.css, ux.css
+- `.home-shortcut` : fashion.css, styles.css
+- `.tabs a.tab-btn` : app.css, styles.css, ux.css
+- `.outfit-reason` : fashion.css, styles.css
+- `.guide-consent-box` : fashion.css, styles.css
+- `#guideDock` : fashion.css, styles.css
+- `.guide-progress-track` : fashion.css, styles.css
+- `.daily-actions` : app.css, styles.css
+- `.daily-actions button` : app.css, styles.css
+- `body,button,input,select,textarea` : fashion.css, ux.css
+- `.mk-cat.on` : fashion.css, ux.css
+- `#panel-fitting .st-view` : fashion.css, ux.css
+- `html.onb2-open,html.onb2-open body` : fashion.css, ux.css
+- `.onb2-status` : fashion.css, ux.css
+- `.onb2-status.bad` : fashion.css, ux.css
+- `#panel-makeup>.screen-intro` : app.css, home.css
+- `#mkControls .mk-hair-presets` : home.css, ux.css
+- `#mkControls .mk-hair-presets .mk-look` : home.css, ux.css
+- `#mkControls .mk-hair-presets .mk-look b` : home.css, ux.css
+- `#mkControls .mk-hair-presets .mk-look small` : home.css, ux.css
+- `#panel-home .ui-stats span` : home.css, ux.css
+- `.mks-list` : home.css, ux.css
+- `.mks-list li` : home.css, ux.css
+- `.mks-links` : home.css, ux.css
+- `.mks-links a` : home.css, ux.css
+- `#panel-home.active` : home.css, ux.css

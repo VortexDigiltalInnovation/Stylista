@@ -42,10 +42,11 @@
     const ctl = new AbortController(), outer = init && init.signal || input && input.signal;
     if (outer) { if (outer.aborted) ctl.abort(); else outer.addEventListener('abort', () => ctl.abort(), { once: true }); }
     live.add(ctl); open();
+    const limit = setTimeout(() => ctl.abort(), 150000); // nessuna attesa infinita
     let status = 0, ok = false;
     try { const res = await real(input, Object.assign({}, init, { signal: ctl.signal })); status = res.status; ok = res.ok; return res; }
     finally {
-      live.delete(ctl);
+      live.delete(ctl); clearTimeout(limit);
       // piccola attesa: l'app può passare subito a un modello di riserva
       if (!live.size && Date.now() >= blockedUntil) hideT = setTimeout(() => ok ? close() : fail(why(status)), 1200);
     }
