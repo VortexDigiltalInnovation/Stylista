@@ -1,8 +1,16 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.6.14';
+  const VERSION = '4.8.0';
   const LOG = [
+    { v: '4.8.0', date: '10 dicembre 2026', items: [
+      'Quattro schede: Oggi, Guardaroba, Prova (capi, trucco e capelli), Profilo. L’outfit del giorno è in cima.',
+      'Attese AI: avanzamento in secondi, Annulla e messaggi di errore chiari.'
+    ] },
+    { v: '4.7.0', date: '10 dicembre 2026', items: [
+      'Matita occhi: 24 modelli con miniatura.',
+      'Matita occhi: 32 colori, anche chiari e metallizzati.'
+    ] },
     { v: '4.6.14', date: '10 dicembre 2026', items: [
       'Miniature materiali più realistiche: texture fotografiche per Seta Metallica, Piume Rosa, Cotone Nero, Lino Beige, Lana Verde Menta, Velluto Verde, Seta e Denim.',
       'Barra categorie trucco a scomparsa: soglie più alte, si nasconde solo con scroll intenzionale (meno “ovunque”).',

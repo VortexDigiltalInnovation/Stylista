@@ -611,10 +611,18 @@
     box.appendChild(row('mk-ctl-head', el('b', '', esc(title)), el('span', 'sub', esc(HINT[cat] || ''))));
     // Stili matita (modello) e ciglia — selezione persistente
     if (cat === 'liner' && E.LINER_STYLES) {
-      const styles = Object.keys(E.LINER_STYLES).map(k => [k, E.LINER_STYLES[k].name]);
       if (!L.style) L.style = 'classic';
-      box.appendChild(pills(styles, L.style, id => { change(() => { L.style = id; ensureAmt('liner'); }); renderControls(); }, 'mk-pills mk-styles'));
-      box.appendChild(el('p', 'sub', 'Modello: ' + (E.LINER_STYLES[L.style] || {}).name));
+      const r = el('div', 'mk-pills mk-liners');
+      Object.keys(E.LINER_STYLES).forEach(id => {
+        const on = id === L.style, b = el('button', 'mk-liner' + (on ? ' on' : ''));
+        b.type = 'button'; b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        const cv = el('canvas'); cv.width = 112; cv.height = 64; cv.setAttribute('aria-hidden', 'true');
+        E.drawLinerThumb(cv, id, '#15110f');
+        b.appendChild(cv); b.appendChild(el('span', '', E.LINER_STYLES[id].name));
+        b.addEventListener('click', () => { change(() => { L.style = id; ensureAmt('liner'); }); renderControls(); });
+        r.appendChild(b);
+      });
+      box.appendChild(r);
     }
     if (cat === 'lashes' && E.LASH_STYLES) {
       const styles = Object.keys(E.LASH_STYLES).map(k => [k, E.LASH_STYLES[k].name]);

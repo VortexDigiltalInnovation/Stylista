@@ -53,7 +53,7 @@
     {
       title: 'Trucco e occhiali',
       body: 'Selfie frontale, poi look pronti o personalizzati. Nella scheda Occhiali importi una foto della montatura e la adatti al viso.',
-      sel: '.tab-btn[data-tab="makeup"], a[data-tab="makeup"]',
+      sel: '.tab-btn[data-tab="fitting"]',
       tab: 'makeup',
       go: true
     },

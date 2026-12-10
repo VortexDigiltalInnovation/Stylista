@@ -681,8 +681,7 @@
       ['Viola', '#7a4fa0'], ['Rame', '#b5693c'], ['Oliva', '#6b6b3a']
     ],
     liner: [
-      ['Nero', '#15110f'], ['Marrone', '#5a3a28'], ['Grigio', '#4a4a50'],
-      ['Blu notte', '#1b2447'], ['Verde', '#1f3a2e']
+      ['Nero', '#15110f'], ['Nero carbone', '#2b2a2c'], ['Marrone', '#5a3a28'], ['Cioccolato', '#3f241a'], ['Bronzo', '#8c5a2e'], ['Rame', '#b4643a'], ['Oro', '#cfa645'], ['Champagne', '#e3cc9c'], ['Argento', '#b9bcc4'], ['Grigio', '#4a4a50'], ['Antracite', '#35383f'], ['Blu notte', '#1b2447'], ['Blu royal', '#2347b5'], ['Blu elettrico', '#1f6fe5'], ['Azzurro', '#6fb7e8'], ['Turchese', '#159a9c'], ['Petrolio', '#0f4f5c'], ['Verde', '#1f3a2e'], ['Smeraldo', '#0f7a55'], ['Oliva', '#5f6130'], ['Menta', '#8fd6b5'], ['Prugna', '#55213f'], ['Viola', '#5e2d91'], ['Lilla', '#b497da'], ['Bordeaux', '#5e1525'], ['Rosso', '#c02632'], ['Fucsia', '#cc2375'], ['Rosa', '#ee8fb0'], ['Corallo', '#ee7058'], ['Arancio', '#e9801f'], ['Giallo', '#f2cc2f'], ['Bianco', '#f7f4ef']
     ],
     brows: [
       ['Biondo', '#9a7a54'], ['Castano chiaro', '#6e4a30'], ['Castano', '#4a2f20'],
@@ -721,12 +720,85 @@
   });
   // Stili matita e ciglia (usati dallo Studio)
   const LINER_STYLES = {
-    classic: { name: 'Classica', wing: 0.35, thick: 1 },
-    thin: { name: 'Sottile', wing: 0.15, thick: 0.7 },
-    winged: { name: 'Codina', wing: 0.85, thick: 1.05 },
-    thick: { name: 'Spessa', wing: 0.4, thick: 1.45 },
-    smoky: { name: 'Smoky', wing: 0.25, thick: 1.2 }
+    classic: { name: 'Classica', thick: 1, wing: .35, lift: .25, low:7 },
+    thin: { name: 'Sottile', thick: .7, wing: .15, lift: .25, low:5 },
+    winged: { name: 'Codina', thick: 1.05, wing: .85, lift: .4, low:7 },
+    thick: { name: 'Spessa', thick: 1.45, wing: .4, lift: .25, low:7 },
+    smoky: { name: 'Smoky', thick: 1.2, wing: .25, lift: .2, low:11,smudge:1 },
+    wave: { name: 'Onda', thick: 1, wing: .9, lift: .15, low:10,bend:-1.6 },
+    sharp: { name: 'Affilata', thick: 1, wing: 1.2, lift: .45, low:6,out:1 },
+    fine_long: { name: 'Allungata', thick: .75, wing: 1.5, lift: .5, low:9,out:1 },
+    split: { name: 'Doppia punta', thick: 1, wing: 1, lift: .55, low:7,dbl:1 },
+    cat: { name: 'Felina piena', thick: 1.5, wing: 1.1, lift: .55, low:5,out:1,tip:1.8 },
+    kajal: { name: 'Kajal fumé', thick: 1.5, wing: .7, lift: .15, low:14,lowA:.9,smudge:1.7 },
+    fox: { name: 'Fox eye', thick: 1, wing: 1.4, lift: .2, low:6,out:1,inner:.6 },
+    siren: { name: 'Siren', thick: 1.05, wing: 1.25, lift: .35, low:10,inner:1,smudge:.5 },
+    puppy: { name: 'Puppy', thick: 1, wing: .8, lift: -.35, low:9,out:1 },
+    kitten: { name: 'Kitten', thick: .75, wing: .45, lift: .6, out:1 },
+    egypt: { name: 'Egizia', thick: 1.3, wing: 1.7, lift: .08, low:14,lowA:1,inner:.8,tip:1.4 },
+    fish: { name: 'Coda di pesce', thick: 1, wing: 1.1, lift: .45, low:12,lowA:.85,fish:1 },
+    tight: { name: 'Infracigliare', thick: .55, wing: 0, lift: 0 },
+    half: { name: 'Solo esterno', thick: 1.1, wing: .7, lift: .45, from:.55,out:1 },
+    bottom: { name: 'Rima inferiore', thick: 1, wing: 0, lift: 0, only:1,low:14,lowA:.9 },
+    sixties: { name: 'Anni 60', thick: 1.35, wing: .9, lift: .6, crease:1 },
+    floating: { name: 'Floating', thick: .8, wing: .8, lift: .4, float:1 },
+    negative: { name: 'Grafica vuota', thick: .7, wing: 1.3, lift: .55, out:1,neg:1 },
+    inner: { name: 'Angolo interno', thick: .8, wing: .5, lift: .35, inner:1.5,low:6 }
   };
+  // Disegna la matita su un occhio. U/Lw vanno dall'angolo esterno a quello interno; B0 = sopracciglio esterno.
+  function drawLinerEye(c, U, Lw, B0, st, a, fw) {
+    const P = (p, v, k) => ({ x: p.x + v.x * k, y: p.y + v.y * k });
+    const D = (p, q) => ({ x: p.x - q.x, y: p.y - q.y });
+    const N = v => { const l = Math.hypot(v.x, v.y) || 1; return { x: v.x / l, y: v.y / l }; };
+    const line = pts => { c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)); c.stroke(); };
+    const n = U.length, o = U[0], inn = U[n - 1], ax = N(D(o, inn));
+    let up = { x: -ax.y, y: ax.x }; const tb = D(B0, o); if (up.x * tb.x + up.y * tb.y < 0) up = { x: -up.x, y: -up.y };
+    const w0 = fw * (0.0055 + 0.007 * Math.min(a, 1.4)) * (0.55 + 0.45 * st.thick);
+    const wl = fw * 0.036 * (st.wing || 0) * (0.75 + 0.25 * Math.min(a, 1));
+    const dir = N(P(ax, up, st.lift || 0)), tip = P(o, dir, wl);
+    const wingShape = (from, end, h) => {
+      const m = P(from, D(end, from), 0.5), bend = (st.bend || 0) * h;
+      c.beginPath(); c.moveTo(from.x + up.x * h, from.y + up.y * h);
+      c.quadraticCurveTo(m.x + up.x * (h * 0.5 + bend), m.y + up.y * (h * 0.5 + bend), end.x, end.y);
+      c.quadraticCurveTo(m.x - up.x * (h * 0.15 - bend), m.y - up.y * (h * 0.15 - bend), from.x - up.x * h * 0.4, from.y - up.y * h * 0.4);
+      c.closePath(); c.fill();
+    };
+    const upper = (off, wk) => {
+      const last = Math.round((n - 1) * (st.from || 1));
+      for (let k = 0; k < last; k++) {
+        const t = (k + 0.5) / (n - 1);
+        c.lineWidth = w0 * wk * (st.out ? 1.55 - 1.3 * t : 0.65 + 0.7 * Math.sin(Math.PI * t));
+        line([P(U[k], up, off), P(U[k + 1], up, off)]);
+      }
+    };
+    if (!st.only) {
+      if (st.float) { upper(fw * 0.034, 1); wingShape(P(o, up, fw * 0.034), P(tip, up, fw * 0.034), w0 * 0.6); upper(0, 0.4); }
+      else {
+        if (st.neg) { upper(0, 1); c.lineWidth = w0 * 0.7; line([o, tip, P(U[Math.round(n * 0.45)], up, w0 * 2.8)]); }
+        else { upper(0, 1); if (wl > fw * 0.006) wingShape(U[2], tip, w0 * 0.65 * (st.tip || 1)); }
+      }
+      if (st.dbl) wingShape(U[1], P(o, N(P(ax, up, -0.05)), wl * 0.85), w0 * 0.4);
+      if (st.crease) { c.lineWidth = w0 * 0.55; line(U.slice(0, Math.round(n * 0.7)).map(p => P(p, up, fw * 0.03))); }
+      if (st.inner) wingShape(U[n - 3], P(inn, N(P({ x: -ax.x, y: -ax.y }, up, -0.35)), fw * 0.018 * st.inner), w0 * 0.35);
+    }
+    if (st.low) {
+      c.save(); c.globalAlpha *= (st.lowA || 0.45) * Math.min(a, 1); c.lineWidth = w0 * (st.lowA ? 0.8 : 0.55);
+      line(Lw.slice(0, st.low)); c.restore();
+      if (st.fish) { c.lineWidth = w0 * 0.6; line([Lw[3], P(o, N(P(ax, up, -0.2)), wl * 0.9)]); }
+    }
+  }
+  // Miniatura del modello (occhio stilizzato) per il selettore
+  function drawLinerThumb(canvas, id, color) {
+    const c = canvas.getContext('2d'), st = LINER_STYLES[id] || LINER_STYLES.classic;
+    const arc = h => Array.from({ length: 14 }, (_, k) => { const t = k / 13; return { x: 72 - 48 * t, y: 40 + 3 * t + h * Math.sin(Math.PI * t) }; });
+    const U = arc(-13), Lw = arc(10);
+    c.clearRect(0, 0, canvas.width, canvas.height);
+    c.save(); c.beginPath(); U.concat(Lw.slice().reverse()).forEach((p, i) => i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)); c.fillStyle = '#f3f1f0'; c.fill(); c.clip();
+    [[11, '#8d8886'], [5, '#252120']].forEach(([r, col]) => { c.beginPath(); c.arc(48, 40, r, 0, 7); c.fillStyle = col; c.fill(); }); c.restore();
+    c.strokeStyle = c.fillStyle = color; c.lineCap = c.lineJoin = 'round';
+    if (st.smudge) { c.save(); c.globalAlpha = 0.22; c.lineWidth = 7 * st.smudge; c.beginPath(); Lw.slice(0, 10).forEach(p => c.lineTo(p.x, p.y + 2)); c.stroke(); c.restore(); }
+    drawLinerEye(c, U, Lw, { x: 74, y: 8 }, st, 0.9, 270);
+  }
   const LASH_STYLES = {
     natural: { name: 'Naturali', dens: 1, len: 1 },
     volume: { name: 'Volume', dens: 1.4, len: 1.1 },
@@ -970,37 +1042,18 @@
         product('color', 0.7 * a, r * 0.06, null, draw, col); product('soft-light', 0.4 * a, r * 0.05, null, draw, col);
       });
     }
-    /* 8. Matita per occhi: segue la rima ciliare reale (spessore variabile); la codina prolunga la linea inferiore dell'occhio ed è rastremata */
+    /* 8. Matita per occhi: segue la rima ciliare reale; la forma dipende dal modello scelto */
     if (amt(look.liner) > 0) {
-      const stL = (LINER_STYLES[look.liner.style] || LINER_STYLES.classic);
-      const a = amt(look.liner) * (stL.thick || 1), col = look.liner.color, wingK = (stL.wing || 0.35) / 0.35;
-      product('multiply', clamp(0.55 + 0.4 * amt(look.liner), 0, 0.95), fw * 0.0022, null, c => {
-        c.strokeStyle = col; c.fillStyle = col; c.lineCap = 'round'; c.lineJoin = 'round';
-        eyes.forEach(e => {
-          const n = e.U.length, o = e.U[0], inn = e.U[n - 1];
-          const ax = norm2(sub(o, inn));
-          let nrm = perp(ax); const tb = sub(e.B[0], o); if (nrm.x * tb.x + nrm.y * tb.y < 0) nrm = mul(nrm, -1); // verso l'alto (sopracciglio)
-          const lowDir = norm2(sub(o, e.Lw[3]));
-          const dir = norm2(add(mul(lowDir, 0.75), mul(nrm, 0.25)));
-          const wl = Math.min(fw * 0.075, fw * 0.03 * wingK * (0.6 + 0.4 * a));
-          const tip = add(o, mul(dir, wl));
-          const w0 = fw * (0.0055 + 0.007 * Math.min(a, 1.4));
-          // linea sulla rima superiore: segmenti con spessore massimo a metà palpebra
-          for (let k = 0; k < n - 1; k++) {
-            c.lineWidth = w0 * (0.65 + 0.7 * Math.sin(Math.PI * (k + 0.5) / (n - 1)));
-            c.beginPath(); c.moveTo(e.U[k].x, e.U[k].y); c.lineTo(e.U[k + 1].x, e.U[k + 1].y); c.stroke();
-          }
-          if (wl > fw * 0.006) {
-            const base = e.U[Math.min(2, n - 1)], mid = lerp(o, tip, 0.5);
-            c.beginPath();
-            c.moveTo(base.x + nrm.x * w0 * 0.6, base.y + nrm.y * w0 * 0.6);
-            c.quadraticCurveTo(mid.x + nrm.x * w0 * 0.55, mid.y + nrm.y * w0 * 0.55, tip.x, tip.y);
-            c.quadraticCurveTo(mid.x - nrm.x * w0 * 0.1, mid.y - nrm.y * w0 * 0.1, base.x - nrm.x * w0 * 0.5, base.y - nrm.y * w0 * 0.5);
-            c.closePath(); c.fill();
-          }
-          // linea inferiore leggera, solo dall'angolo esterno verso il centro
-          c.save(); c.globalAlpha = 0.45 * Math.min(a, 1); c.lineWidth = w0 * 0.55; smoothPath(c, e.Lw.slice(0, 7), false); c.stroke(); c.restore();
-        });
+      const st = LINER_STYLES[look.liner.style] || LINER_STYLES.classic;
+      const a = amt(look.liner) * st.thick, col = look.liner.color, light = lum(col) > 0.2;
+      const paint = c => { c.strokeStyle = col; c.fillStyle = col; c.lineCap = 'round'; c.lineJoin = 'round'; };
+      if (st.smudge) product(light ? 'source-over' : 'multiply', 0.45 * amt(look.liner), fw * 0.012 * st.smudge, null, c => {
+        paint(c); c.lineWidth = fw * 0.022 * st.smudge;
+        eyes.forEach(e => { smoothPath(c, e.Lw.slice(0, 10), false); c.stroke(); smoothPath(c, e.U.slice(0, 6), false); c.stroke(); });
+      }, col);
+      // i colori chiari (bianco, oro, pastello) coprono: in multiply sparirebbero
+      product(light ? 'source-over' : 'multiply', clamp(0.55 + 0.4 * amt(look.liner), 0, 0.95), fw * 0.0022, null, c => {
+        paint(c); eyes.forEach(e => drawLinerEye(c, e.U, e.Lw, e.B[0], st, a, fw));
       }, col);
     }
     /* 9. Ciglia: rima più piena + ciuffetti irregolari, ricurvi verso l'esterno */
@@ -1136,7 +1189,7 @@
     return (sc.hair || []).map((hex, i) => [ (sc.hairNames && sc.hairNames[i]) || hex, hex ]);
   }
   window.StylistaMakeupEngine = {
-    IDX, GROUPS, POSE_IDX, SW, FINISH, LOOKS, LINER_STYLES, LASH_STYLES, SEASON_COLORS, HAS_FILTER,
+    IDX, GROUPS, POSE_IDX, SW, FINISH, LOOKS, LINER_STYLES, drawLinerThumb, LASH_STYLES, SEASON_COLORS, HAS_FILTER,
     defaultLook, recommend, seasonHairColors, detect, detectPose, analyzeBody, toPixels, applyAdjust,
     analyze, buildLocalProfile, render, extractLook, snapToPalette, baseTone,
     util: { hexRgb, rgbHex, lum, mix, clone, dist, lerp, centroid, clamp }

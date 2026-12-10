@@ -862,3 +862,22 @@ main,
 }
 #mkEditor.mk-paint-on .mk-dock-scroll{touch-action:pan-y!important}
 
+
+/* Matita occhi: selettore modelli con miniature */
+#mkEditor #mkControls .mk-liners{display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto}
+.mk-liners .mk-liner{flex:0 0 88px;min-height:72px;padding:4px;display:flex;flex-direction:column;align-items:center;gap:2px;background:#fff;color:#2b2626;border:2px solid #d4cfcc;border-radius:10px;font-size:11px;line-height:1.2}
+.mk-liners .mk-liner canvas{width:76px;height:43px}
+.mk-liners .mk-liner.on{border-color:#d6407a;color:#b02a60;font-weight:700}
+/* 4 schede, Prova con selettore, Oggi con l'outfit in primo piano, attese AI */
+.tabs a.tab-btn{min-height:52px}
+.prova-switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin:0 0 12px;border-radius:14px;background:var(--surface-2)}
+.prova-switch a{min-height:44px;display:flex;align-items:center;justify-content:center;border-radius:11px;color:var(--text);text-decoration:none;font-weight:600}
+.prova-switch a[aria-current=page]{background:var(--surface);box-shadow:0 1px 4px #0002}
+body[data-persona=uomo] .prova-switch{display:none}
+#panel-home.active{display:flex!important;flex-direction:column}
+#panel-home>#dailyOutfitCard{order:-2}#panel-home>#homeWeatherBox{order:-1}
+.ai-wait{position:fixed;z-index:10000;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));max-width:480px;margin:auto;padding:14px 16px;border-radius:18px;background:var(--surface);color:var(--text);border:1px solid var(--border);box-shadow:0 10px 30px #0004}
+.ai-wait[hidden],.ai-wait [hidden]{display:none}
+.ai-wait-msg{margin:0;font-weight:600}
+.ai-wait-row{display:flex;justify-content:space-between;align-items:center}
+.ai-wait button{min-height:44px;min-width:96px}
