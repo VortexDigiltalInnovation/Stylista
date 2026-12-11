@@ -1937,7 +1937,7 @@ ${window.stylistaShoppingPrompt ? window.stylistaShoppingPrompt(occasion) : ''}
         const k=m.id+'|'+size;if(swatchCache.has(k))return swatchCache.get(k);
         // Prefer photorealistic texture if available
         if(m.img){
-          const u=m.img+(m.img.indexOf('?')>=0?'&':'?')+'v=4.15.0';
+          const u=m.img+(m.img.indexOf('?')>=0?'&':'?')+'v=4.16.0';
           swatchCache.set(k,u);return u;
         }
         const c=document.createElement('canvas');c.width=c.height=size;paintMaterial(c.getContext('2d'),size,m);
@@ -2643,6 +2643,7 @@ ${window.stylistaShoppingPrompt ? window.stylistaShoppingPrompt(occasion) : ''}
         fab.addEventListener('click',()=>sheet(true));close.addEventListener('click',()=>sheet(false));veil.addEventListener('click',()=>sheet(false));
         hub.addEventListener('keydown',e=>{if(e.key==='Escape'){sheet(false);fab.focus();}});
         hub.prepend(close);panel.append(veil,fab);
+        window.addEventListener('hashchange',()=>{if(panel.classList.contains('adding'))sheet(false);});
         if(scanPrev)new MutationObserver(()=>{if(scanPrev.offsetParent&&panel.classList.contains('adding'))sheet(false);}).observe(scanPrev,{attributes:true});
         // ordine: aggiungi, anteprima scansione, archivio, statistiche, backup
         if(scanPrev)hub.after(scanPrev);

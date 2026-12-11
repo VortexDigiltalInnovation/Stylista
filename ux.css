@@ -927,3 +927,6 @@ body[data-screen="fitting"] #panel-fitting{padding-top:env(safe-area-inset-top,0
 html body #panel-fitting #stSubtitle{display:none!important}
 #personaHost.persona-locked select,#personaHost.persona-locked .choice-row{display:none!important}
 #personaValue{font-weight:600;margin:4px 0}
+html body #panel-wardrobe #addHub>#addClose{position:sticky;top:0;z-index:5;background:var(--surface,#fffdf9)}
+html body #panel-wardrobe.adding #addHub.card.add-hub{max-height:85vh!important;max-height:85dvh!important;overflow-y:auto!important;top:auto!important}
+.tutor-root{z-index:12003}

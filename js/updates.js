@@ -1,8 +1,9 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.15.0';
+  const VERSION = '4.16.0';
   const LOG = [
+    { v: '4.16.0', date: '11 dicembre 2026', items: ['Il pannello + si chiude cambiando schermata e Chiudi resta visibile'] },
     { v: '4.15.0', date: '10 dicembre 2026', items: ['Profilo: la scelta bloccata appare come testo'] },
     { v: '4.14.0', date: '10 dicembre 2026', items: ['Prova: più spazio alla foto', 'Filtri senza categoria doppia'] },
     { v: '4.13.0', date: '10 dicembre 2026', items: ['Guardaroba: ricerca e filtri su una riga'] },
