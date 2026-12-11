@@ -705,6 +705,13 @@
             existingOutfitIds.add(outfitId);
             existingOutfitSignatures.add(sig);
             importedOutfits++;
+            try {
+              if (window.StylistaMemory) {
+                const ids = entry.item_ids || [];
+                const items = ids.map(id => state.wardrobe.find(x => x.id === id)).filter(Boolean);
+                window.StylistaMemory.recordOutfitSaved(ids, { items, occasion: entry.occasion });
+              }
+            } catch (e) {}
           }
           persistSavedOutfits();
           renderSavedOutfits();
@@ -1316,9 +1323,17 @@ Non includere scatole, grucce vuote o sfondi generici se non contengono un capo 
       if (!outfit) return;
       const ctx = state.lastOutfitContext || {};
       if (!isOutfitAlreadySaved(outfit, ctx)) {
-        state.savedOutfits.unshift(createSavedOutfitRecord(outfit, ctx));
+        const record = createSavedOutfitRecord(outfit, ctx);
+        state.savedOutfits.unshift(record);
         persistSavedOutfits();
         renderSavedOutfits();
+        try {
+          if (window.StylistaMemory) {
+            const ids = record.item_ids || [];
+            const items = ids.map(id => state.wardrobe.find(x => x.id === id)).filter(Boolean);
+            window.StylistaMemory.recordOutfitSaved(ids, { items, occasion: record.occasion });
+          }
+        } catch (e) {}
       }
       renderGeneratedOutfits(state.lastGeneratedOutfits, ctx);
     };

@@ -610,6 +610,8 @@ Restituisci JSON con "missing_items_note" e "outfits" (max 2 elementi, ciascuno 
       const shopOcc=ctx.occasion||(document.getElementById('occasionInput')||{}).value||'';let shopCards=0;
       (Array.isArray(outfits)?outfits:[]).forEach((outfit,index)=>{
         const card=el('article',undefined,'outfit-card clean-outfit');
+        const idsForCard=Array.isArray(outfit.item_ids)?outfit.item_ids:[];
+        card.dataset.itemIds=idsForCard.join(',');
         const header=el('div',undefined,'outfit-header');const titleBlock=el('div');
         titleBlock.append(el('span','Proposta '+(index+1),'badge'),el('h3',readableAiText(outfit.title,'Il tuo abbinamento')));
         const save=el('button',isOutfitAlreadySaved(outfit,ctx)?'Salvato':'Salva outfit','secondary');save.type='button';save.disabled=isOutfitAlreadySaved(outfit,ctx);save.addEventListener('click',()=>saveGeneratedOutfit(index));header.append(titleBlock,save);card.append(header);
@@ -625,8 +627,8 @@ Restituisci JSON con "missing_items_note" e "outfits" (max 2 elementi, ciascuno 
         ids.forEach(id=>{
           const item=byId[id];if(!item){missing++;return;}
           if(['wash','unavailable'].includes(item.availability))unavailable++;
-          const chip=el('div',undefined,'piece-chip');const url=safeImageUrl(item.imageDataUrl);
-          if(url){const img=el('img');img.src=url;img.alt=readableAiText(item.sub_category,'Capo');img.loading='lazy';chip.append(img);}
+          const chip=el('div',undefined,'piece-chip');chip.dataset.itemId=id;const url=safeImageUrl(item.imageDataUrl);
+          if(url){const img=el('img');img.src=url;img.alt=readableAiText(item.sub_category,'Capo');img.loading='lazy';img.dataset.id=id;chip.append(img);}
           const info=el('div');info.append(el('strong',readableAiText(item.sub_category||item.category,'Capo')),el('p',readableAiText(item.primary_color),'sub'));chip.append(info);
           const swap=el('button','Sostituisci','secondary swap-piece');swap.type='button';swap.addEventListener('click',()=>openOutfitSwap(outfit,id,index));chip.append(swap);pieces.append(chip);
         });

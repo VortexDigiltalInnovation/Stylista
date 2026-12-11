@@ -339,9 +339,18 @@
     const itemFormality = it => { const f = Number(it.formality); if (Number.isFinite(f) && f > 0) return f; const s = String(it.sub_category||'').toLowerCase(); if (/(smoking|tuxedo|abito da sera|gown|oxford|papillon)/.test(s)) return 5; if (/(tuta|jogger|felpa|sneaker|canott|short|pantaloncin|cappellino|k-way)/.test(s)) return 1.5; return 3; };
     const affinity = it => { const d = Math.abs(itemFormality(it) - targetF); return d <= 0.5 ? 1.9 : d <= 1 ? 1.4 : d <= 1.5 ? 1 : d <= 2 ? 0.45 : d <= 3 ? 0.12 : 0.03; };
     const formalityBoost = it => { let a = affinity(it); if (evLevel==='sport' && window.stylistaSporty(it)) a *= 1.5; return a; };
+    // Memoria locale: preferenze + sottoutilizzo (0.55–1.45 circa). Non spezza i vincoli di meteo/formalità.
+    const memoryBoost = it => {
+      try {
+        if (!window.StylistaMemory || !it || !it.id) return 1;
+        const s = window.StylistaMemory.getItemScore(it);
+        // s è 0–1: mappiamo a un moltiplicatore morbido centrato su 1
+        return 0.55 + s * 0.9;
+      } catch (e) { return 1; }
+    };
     const score = it => ((warmthOk(it) || (evLevel==='sport' && window.stylistaSporty(it)))
       ? colorScore(it, ev.formality, profile) * fitScore(it, profile) * (wh && wh.cold && (it.warmth_level||0) >= 4 ? 1.5 : 1)
-      : 0.15) * formalityBoost(it);
+      : 0.15) * formalityBoost(it) * memoryBoost(it);
     const evLevel = (evHas(effectiveEvent,'sera') || evHas(effectiveEvent,'cerimonia')) ? 'very' : (evHas(effectiveEvent,'lavoro') ? 'formal' : (evHas(effectiveEvent,'sport') ? 'sport' : ''));
     const baseWardrobe = evLevel ? window.stylistaFormalFilter(wardrobe, evLevel, true) : wardrobe;
     const catOf = it => { const inf = window.stylistaInferCategory && window.stylistaInferCategory(String(it.sub_category||'')); return (inf==='full_body' || inf==='hat') ? inf : it.category; };
@@ -458,6 +467,12 @@
     else if (hasDark) tip += ' · palette scura e pulita';
     else if (hasLight) tip += ' · palette chiara e fresca';
     if (profile && profile.fit_preference) tip += ' · vestibilità ' + profile.fit_preference;
+    try {
+      if (window.StylistaMemory) {
+        const prefs = window.StylistaMemory.getPreferences();
+        if (prefs && prefs.totalSignals >= 3) tip += ' · personalizzato sulle tue scelte';
+      }
+    } catch (e) {}
     html += '<p class="sub" style="margin-top:8px;">'+tip+' · Calore medio '+warmth.toFixed(1)+'/5</p>';
     html += '<button type="button" class="primary" id="dailyTryOn">'+window.stylistaIcon('hanger',16)+' Prova su di me</button>';
     body.innerHTML = html;
@@ -604,10 +619,17 @@
       savedAt: Date.now()
     };
     state.savedOutfits = (state.savedOutfits || []).concat([outfit]);
+    try { if (typeof persistSavedOutfits === 'function') persistSavedOutfits(); } catch(e){}
     if (window.StylistaAPI && window.StylistaAPI.persistSavedOutfits) { try { window.StylistaAPI.persistSavedOutfits(); } catch(e){} }
     if (window.StylistaAPI && window.StylistaAPI.renderSavedOutfits) { try { window.StylistaAPI.renderSavedOutfits(); } catch(e){} }
+    try {
+      if (window.StylistaMemory) {
+        window.StylistaMemory.recordOutfitSaved(outfit.item_ids, { items: lastPieces, occasion: outfit.occasion });
+      }
+      if (window.StylistaMemoryUI && window.StylistaMemoryUI.refresh) window.StylistaMemoryUI.refresh();
+    } catch(e){}
     saveBtn.textContent = 'Salvato';
-    setTimeout(function(){ saveBtn.textContent = 'Salva negli outfit'; }, 1800);
+    setTimeout(function(){ saveBtn.textContent = 'Salva'; }, 1800);
   });
   if (typeof window.renderWardrobe === 'function') {
     const origRenderWardrobe = window.renderWardrobe;
