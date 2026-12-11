@@ -1,8 +1,25 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.19.0';
+  const VERSION = '4.20.15';
   const LOG = [
+    { v: '4.20.15', date: '11 dicembre 2026', items: [
+      'Home: taglio UX — outfit del giorno in evidenza, Capsule / Indossa di più / Style check in «Altro per oggi»',
+      'Meteo e stato memoria più compatti'
+    ] },
+    { v: '4.20.14', date: '11 dicembre 2026', items: [
+      'Stabilizzazione: versione allineata in tutta l’app e novità documentate in Aggiornamenti.',
+      'Memoria locale, capsule, agente del mattino, style check, what-if colore e comandi vocali.'
+    ] },
+    { v: '4.20.13', date: '11 dicembre 2026', items: ['Comandi vocali in italiano (microfono in header)', 'Intent locali: cosa mi metto, capsule, style check, navigazione'] },
+    { v: '4.20.12', date: '11 dicembre 2026', items: ['Condividi ed esporta la capsule settimanale in testo'] },
+    { v: '4.20.11', date: '11 dicembre 2026', items: ['What-if colore nella modifica capo (anteprima locale + consiglio AI opzionale)'] },
+    { v: '4.20.10', date: '11 dicembre 2026', items: ['Profilo: insights su cosa ha imparato la memoria', 'Sintesi AI opzionale del gusto'] },
+    { v: '4.20.9', date: '11 dicembre 2026', items: ['Agente del mattino con frase locale e Frase AI on-demand'] },
+    { v: '4.20.8', date: '11 dicembre 2026', items: ['Style check: analizza una foto del look con AI vision'] },
+    { v: '4.20.7', date: '11 dicembre 2026', items: ['Indossa di più: «Come reinserirlo» con 3 look dall’armadio'] },
+    { v: '4.20.6', date: '11 dicembre 2026', items: ['Approfondisci outfit e Piano AI della capsule (on-demand)'] },
+    { v: '4.20.0–5', date: '11 dicembre 2026', items: ['Style Memory locale, ranking, feedback ♥/✕, capsule, perché questo look'] },
     { v: '4.19.0', date: '11 dicembre 2026', items: ['Aggiungi capi: il gesto indietro chiude il pannello, che si può anche trascinare giù', 'Metodi a pillole, pulsanti «Scegli dalla galleria» e «Scatta foto» con miniature', 'Pulsante Cataloga e avanzamento sempre visibili in fondo'] },
     { v: '4.18.1', date: '11 dicembre 2026', items: ['Aggiungi capi: il pannello mostra di nuovo i metodi di inserimento'] },
     { v: '4.18.0', date: '11 dicembre 2026', items: ['Chiudi non copre più i campi'] },

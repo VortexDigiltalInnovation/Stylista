@@ -337,6 +337,125 @@
   }
 
 
+
+  /** Taglio UX Home: una decisione sopra, strumenti sotto. */
+  function ensureHomeExtrasDrawer() {
+    let drawer = $('homeExtrasDrawer');
+    if (drawer) return drawer;
+    const home = $('panel-home');
+    if (!home) return null;
+
+    drawer = document.createElement('details');
+    drawer.id = 'homeExtrasDrawer';
+    drawer.className = 'home-extras-drawer';
+    drawer.innerHTML = `
+      <summary class="home-extras-summary">
+        <span>Altro per oggi</span>
+        <span class="home-extras-badge" id="homeExtrasBadge" hidden></span>
+      </summary>
+      <div class="home-extras-body" id="homeExtrasBody"></div>
+    `;
+
+    // Inserisci dopo daily outfit (o dopo morning se daily manca)
+    const daily = $('dailyOutfitCard');
+    const morning = $('memoryMorningAgent');
+    const anchor = daily || morning;
+    if (anchor && anchor.parentNode) {
+      anchor.parentNode.insertBefore(drawer, anchor.nextSibling);
+    } else {
+      home.appendChild(drawer);
+    }
+    return drawer;
+  }
+
+  function parkInHomeExtras(el) {
+    if (!el) return;
+    const drawer = ensureHomeExtrasDrawer();
+    if (!drawer) return;
+    const body = $('homeExtrasBody');
+    if (!body) return;
+    if (el.parentNode === body) return;
+    // evita doppi spostamenti confusi
+    body.appendChild(el);
+  }
+
+  function restructureHomeLayout() {
+    const home = $('panel-home');
+    if (!home) return;
+
+    ensureHomeExtrasDrawer();
+
+    // Ordine ideale sopra: stats → morning → weather compatto → daily
+    const stats = home.querySelector('.ui-stats');
+    const morning = $('memoryMorningAgent');
+    const weather = $('homeWeatherBox');
+    const daily = $('dailyOutfitCard');
+    const status = $('memoryStatusBar');
+
+    // Status memoria: riga discreta vicino al morning, non hero
+    if (status && morning && morning.parentNode) {
+      if (status.parentNode !== morning.parentNode || status.nextSibling !== morning) {
+        morning.parentNode.insertBefore(status, morning);
+      }
+      status.classList.add('memory-status-compact');
+    }
+
+    // Weather dopo morning, prima del daily — stile compatto
+    if (weather) {
+      weather.classList.add('home-weather-compact');
+      if (daily && daily.parentNode) {
+        daily.parentNode.insertBefore(weather, daily);
+      }
+    }
+
+    // Strumenti secondari nel drawer
+    parkInHomeExtras($('memoryUnderusedCard'));
+    parkInHomeExtras($('memoryCapsuleCard'));
+    parkInHomeExtras($('memoryStyleCheckCard'));
+    // install invitation e saved home section: sotto il drawer se presenti
+    const install = $('installInvitation');
+    const saved = $('savedHomeSection');
+    const drawer = $('homeExtrasDrawer');
+    if (drawer && drawer.parentNode) {
+      if (install && install.parentNode !== drawer.parentNode) {
+        // lascia install dopo drawer
+        drawer.parentNode.insertBefore(install, drawer.nextSibling);
+      }
+      if (saved) {
+        // saved dopo install o drawer
+        const after = install && install.parentNode ? install : drawer;
+        if (after && after.parentNode) after.parentNode.insertBefore(saved, after.nextSibling);
+      }
+    }
+
+    // Badge sul drawer se ci sono capi da riscoprire
+    try {
+      updateHomeExtrasBadge();
+    } catch (e) {}
+
+    // Demote AI primary buttons in daily card
+    const dailyAi = $('dailyAiEnhanceBtn');
+    if (dailyAi) {
+      dailyAi.classList.add('linkish');
+      dailyAi.classList.remove('primary');
+      if (!dailyAi.classList.contains('secondary')) dailyAi.classList.add('secondary');
+    }
+  }
+
+  function updateHomeExtrasBadge() {
+    const badge = $('homeExtrasBadge');
+    if (!badge || !window.StylistaMemory || !window.state) return;
+    const n = window.StylistaMemory.getUnderusedItems(state.wardrobe || [], 8).length;
+    if (n > 0) {
+      badge.hidden = false;
+      badge.textContent = n + (n === 1 ? ' capo da riscoprire' : ' capi da riscoprire');
+    } else {
+      badge.hidden = true;
+      badge.textContent = '';
+    }
+  }
+
+
   function ensureUnderusedCard() {
     let card = $('memoryUnderusedCard');
     if (card) return card;
@@ -393,6 +512,7 @@
     card.hidden = false;
     if (empty) empty.hidden = true;
 
+    try { updateHomeExtrasBadge(); } catch (e) {}
     list.forEach(({ item, days, timesUsed }) => {
       const el = document.createElement('article');
       el.className = 'memory-item';
@@ -591,6 +711,8 @@
       <div class="memory-capsule-actions">
         <button type="button" class="secondary" id="memoryCapsuleRefresh">Rigenera capsule</button>
         <button type="button" class="secondary" id="memoryCapsuleSave" hidden>Salva come outfit</button>
+        <button type="button" class="secondary" id="memoryCapsuleShare" hidden>Condividi</button>
+        <button type="button" class="secondary" id="memoryCapsuleExport" hidden>Esporta</button>
       </div>
     `;
 
@@ -607,6 +729,10 @@
     if (refreshBtn) refreshBtn.addEventListener('click', () => renderCapsule(true));
     const saveBtn = card.querySelector('#memoryCapsuleSave');
     if (saveBtn) saveBtn.addEventListener('click', saveCapsuleAsOutfit);
+    const shareBtn = card.querySelector('#memoryCapsuleShare');
+    if (shareBtn) shareBtn.addEventListener('click', shareCapsule);
+    const exportBtn = card.querySelector('#memoryCapsuleExport');
+    if (exportBtn) exportBtn.addEventListener('click', exportCapsule);
 
     return card;
   }
@@ -684,6 +810,10 @@
     card.hidden = false;
     if (rationaleEl) rationaleEl.textContent = result.rationale;
     if (saveBtn) saveBtn.hidden = false;
+    const shareBtn = $('memoryCapsuleShare');
+    const exportBtn = $('memoryCapsuleExport');
+    if (shareBtn) shareBtn.hidden = false;
+    if (exportBtn) exportBtn.hidden = false;
 
     result.items.forEach(item => {
       const el = document.createElement('article');
@@ -704,6 +834,83 @@
       grid.appendChild(el);
     });
   }
+
+
+  function capsuleTextPayload() {
+    if (!lastCapsule || !lastCapsule.items || !lastCapsule.items.length) return null;
+    const lines = [];
+    lines.push('Capsule Stylista · ' + new Date().toLocaleDateString('it-IT'));
+    lines.push(lastCapsule.rationale || '');
+    lines.push('');
+    lines.push('Pezzi:');
+    lastCapsule.items.forEach((it, i) => {
+      const name = it.sub_category || it.category || 'Capo';
+      const color = it.primary_color || '';
+      const cat = it.category || '';
+      lines.push((i + 1) + '. ' + name + (color ? ' · ' + color : '') + (cat ? ' (' + cat + ')' : ''));
+    });
+    // include AI plan if present
+    try {
+      const ai = document.getElementById('capsuleAiResult');
+      if (ai && !ai.hidden && ai.textContent && ai.textContent.trim().length > 10) {
+        lines.push('');
+        lines.push('Piano settimanale:');
+        lines.push(ai.innerText.trim());
+      }
+    } catch (e) {}
+    lines.push('');
+    lines.push('Generata con Stylista (armadio personale, senza pubblicare foto).');
+    return lines.join('\n');
+  }
+
+  async function shareCapsule() {
+    const payload = capsuleTextPayload();
+    if (!payload) {
+      toast('Genera prima una capsule');
+      return;
+    }
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: 'Capsule Stylista',
+          text: payload
+        });
+        toast('Capsule condivisa');
+        return;
+      }
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+    }
+    try {
+      await navigator.clipboard.writeText(payload);
+      toast('Testo capsule copiato negli appunti');
+    } catch (e) {
+      // fallback download
+      exportCapsule();
+    }
+  }
+
+  function exportCapsule() {
+    const payload = capsuleTextPayload();
+    if (!payload) {
+      toast('Genera prima una capsule');
+      return;
+    }
+    try {
+      const blob = new Blob([payload], { type: 'text/plain;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'stylista-capsule-' + new Date().toISOString().slice(0, 10) + '.txt';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      toast('Capsule esportata');
+    } catch (e) {
+      toast('Esportazione non riuscita');
+    }
+  }
+
 
   function saveCapsuleAsOutfit() {
     if (!lastCapsule || !lastCapsule.items || !lastCapsule.items.length || !window.state) return;
@@ -814,7 +1021,89 @@
         display: block; width: 100%; max-width: 320px; margin: 8px 0; border-radius: 12px;
         background: color-mix(in srgb, currentColor 6%, transparent);
       }
-      .memory-underused { margin-top: 18px; }
+
+      .home-extras-drawer {
+        margin: 14px 0 8px;
+        border-radius: 16px;
+        border: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+        background: color-mix(in srgb, var(--card, #f6f2ea) 92%, transparent);
+        padding: 0;
+        overflow: hidden;
+      }
+      .home-extras-summary {
+        list-style: none;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 14px 16px;
+        font-weight: 600;
+        font-size: 0.95rem;
+      }
+      .home-extras-summary::-webkit-details-marker { display: none; }
+      .home-extras-summary::after {
+        content: '›';
+        transform: rotate(90deg);
+        opacity: 0.5;
+        transition: transform .2s;
+      }
+      .home-extras-drawer[open] > .home-extras-summary::after {
+        transform: rotate(-90deg);
+      }
+      .home-extras-badge {
+        font-weight: 500;
+        font-size: 0.75rem;
+        padding: 3px 8px;
+        border-radius: 999px;
+        background: color-mix(in srgb, currentColor 8%, transparent);
+        opacity: 0.85;
+        margin-left: auto;
+        margin-right: 6px;
+      }
+      .home-extras-body {
+        padding: 0 12px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .home-extras-body > .card {
+        margin-top: 0;
+        box-shadow: none;
+      }
+      .memory-status-compact {
+        margin: 6px 0 2px !important;
+        padding: 6px 10px !important;
+        font-size: 0.78rem !important;
+      }
+      .home-weather-compact {
+        padding: 10px 14px !important;
+      }
+      .home-weather-compact .skeleton.block { display: none; }
+      .memory-morning {
+        margin: 8px 0 6px !important;
+        padding: 12px 14px !important;
+      }
+      .morning-top h2 { font-size: 1.08rem !important; }
+      .morning-line { margin: 8px 0 10px !important; font-size: 0.92rem !important; }
+      #dailyAiEnhanceBtn.linkish {
+        width: auto;
+        margin-top: 6px;
+        font-size: 0.82rem;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        background: transparent;
+        border: none;
+        padding: 4px 0;
+      }
+      /* Outfit del giorno resta il focus */
+      #dailyOutfitCard {
+        order: 0;
+      }
+
+      .memory-underused { margin-top: 0; }
+      .memory-capsule { margin-top: 0; }
+      .memory-style-check { margin-top: 0; }
       .memory-head h2 { margin: 0 0 4px; font-size: 1.15rem; }
       .memory-grid {
         display: grid;
@@ -984,6 +1273,7 @@
     renderMemoryStatus,
     renderInsights,
     enhanceOutfitCard,
-    refresh: function(){ renderMemoryStatus(); renderUnderused(); renderCapsule(false); renderInsights(); }
+    restructureHomeLayout,
+    refresh: function(){ renderMemoryStatus(); renderUnderused(); renderCapsule(false); renderInsights(); restructureHomeLayout(); }
   };
 })();

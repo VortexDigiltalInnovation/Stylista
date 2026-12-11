@@ -351,7 +351,7 @@ Capi capsule: ${JSON.stringify(items.map(compactItem))}
           <p class="morning-eyebrow" id="morningEyebrow">Il tuo stylist</p>
           <h2 id="morningTitle">Look di oggi</h2>
         </div>
-        <button type="button" class="secondary" id="morningAiLineBtn" title="Frase AI del mattino">Frase AI</button>
+        <button type="button" class="secondary morning-ai-quiet" id="morningAiLineBtn" title="Frase AI del mattino">AI</button>
       </div>
       <p class="morning-line" id="morningLine">Sto preparando il consiglio di oggi…</p>
       <div class="morning-actions">
@@ -899,7 +899,8 @@ Preferenze memoria: ${JSON.stringify(prefsBrief() || {})}
       .morning-line { margin: 10px 0 12px; font-size: 0.98rem; line-height: 1.45; }
       .morning-actions { display: flex; gap: 8px; flex-wrap: wrap; }
       .morning-actions .primary, .morning-actions .secondary { font-size: 0.85rem; }
-      .memory-style-check { margin-top: 18px; }
+      .morning-ai-quiet { font-size: 0.78rem !important; padding: 6px 10px !important; opacity: 0.85; }
+      .memory-style-check { margin-top: 0; }
       .style-check-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
       .style-check-btn {
         display: inline-flex; align-items: center; justify-content: center;
@@ -928,6 +929,9 @@ Preferenze memoria: ${JSON.stringify(prefsBrief() || {})}
     setTimeout(tryCapsule, 800);
     setTimeout(tryCapsule, 2000);
     setTimeout(ensureStyleCheckCard, 600);
+    setTimeout(function(){
+      try { window.StylistaMemoryUI && window.StylistaMemoryUI.restructureHomeLayout(); } catch(e){}
+    }, 700);
 
     document.addEventListener('stylista:daily-rendered', () => {
       ensureDailyAiBox();
