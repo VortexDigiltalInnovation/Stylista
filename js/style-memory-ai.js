@@ -678,6 +678,121 @@ Contesto utente:
   }
 
 
+
+  async function summarizeInsights() {
+    if (!canUseAi()) {
+      toast('Configura AI in Impostazioni per la sintesi.', 'err');
+      return;
+    }
+    if (!window.StylistaMemory) return;
+    const box = document.getElementById('memoryInsightsAi');
+    const btn = document.getElementById('memoryInsightsAiBtn');
+    if (btn) btn.disabled = true;
+    if (box) {
+      box.hidden = false;
+      box.innerHTML = '<p class="sub">L’AI sta leggendo le tue abitudini di stile…</p>';
+    }
+
+    const prefs = window.StylistaMemory.getPreferences() || {};
+    const raw = window.StylistaMemory._getRawMemory ? window.StylistaMemory._getRawMemory() : { items: {} };
+    const items = raw.items || {};
+    const wardrobe = (window.state && state.wardrobe) || [];
+    const byId = Object.fromEntries(wardrobe.map(i => [i.id, i]));
+    const top = Object.entries(items)
+      .map(([id, st]) => ({
+        name: byId[id] ? (byId[id].sub_category || byId[id].category) : id,
+        color: byId[id] ? byId[id].primary_color : '',
+        used: st.timesUsed || 0,
+        accepted: st.timesAccepted || 0,
+        rejected: st.timesRejected || 0,
+        score: window.StylistaMemory.getItemScore(id)
+      }))
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 12);
+
+    const prompt = `Sei stylist. Ti do le preferenze apprese localmente da un utente (nessuna foto).
+Scrivi in italiano un ritratto di stile di massimo 90 parole:
+- 2 frasi su gusto dominante (colori, formalità, ritmo d'uso)
+- 1 frase su cosa valorizzare di più
+- 1 frase su cosa riscoprire
+Tono atelier, concreto, niente giudizi sul corpo.
+
+Segnali totali: ${prefs.totalSignals || 0}
+Bias formalità (-1 casual … +1 formale): ${prefs.formalityBias || 0}
+Colori top: ${JSON.stringify(prefs.topColors || [])}
+Capi in evidenza: ${JSON.stringify(top)}
+Profilo dichiarato: ${JSON.stringify(profileBrief() || {})}
+`;
+
+    try {
+      const out = await callTextAi(prompt, 'Sintesi preferenze');
+      const clean = String(out || '').trim();
+      if (!clean) throw new Error('Risposta vuota');
+      if (box) box.innerHTML = '<div class="memory-ai-body">' + escapeHtml(clean).replace(/\n/g, '<br>') + '</div>';
+    } catch (err) {
+      if (box) box.innerHTML = '<p class="sub">' + escapeHtml((err && err.message) || 'AI non disponibile') + '</p>';
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+
+
+  async function whatIfColorAdvice(ctx) {
+    if (!ctx || !ctx.item || !ctx.color) {
+      toast('Scegli prima un colore', 'err');
+      return;
+    }
+    if (!canUseAi()) {
+      toast('Configura AI in Impostazioni.', 'err');
+      return;
+    }
+    const box = document.getElementById('whatIfAiResult');
+    const btn = document.getElementById('whatIfAiBtn');
+    if (btn) btn.disabled = true;
+    if (box) {
+      box.hidden = false;
+      box.innerHTML = '<p class="sub">L’AI valuta il colore…</p>';
+    }
+
+    const item = compactItem(ctx.item);
+    const color = ctx.color;
+    // Candidati armadio per abbinamenti
+    let others = [];
+    try {
+      others = (state.wardrobe || [])
+        .filter(x => x.id !== ctx.item.id && x.availability === 'available')
+        .slice(0, 20)
+        .map(compactItem);
+    } catch (e) {}
+
+    const prompt = `Sei stylist. L'utente immagina lo STESSO capo in un altro colore (what-if).
+Scrivi in italiano max 80 parole:
+1) Se il colore funziona con il tipo di capo e il profilo
+2) 2 abbinamenti possibili usando solo i capi elencati (se ci sono)
+3) Occasione ideale
+Niente giudizi sul corpo. Non inventare capi fuori elenco.
+
+Capo originale: ${JSON.stringify(item)}
+Colore immaginato: ${color.label} (${color.hex})
+Altri capi: ${JSON.stringify(others)}
+Profilo: ${JSON.stringify(profileBrief() || {})}
+Preferenze: ${JSON.stringify(prefsBrief() || {})}
+`;
+
+    try {
+      const out = await callTextAi(prompt, 'What-if colore');
+      const clean = String(out || '').trim();
+      if (!clean) throw new Error('Risposta vuota');
+      if (box) box.innerHTML = '<div class="memory-ai-body">' + escapeHtml(clean).replace(/\n/g, '<br>') + '</div>';
+    } catch (err) {
+      if (box) box.innerHTML = '<p class="sub">' + escapeHtml((err && err.message) || 'AI non disponibile') + '</p>';
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+
   async function reinsertItem(itemId, triggerBtn) {
     if (!canUseAi()) {
       toast('Configura AI in Impostazioni per i suggerimenti di reinserimento.', 'err');
@@ -836,6 +951,8 @@ Preferenze memoria: ${JSON.stringify(prefsBrief() || {})}
     enhanceDailyOutfit,
     enhanceCapsule,
     reinsertItem,
+    summarizeInsights,
+    whatIfColorAdvice,
     ensureStyleCheckCard,
     ensureMorningAgent,
     refreshMorningAgent,

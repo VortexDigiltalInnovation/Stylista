@@ -73,6 +73,270 @@
     if (textEl) textEl.textContent = msg;
   }
 
+
+  function ensureInsightsCard() {
+    let card = $('memoryInsightsCard');
+    if (card) return card;
+    const profile = $('panel-profile');
+    if (!profile) return null;
+
+    card = document.createElement('section');
+    card.id = 'memoryInsightsCard';
+    card.className = 'card memory-insights';
+    card.setAttribute('aria-label', 'Cosa ha imparato Stylista');
+    card.innerHTML = `
+      <div class="memory-head">
+        <h2>Cosa ha imparato su di te</h2>
+        <p class="sub">Segnali raccolti da like, rifiuti, salvataggi e usi. Tutto resta su questo dispositivo.</p>
+      </div>
+      <div id="memoryInsightsBody" class="memory-insights-body">
+        <p class="sub">Ancora pochi dati: usa l’app, salva outfit e dai feedback.</p>
+      </div>
+      <div class="memory-insights-actions">
+        <button type="button" class="secondary" id="memoryInsightsRefresh">Aggiorna</button>
+        <button type="button" class="secondary" id="memoryInsightsAiBtn">Sintesi AI</button>
+      </div>
+      <div id="memoryInsightsAi" class="memory-ai-result" hidden></div>
+    `;
+
+    const intro = profile.querySelector('.screen-intro');
+    if (intro && intro.parentNode) {
+      intro.parentNode.insertBefore(card, intro.nextSibling);
+    } else {
+      profile.insertBefore(card, profile.firstChild);
+    }
+
+    card.querySelector('#memoryInsightsRefresh').addEventListener('click', renderInsights);
+    card.querySelector('#memoryInsightsAiBtn').addEventListener('click', () => {
+      if (window.StylistaMemoryAI && typeof window.StylistaMemoryAI.summarizeInsights === 'function') {
+        window.StylistaMemoryAI.summarizeInsights();
+      } else {
+        toast('Modulo AI non pronto');
+      }
+    });
+    return card;
+  }
+
+  function renderInsights() {
+    if (!window.StylistaMemory) return;
+    const card = ensureInsightsCard();
+    if (!card) return;
+    const body = $('memoryInsightsBody');
+    if (!body) return;
+
+    const prefs = window.StylistaMemory.getPreferences() || {};
+    const raw = window.StylistaMemory._getRawMemory ? window.StylistaMemory._getRawMemory() : { items: {} };
+    const items = raw.items || {};
+    const wardrobe = (window.state && Array.isArray(state.wardrobe)) ? state.wardrobe : [];
+    const byId = Object.fromEntries(wardrobe.map(i => [i.id, i]));
+
+    const signals = prefs.totalSignals || 0;
+    const ranked = Object.entries(items).map(([id, st]) => {
+      const it = byId[id];
+      return {
+        id,
+        name: it ? (it.sub_category || it.category || id) : id,
+        color: it ? (it.primary_color || '') : '',
+        used: st.timesUsed || 0,
+        accepted: st.timesAccepted || 0,
+        rejected: st.timesRejected || 0,
+        saved: st.timesSaved || 0,
+        score: window.StylistaMemory.getItemScore(id)
+      };
+    }).sort((a, b) => b.score - a.score);
+
+    const loved = ranked.filter(x => x.accepted > 0 || x.score >= 0.55).slice(0, 5);
+    const cold = ranked.filter(x => (x.used === 0 && x.rejected === 0) || x.score < 0.35).slice(0, 5);
+    const topColors = (prefs.topColors || []).slice(0, 6);
+    const bias = Number(prefs.formalityBias) || 0;
+    let biasLabel = 'neutra';
+    if (bias > 0.25) biasLabel = 'più formale';
+    else if (bias < -0.25) biasLabel = 'più casual';
+
+    let html = '';
+    html += '<div class="insight-stat"><strong>' + signals + '</strong><span>segnali di preferenza</span></div>';
+    html += '<div class="insight-stat"><strong>' + Object.keys(items).length + '</strong><span>capi con storia</span></div>';
+    html += '<div class="insight-stat"><strong>' + biasLabel + '</strong><span>tendenza formalità</span></div>';
+
+    if (topColors.length) {
+      html += '<h3 class="insight-h">Colori in salita</h3><ul class="insight-list">';
+      topColors.forEach(c => {
+        html += '<li><span class="insight-swatch" style="background:' + escapeHtml(safeColor(c.color)) + '"></span>' + escapeHtml(c.color) + '</li>';
+      });
+      html += '</ul>';
+    }
+
+    if (loved.length) {
+      html += '<h3 class="insight-h">Più in evidenza</h3><ul class="insight-list">';
+      loved.forEach(x => {
+        html += '<li><strong>' + escapeHtml(x.name) + '</strong> <span class="sub">' + escapeHtml(x.color) + ' · usi ' + x.used + ' · ♥ ' + x.accepted + '</span></li>';
+      });
+      html += '</ul>';
+    }
+
+    if (cold.length) {
+      html += '<h3 class="insight-h">Da riscoprire</h3><ul class="insight-list">';
+      cold.forEach(x => {
+        html += '<li><strong>' + escapeHtml(x.name) + '</strong> <span class="sub">' + escapeHtml(x.color) + (x.used ? ' · usi ' + x.used : ' · mai usato') + '</span></li>';
+      });
+      html += '</ul>';
+    }
+
+    if (signals < 1 && !ranked.length) {
+      html = '<p class="sub">Ancora pochi dati: salva outfit, usa ♥ / ✕ / Indossato e torna qui.</p>';
+    }
+
+    body.innerHTML = html;
+  }
+
+  function safeColor(c) {
+    const s = String(c || '').trim();
+    if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(s)) return s;
+    // nomi semplici: lascia un neutro se non è un colore CSS ovvio
+    if (/^(nero|black)$/i.test(s)) return '#111';
+    if (/^(bianco|white)$/i.test(s)) return '#f5f5f5';
+    if (/^(blu|blue|navy)$/i.test(s)) return '#1e3a5f';
+    if (/^(rosso|red)$/i.test(s)) return '#a33';
+    if (/^(verde|green)$/i.test(s)) return '#2f6b4f';
+    if (/^(beige|crema|cream)$/i.test(s)) return '#e8dcc8';
+    if (/^(grigio|gray|grey)$/i.test(s)) return '#888';
+    if (/^(marrone|brown)$/i.test(s)) return '#6b4a2e';
+    if (/^(rosa|pink)$/i.test(s)) return '#e7a7b5';
+    return 'color-mix(in srgb, currentColor 20%, transparent)';
+  }
+
+
+
+  const WHATIF_COLORS = [
+    { id: 'navy', label: 'Navy', hex: '#1e3a5f' },
+    { id: 'black', label: 'Nero', hex: '#1a1a1a' },
+    { id: 'white', label: 'Bianco', hex: '#f4f1ea' },
+    { id: 'beige', label: 'Beige', hex: '#d9c3a3' },
+    { id: 'olive', label: 'Oliva', hex: '#5c6b4a' },
+    { id: 'burgundy', label: 'Bordeaux', hex: '#6e2a32' },
+    { id: 'camel', label: 'Cammello', hex: '#c49a6c' },
+    { id: 'slate', label: 'Ardesia', hex: '#6b7280' },
+    { id: 'cream', label: 'Crema', hex: '#f0e6d2' },
+    { id: 'forest', label: 'Verde bosco', hex: '#2f5d50' }
+  ];
+
+  function ensureWhatIfInEditModal() {
+    const form = $('editItemForm');
+    if (!form || $('whatIfBox')) return;
+    const box = document.createElement('div');
+    box.id = 'whatIfBox';
+    box.className = 'whatif-box';
+    box.innerHTML = `
+      <h3 class="whatif-title">E se fosse…</h3>
+      <p class="sub">Anteprima colore locale sul capo (non modifica l’originale). Opzionale: consiglio AI.</p>
+      <div class="whatif-swatches" id="whatIfSwatches"></div>
+      <canvas id="whatIfCanvas" class="whatif-canvas" width="320" height="320" hidden></canvas>
+      <p class="sub" id="whatIfNote" hidden></p>
+      <button type="button" class="secondary" id="whatIfAiBtn" hidden>Consiglio AI su questo colore</button>
+      <div id="whatIfAiResult" class="memory-ai-result" hidden></div>
+    `;
+    form.appendChild(box);
+
+    const sw = $('whatIfSwatches');
+    WHATIF_COLORS.forEach(c => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'whatif-swatch';
+      b.title = c.label;
+      b.dataset.hex = c.hex;
+      b.dataset.label = c.label;
+      b.style.background = c.hex;
+      b.addEventListener('click', () => applyWhatIfColor(c));
+      sw.appendChild(b);
+    });
+
+    const aiBtn = $('whatIfAiBtn');
+    if (aiBtn) aiBtn.addEventListener('click', () => {
+      if (window.StylistaMemoryAI && window.StylistaMemoryAI.whatIfColorAdvice) {
+        window.StylistaMemoryAI.whatIfColorAdvice(window.__whatIfCurrent);
+      }
+    });
+  }
+
+  async function applyWhatIfColor(color) {
+    const id = ($('editItemId') || {}).value;
+    if (!id || !window.state) return;
+    const item = state.wardrobe.find(x => x.id === id);
+    if (!item) return;
+
+    const canvas = $('whatIfCanvas');
+    const note = $('whatIfNote');
+    const aiBtn = $('whatIfAiBtn');
+    const aiRes = $('whatIfAiResult');
+    if (aiRes) { aiRes.hidden = true; aiRes.innerHTML = ''; }
+
+    const src = item.imageDataUrl;
+    if (!src || !canvas) {
+      if (note) {
+        note.hidden = false;
+        note.textContent = 'Senza foto del capo posso solo dirti: prova «' + color.label + '» come alternativa a «' + (item.primary_color || 'colore attuale') + '».';
+      }
+      window.__whatIfCurrent = { item, color };
+      if (aiBtn) aiBtn.hidden = false;
+      return;
+    }
+
+    try {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      await new Promise((resolve, reject) => {
+        img.onload = resolve;
+        img.onerror = reject;
+        img.src = src;
+      });
+      const max = 320;
+      let w = img.naturalWidth || img.width;
+      let h = img.naturalHeight || img.height;
+      if (w > max || h > max) {
+        if (w > h) { h = Math.round(h * max / w); w = max; }
+        else { w = Math.round(w * max / h); h = max; }
+      }
+      canvas.width = w;
+      canvas.height = h;
+      canvas.hidden = false;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, w, h);
+      const imageData = ctx.getImageData(0, 0, w, h);
+      const d = imageData.data;
+      const tr = parseInt(color.hex.slice(1, 3), 16);
+      const tg = parseInt(color.hex.slice(3, 5), 16);
+      const tb = parseInt(color.hex.slice(5, 7), 16);
+      // Tinta soft: preserva luminosità, sposta crominanza verso il target
+      for (let i = 0; i < d.length; i += 4) {
+        const a = d[i + 3];
+        if (a < 20) continue;
+        const r = d[i], g = d[i + 1], b = d[i + 2];
+        const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        // evita di colorare troppo i bianchi puri / neri puri
+        if (lum > 245 || lum < 12) continue;
+        const mix = 0.55;
+        d[i] = Math.round(r * (1 - mix) + tr * (lum / 255) * mix + tr * 0.15);
+        d[i + 1] = Math.round(g * (1 - mix) + tg * (lum / 255) * mix + tg * 0.15);
+        d[i + 2] = Math.round(b * (1 - mix) + tb * (lum / 255) * mix + tb * 0.15);
+      }
+      ctx.putImageData(imageData, 0, 0);
+      if (note) {
+        note.hidden = false;
+        note.textContent = 'Anteprima «' + color.label + '» (indicativa). L’originale non è stato modificato.';
+      }
+      window.__whatIfCurrent = { item, color, previewDataUrl: canvas.toDataURL('image/jpeg', 0.85) };
+      if (aiBtn) aiBtn.hidden = false;
+    } catch (e) {
+      if (note) {
+        note.hidden = false;
+        note.textContent = 'Anteprima non disponibile su questa foto. Puoi comunque chiedere un consiglio AI sul colore ' + color.label + '.';
+      }
+      window.__whatIfCurrent = { item, color };
+      if (aiBtn) aiBtn.hidden = false;
+    }
+  }
+
+
   function ensureUnderusedCard() {
     let card = $('memoryUnderusedCard');
     if (card) return card;
@@ -515,6 +779,41 @@
         margin-bottom: 4px;
       }
       .memory-why p { margin: 0; }
+      .memory-insights { margin-top: 14px; }
+      .memory-insights-body { margin-top: 10px; }
+      .insight-stat {
+        display: inline-flex; flex-direction: column; gap: 2px;
+        min-width: 96px; margin: 0 12px 12px 0; vertical-align: top;
+      }
+      .insight-stat strong { font-size: 1.15rem; }
+      .insight-stat span { font-size: 0.75rem; opacity: 0.7; }
+      .insight-h { font-size: 0.92rem; margin: 14px 0 6px; }
+      .insight-list { list-style: none; padding: 0; margin: 0; }
+      .insight-list li {
+        display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+        padding: 6px 0; border-bottom: 1px solid color-mix(in srgb, currentColor 8%, transparent);
+        font-size: 0.9rem;
+      }
+      .insight-swatch {
+        width: 14px; height: 14px; border-radius: 50%;
+        border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+        flex-shrink: 0;
+      }
+      .memory-insights-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+      .whatif-box {
+        margin-top: 16px; padding-top: 14px;
+        border-top: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+      }
+      .whatif-title { margin: 0 0 4px; font-size: 1rem; }
+      .whatif-swatches { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+      .whatif-swatch {
+        width: 28px; height: 28px; border-radius: 50%; border: 2px solid color-mix(in srgb, #fff 40%, transparent);
+        box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 25%, transparent); cursor: pointer; padding: 0;
+      }
+      .whatif-canvas {
+        display: block; width: 100%; max-width: 320px; margin: 8px 0; border-radius: 12px;
+        background: color-mix(in srgb, currentColor 6%, transparent);
+      }
       .memory-underused { margin-top: 18px; }
       .memory-head h2 { margin: 0 0 4px; font-size: 1.15rem; }
       .memory-grid {
@@ -618,6 +917,7 @@
   function boot() {
     injectStyles();
     ensureMemoryStatus();
+    ensureInsightsCard();
     ensureUnderusedCard();
     ensureCapsuleCard();
     renderMemoryStatus();
@@ -625,6 +925,25 @@
     renderCapsule(false);
     watchOutfitResults();
     wireUnderusedClicks();
+    ensureWhatIfInEditModal();
+    // quando si apre la modale modifica capo
+    const editModal = $('editItemModal');
+    if (editModal && !editModal._whatIfObserved) {
+      editModal._whatIfObserved = true;
+      new MutationObserver(() => {
+        if (editModal.classList.contains('open')) {
+          ensureWhatIfInEditModal();
+          const canvas = $('whatIfCanvas');
+          const note = $('whatIfNote');
+          const aiBtn = $('whatIfAiBtn');
+          const aiRes = $('whatIfAiResult');
+          if (canvas) { canvas.hidden = true; }
+          if (note) note.hidden = true;
+          if (aiBtn) aiBtn.hidden = true;
+          if (aiRes) { aiRes.hidden = true; aiRes.innerHTML = ''; }
+        }
+      }).observe(editModal, { attributes: true, attributeFilter: ['class'] });
+    }
 
     // ricalcola quando cambia armadio o si naviga in home
     document.addEventListener('wardrobe:navigate', (e) => {
@@ -632,6 +951,9 @@
         renderMemoryStatus();
         renderUnderused();
         renderCapsule(false);
+      }
+      if (e.detail && e.detail.screen === 'profile') {
+        renderInsights();
       }
     });
     document.addEventListener('stylista:scripts-ready', () => {
@@ -660,7 +982,8 @@
     renderUnderused,
     renderCapsule,
     renderMemoryStatus,
+    renderInsights,
     enhanceOutfitCard,
-    refresh: function(){ renderMemoryStatus(); renderUnderused(); renderCapsule(false); }
+    refresh: function(){ renderMemoryStatus(); renderUnderused(); renderCapsule(false); renderInsights(); }
   };
 })();
