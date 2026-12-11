@@ -117,6 +117,34 @@
     return card;
   }
 
+  function loadWardrobeIndex() {
+    // state può non essere su window: leggi anche da localStorage
+    let list = [];
+    try {
+      if (window.state && Array.isArray(window.state.wardrobe)) list = window.state.wardrobe;
+      else if (typeof state !== 'undefined' && state && Array.isArray(state.wardrobe)) list = state.wardrobe;
+    } catch (e) {}
+    if (!list.length) {
+      try {
+        const raw = localStorage.getItem('wardrobe_mvp_wardrobe_meta');
+        const parsed = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(parsed)) list = parsed;
+      } catch (e) {}
+    }
+    const byId = Object.create(null);
+    list.forEach(it => { if (it && it.id) byId[String(it.id)] = it; });
+    return { list, byId };
+  }
+
+  function itemLabel(it, id) {
+    if (!it) return 'Capo';
+    const name = String(it.sub_category || it.name || it.category || '').trim();
+    if (name && !/^item[_-]/i.test(name)) return name;
+    const cat = String(it.category || '').trim();
+    if (cat) return cat;
+    return 'Capo';
+  }
+
   function renderInsights() {
     if (!window.StylistaMemory) return;
     const card = ensureInsightsCard();
@@ -127,26 +155,42 @@
     const prefs = window.StylistaMemory.getPreferences() || {};
     const raw = window.StylistaMemory._getRawMemory ? window.StylistaMemory._getRawMemory() : { items: {} };
     const items = raw.items || {};
-    const wardrobe = (window.state && Array.isArray(state.wardrobe)) ? state.wardrobe : [];
-    const byId = Object.fromEntries(wardrobe.map(i => [i.id, i]));
+    const { list: wardrobe, byId } = loadWardrobeIndex();
 
     const signals = prefs.totalSignals || 0;
     const ranked = Object.entries(items).map(([id, st]) => {
-      const it = byId[id];
+      const it = byId[String(id)];
+      const used = st.timesUsed || 0;
+      const accepted = st.timesAccepted || 0;
+      const rejected = st.timesRejected || 0;
+      const saved = st.timesSaved || 0;
+      const active = used + accepted + rejected + saved;
       return {
         id,
-        name: it ? (it.sub_category || it.category || id) : id,
-        color: it ? (it.primary_color || '') : '',
-        used: st.timesUsed || 0,
-        accepted: st.timesAccepted || 0,
-        rejected: st.timesRejected || 0,
-        saved: st.timesSaved || 0,
+        name: itemLabel(it, id),
+        color: it ? String(it.primary_color || '') : '',
+        used, accepted, rejected, saved, active,
         score: window.StylistaMemory.getItemScore(id)
       };
     }).sort((a, b) => b.score - a.score);
 
-    const loved = ranked.filter(x => x.accepted > 0 || x.score >= 0.55).slice(0, 5);
-    const cold = ranked.filter(x => (x.used === 0 && x.rejected === 0) || x.score < 0.35).slice(0, 5);
+    // "Con storia" = almeno un uso/feedback/salvataggio (non solo hydrate)
+    const withHistory = ranked.filter(x => x.active > 0);
+    const loved = withHistory.filter(x => x.accepted > 0 || x.used > 0).slice(0, 5);
+    // Da riscoprire: preferisci capi dell'armadio mai usati, con nome leggibile
+    let cold = ranked.filter(x => x.active === 0).slice(0, 5);
+    if (!cold.length) {
+      cold = wardrobe.filter(it => {
+        const st = items[it.id];
+        return !st || ((st.timesUsed || 0) + (st.timesAccepted || 0) + (st.timesSaved || 0) === 0);
+      }).slice(0, 5).map(it => ({
+        id: it.id,
+        name: itemLabel(it, it.id),
+        color: String(it.primary_color || ''),
+        used: 0, active: 0
+      }));
+    }
+
     const topColors = (prefs.topColors || []).slice(0, 6);
     const bias = Number(prefs.formalityBias) || 0;
     let biasLabel = 'neutra';
@@ -155,8 +199,12 @@
 
     let html = '';
     html += '<div class="insight-stat"><strong>' + signals + '</strong><span>segnali di preferenza</span></div>';
-    html += '<div class="insight-stat"><strong>' + Object.keys(items).length + '</strong><span>capi con storia</span></div>';
+    html += '<div class="insight-stat"><strong>' + withHistory.length + '</strong><span>capi usati o valutati</span></div>';
     html += '<div class="insight-stat"><strong>' + biasLabel + '</strong><span>tendenza formalità</span></div>';
+
+    if (signals < 1 && withHistory.length === 0) {
+      html += '<p class="sub" style="margin-top:10px">Ancora pochi dati: salva un outfit o usa ♥ / ✕ / Indossato sotto un look, poi torna qui.</p>';
+    }
 
     if (topColors.length) {
       html += '<h3 class="insight-h">Colori in salita</h3><ul class="insight-list">';
@@ -169,7 +217,7 @@
     if (loved.length) {
       html += '<h3 class="insight-h">Più in evidenza</h3><ul class="insight-list">';
       loved.forEach(x => {
-        html += '<li><strong>' + escapeHtml(x.name) + '</strong> <span class="sub">' + escapeHtml(x.color) + ' · usi ' + x.used + ' · ♥ ' + x.accepted + '</span></li>';
+        html += '<li><strong>' + escapeHtml(x.name) + '</strong> <span class="sub">' + escapeHtml(x.color) + (x.used ? ' · usi ' + x.used : '') + (x.accepted ? ' · ♥ ' + x.accepted : '') + '</span></li>';
       });
       html += '</ul>';
     }
@@ -177,13 +225,10 @@
     if (cold.length) {
       html += '<h3 class="insight-h">Da riscoprire</h3><ul class="insight-list">';
       cold.forEach(x => {
-        html += '<li><strong>' + escapeHtml(x.name) + '</strong> <span class="sub">' + escapeHtml(x.color) + (x.used ? ' · usi ' + x.used : ' · mai usato') + '</span></li>';
+        const detail = x.color ? (escapeHtml(x.color) + ' · mai usato') : 'mai usato';
+        html += '<li><strong>' + escapeHtml(x.name) + '</strong> <span class="sub">' + detail + '</span></li>';
       });
       html += '</ul>';
-    }
-
-    if (signals < 1 && !ranked.length) {
-      html = '<p class="sub">Ancora pochi dati: salva outfit, usa ♥ / ✕ / Indossato e torna qui.</p>';
     }
 
     body.innerHTML = html;

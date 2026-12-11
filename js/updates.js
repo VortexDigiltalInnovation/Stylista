@@ -1,8 +1,16 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.20.15';
+  const VERSION = '4.20.17';
   const LOG = [
+    { v: '4.20.17', date: '11 dicembre 2026', items: [
+      'Saluto in base all’orario e al nome (campo in Home)',
+      'Ascolto vocale del saluto (🔊) e comandi «mi chiamo…» / «ascolta»'
+    ] },
+    { v: '4.20.16', date: '11 dicembre 2026', items: [
+      'Profilo insights: nomi leggibili al posto degli id, conteggio solo capi davvero usati/valutati',
+      'Pulsante voce: icona microfono visibile'
+    ] },
     { v: '4.20.15', date: '11 dicembre 2026', items: [
       'Home: taglio UX — outfit del giorno in evidenza, Capsule / Indossa di più / Style check in «Altro per oggi»',
       'Meteo e stato memoria più compatti'

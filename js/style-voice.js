@@ -37,7 +37,7 @@
     btn.className = 'stylista-voice-btn';
     btn.setAttribute('aria-label', 'Comando vocale');
     btn.title = 'Comando vocale';
-    btn.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><path d="M12 19v3"/></svg>';
+    btn.innerHTML = '<span class="stylista-voice-icon" aria-hidden="true">🎤</span>';
 
     // Preferisci header accanto al theme toggle
     const header = document.querySelector('header');
@@ -65,6 +65,10 @@
         border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
         background: transparent; color: inherit; cursor: pointer;
         margin-right: 6px;
+        flex-shrink: 0;
+      }
+      .stylista-voice-icon {
+        font-size: 16px; line-height: 1; display: block;
       }
       .stylista-voice-btn:hover {
         background: color-mix(in srgb, currentColor 6%, transparent);
@@ -233,9 +237,36 @@
       return true;
     }
 
+    // Nome utente
+    const nameMatch = t.match(/(?:mi chiamo|il mio nome e|sono)\s+([a-zàèéìòù]{2,20})/);
+    if (nameMatch && window.StylistaMemoryAI && window.StylistaMemoryAI.setUserName) {
+      const n = nameMatch[1];
+      const pretty = n.charAt(0).toUpperCase() + n.slice(1);
+      window.StylistaMemoryAI.setUserName(pretty);
+      try { localStorage.removeItem('stylista_morning_line_v1'); } catch (e) {}
+      try { window.StylistaMemoryAI.refreshMorningAgent(); } catch (e) {}
+      toast('Ciao, ' + pretty);
+      if (window.StylistaMemoryAI.speakText) {
+        window.StylistaMemoryAI.speakText('Ciao, ' + pretty + '. Benvenuta in Stylista.');
+      }
+      return true;
+    }
+
+    // Ascolta saluto
+    if (/(ascolta|leggi (il )?saluto|parla|ripeti)/.test(t)) {
+      go('home');
+      setTimeout(() => {
+        const line = (document.getElementById('morningLine') || {}).textContent;
+        if (window.StylistaMemoryAI && window.StylistaMemoryAI.speakText) {
+          window.StylistaMemoryAI.speakText(line || 'Buongiorno.');
+        }
+      }, 200);
+      return true;
+    }
+
     // Aiuto
     if (/(aiuto|cosa posso dire|comandi vocali|help)/.test(t)) {
-      showHint('Prova: «cosa mi metto», «rigenera», «capsule», «indossa di più», «style check», «profilo», «armadio»');
+      showHint('Prova: «mi chiamo Anna», «ascolta», «cosa mi metto», «rigenera», «capsule», «style check»');
       return true;
     }
 

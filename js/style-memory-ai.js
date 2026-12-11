@@ -351,9 +351,19 @@ Capi capsule: ${JSON.stringify(items.map(compactItem))}
           <p class="morning-eyebrow" id="morningEyebrow">Il tuo stylist</p>
           <h2 id="morningTitle">Look di oggi</h2>
         </div>
-        <button type="button" class="secondary morning-ai-quiet" id="morningAiLineBtn" title="Frase AI del mattino">AI</button>
+        <div class="morning-top-actions">
+          <button type="button" class="secondary morning-ai-quiet" id="morningSpeakBtn" title="Ascolta il saluto">🔊</button>
+          <button type="button" class="secondary morning-ai-quiet" id="morningAiLineBtn" title="Frase AI del mattino">AI</button>
+        </div>
       </div>
       <p class="morning-line" id="morningLine">Sto preparando il consiglio di oggi…</p>
+      <div class="morning-name-row" id="morningNameRow">
+        <label class="sub" for="morningNameInput">Come ti chiami?</label>
+        <div class="morning-name-fields">
+          <input id="morningNameInput" type="text" maxlength="40" placeholder="Il tuo nome" autocomplete="given-name" />
+          <button type="button" class="secondary" id="morningNameSave">Salva</button>
+        </div>
+      </div>
       <div class="morning-actions">
         <button type="button" class="primary" id="morningGoDaily">Vedi l’outfit</button>
         <button type="button" class="secondary" id="morningShuffle">Altra proposta</button>
@@ -378,13 +388,62 @@ Capi capsule: ${JSON.stringify(items.map(compactItem))}
       setTimeout(refreshMorningAgent, 200);
     });
     bar.querySelector('#morningAiLineBtn').addEventListener('click', writeMorningAiLine);
+    const speakBtn = bar.querySelector('#morningSpeakBtn');
+    if (speakBtn) speakBtn.addEventListener('click', () => {
+      const line = ($('morningLine') || {}).textContent || localMorningLine();
+      speakText(line);
+    });
+    const nameInput = bar.querySelector('#morningNameInput');
+    const nameSave = bar.querySelector('#morningNameSave');
+    if (nameInput) nameInput.value = getUserName();
+    if (nameSave) nameSave.addEventListener('click', () => {
+      const n = setUserName(nameInput ? nameInput.value : '');
+      // invalida cache frase del giorno così si rigenera col nome
+      try { localStorage.removeItem('stylista_morning_line_v1'); } catch (e) {}
+      refreshMorningAgent();
+      toast(n ? ('Ciao, ' + n) : 'Nome rimosso');
+      // saluto vocale immediato
+      speakText(timeGreeting(n) + (n ? '. Il tuo look di oggi è pronto.' : '.'));
+    });
 
     return bar;
   }
 
-  function localMorningLine() {
+  const USER_NAME_KEY = 'stylista_user_name_v1';
+
+  function getUserName() {
+    try {
+      const n = (localStorage.getItem(USER_NAME_KEY) || '').trim();
+      if (n) return n.slice(0, 40);
+    } catch (e) {}
+    try {
+      const p = (window.state && state.profile) || null;
+      if (p && (p.name || p.display_name || p.nome)) {
+        return String(p.name || p.display_name || p.nome).trim().slice(0, 40);
+      }
+    } catch (e) {}
+    return '';
+  }
+
+  function setUserName(name) {
+    const n = String(name || '').trim().slice(0, 40);
+    try {
+      if (n) localStorage.setItem(USER_NAME_KEY, n);
+      else localStorage.removeItem(USER_NAME_KEY);
+    } catch (e) {}
+    return n;
+  }
+
+  function timeGreeting(name) {
     const hour = new Date().getHours();
-    const part = hour < 12 ? 'Buongiorno' : hour < 18 ? 'Buon pomeriggio' : 'Buonasera';
+    const base = hour < 12 ? 'Buongiorno' : hour < 18 ? 'Buon pomeriggio' : 'Buonasera';
+    if (name) return base + ', ' + name;
+    return base;
+  }
+
+  function localMorningLine() {
+    const name = getUserName();
+    const greet = timeGreeting(name);
     const dow = new Date().getDay();
     const weekend = (dow === 0 || dow === 6);
 
@@ -392,7 +451,7 @@ Capi capsule: ${JSON.stringify(items.map(compactItem))}
     try {
       const w = ($('dailyWeatherNote') || {}).textContent || (($('homeWeatherBody') || {}).textContent || '');
       const t = String(w).replace(/\s+/g, ' ').trim();
-      if (t && t.length < 120 && !/skeleton|Caric/i.test(t)) weatherBit = t;
+      if (t && t.length < 100 && !/skeleton|Caric/i.test(t)) weatherBit = t;
     } catch (e) {}
 
     let memBit = '';
@@ -410,10 +469,31 @@ Capi capsule: ${JSON.stringify(items.map(compactItem))}
       ? ('Outfit pronto con ' + pieces + ' pezzi dal tuo armadio.')
       : 'Aggiungi capi all’armadio per un outfit automatico.';
 
-    const bits = [part + '.', outfitBit, tone];
+    const bits = [greet + '.', outfitBit, tone];
     if (weatherBit) bits.push(weatherBit);
     if (memBit) bits.push(memBit);
     return bits.join(' ');
+  }
+
+  function speakText(text) {
+    try {
+      if (!window.speechSynthesis) {
+        toast('Sintesi vocale non disponibile su questo dispositivo', 'err');
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(String(text || '').slice(0, 500));
+      u.lang = 'it-IT';
+      u.rate = 1;
+      u.pitch = 1;
+      // preferisci voce italiana se c’è
+      const voices = window.speechSynthesis.getVoices() || [];
+      const it = voices.find(v => /^it/i.test(v.lang));
+      if (it) u.voice = it;
+      window.speechSynthesis.speak(u);
+    } catch (e) {
+      toast('Impossibile riprodurre l’audio', 'err');
+    }
   }
 
   function refreshMorningAgent() {
@@ -422,16 +502,23 @@ Capi capsule: ${JSON.stringify(items.map(compactItem))}
     const line = $('morningLine');
     const title = $('morningTitle');
     const eye = $('morningEyebrow');
+    const nameRow = $('morningNameRow');
+    const nameInput = $('morningNameInput');
     const hour = new Date().getHours();
-    if (eye) eye.textContent = hour < 12 ? 'Consiglio del mattino' : hour < 18 ? 'Consiglio del pomeriggio' : 'Consiglio della sera';
+    const name = getUserName();
+    if (eye) eye.textContent = timeGreeting(name);
     if (title) {
       const pieces = (window.stylistaDailyPieceIds || []).length;
       title.textContent = pieces ? 'Il tuo look di oggi' : 'Prepara l’armadio';
     }
-    // Non sovrascrivere una frase AI già generata oggi, salvo refresh esplicito via shuffle
+    if (nameRow) nameRow.hidden = !!name;
+    if (nameInput && name && !nameInput.value) nameInput.value = name;
+
     const cached = loadMorningCache();
     if (line) {
-      if (cached && cached.line && cached.day === todayKey()) {
+      // se c’è nome nuovo e la cache non lo contiene, rigenera locale
+      const cacheOk = cached && cached.line && cached.day === todayKey() && (!name || cached.line.indexOf(name) !== -1 || cached.source === 'ai');
+      if (cacheOk) {
         line.textContent = cached.line;
         line.dataset.source = cached.source || 'ai';
       } else {
@@ -478,11 +565,13 @@ Capi capsule: ${JSON.stringify(items.map(compactItem))}
     const weather = (($('dailyWeatherNote') || {}).textContent || '').replace(/\s+/g, ' ').trim().slice(0, 140);
 
     const prompt = `Scrivi UNA sola frase di saluto/stylist in italiano (max 35 parole) per l'utente che apre l'app.
+Se c'è un nome, usalo nel saluto (Buongiorno/Buon pomeriggio/Buonasera + nome).
 Tono caldo e concreto da atelier, non commerciale.
 Se ci sono capi, alludi al look senza elencare tutto.
 Se c'è meteo, usalo in modo naturale.
 Niente emoji, niente markdown.
 
+Nome utente: ${getUserName() || "non indicato"}
 Ora del giorno: ${new Date().getHours()}
 Giorno settimana: ${new Date().getDay()} (0=dom)
 Meteo: ${weather || 'n/d'}
@@ -900,6 +989,14 @@ Preferenze memoria: ${JSON.stringify(prefsBrief() || {})}
       .morning-actions { display: flex; gap: 8px; flex-wrap: wrap; }
       .morning-actions .primary, .morning-actions .secondary { font-size: 0.85rem; }
       .morning-ai-quiet { font-size: 0.78rem !important; padding: 6px 10px !important; opacity: 0.85; }
+      .morning-top-actions { display: flex; gap: 6px; flex-shrink: 0; }
+      .morning-name-row { margin: 8px 0 10px; }
+      .morning-name-fields { display: flex; gap: 8px; margin-top: 4px; }
+      .morning-name-fields input {
+        flex: 1; min-width: 0; padding: 8px 10px; border-radius: 10px;
+        border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+        background: transparent; color: inherit; font: inherit;
+      }
       .memory-style-check { margin-top: 0; }
       .style-check-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
       .style-check-btn {
@@ -961,6 +1058,9 @@ Preferenze memoria: ${JSON.stringify(prefsBrief() || {})}
     ensureMorningAgent,
     refreshMorningAgent,
     writeMorningAiLine,
+    getUserName,
+    setUserName,
+    speakText,
     canUseAi
   };
 })();
