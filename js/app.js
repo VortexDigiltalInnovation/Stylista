@@ -1937,7 +1937,7 @@ ${window.stylistaShoppingPrompt ? window.stylistaShoppingPrompt(occasion) : ''}
         const k=m.id+'|'+size;if(swatchCache.has(k))return swatchCache.get(k);
         // Prefer photorealistic texture if available
         if(m.img){
-          const u=m.img+(m.img.indexOf('?')>=0?'&':'?')+'v=4.18.0';
+          const u=m.img+(m.img.indexOf('?')>=0?'&':'?')+'v=4.18.1';
           swatchCache.set(k,u);return u;
         }
         const c=document.createElement('canvas');c.width=c.height=size;paintMaterial(c.getContext('2d'),size,m);
@@ -2639,7 +2639,7 @@ ${window.stylistaShoppingPrompt ? window.stylistaShoppingPrompt(occasion) : ''}
         const fab=document.createElement('button');fab.type='button';fab.id='addFab';fab.textContent='+ Aggiungi capi';fab.setAttribute('aria-label','Aggiungi capi');
         const close=document.createElement('button');close.type='button';close.id='addClose';close.className='secondary';close.textContent='Chiudi';
         const veil=document.createElement('div');veil.id='addVeil';
-        const sheet=open=>{panel.classList.toggle('adding',open);if(open)close.focus();else{const stop=document.getElementById('liveStop');if(stop&&!stop.disabled)stop.click();}};
+        const sheet=open=>{panel.classList.toggle('adding',open);if(open){hub.classList.remove('ux-collapsed');close.focus();}else{const stop=document.getElementById('liveStop');if(stop&&!stop.disabled)stop.click();}};
         fab.addEventListener('click',()=>sheet(true));close.addEventListener('click',()=>sheet(false));veil.addEventListener('click',()=>sheet(false));
         hub.addEventListener('keydown',e=>{if(e.key==='Escape'){sheet(false);fab.focus();}});
         const bar=document.createElement('div');bar.id='addBar';bar.append(close);hub.prepend(bar);panel.append(veil,fab);

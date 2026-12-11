@@ -1,8 +1,9 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.18.0';
+  const VERSION = '4.18.1';
   const LOG = [
+    { v: '4.18.1', date: '11 dicembre 2026', items: ['Aggiungi capi: il pannello mostra di nuovo i metodi di inserimento'] },
     { v: '4.18.0', date: '11 dicembre 2026', items: ['Chiudi non copre più i campi'] },
     { v: '4.17.0', date: '11 dicembre 2026', items: ['Foto dalla galleria o dalla fotocamera', 'Pulsante Aggiungi capi con testo'] },
     { v: '4.16.0', date: '11 dicembre 2026', items: ['Il pannello + si chiude cambiando schermata e Chiudi resta visibile'] },
