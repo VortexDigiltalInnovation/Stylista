@@ -344,13 +344,21 @@
       try {
         if (!window.StylistaMemory || !it || !it.id) return 1;
         const s = window.StylistaMemory.getItemScore(it);
-        // s è 0–1: mappiamo a un moltiplicatore morbido centrato su 1
         return 0.55 + s * 0.9;
       } catch (e) { return 1; }
     };
+    // Giorno della settimana: Lun–Ven un filo più formale, weekend più rilassato (solo se evento = auto)
+    const dow = today.getDay(); // 0=dom … 6=sab
+    const isWeekend = (dow === 0 || dow === 6);
+    const weekdayBias = it => {
+      if (effectiveEvent !== 'auto' && effectiveEvent !== 'casuale') return 1;
+      const f = itemFormality(it);
+      if (isWeekend) return f <= 2.5 ? 1.12 : f >= 4 ? 0.88 : 1;
+      return f >= 3.5 ? 1.12 : f <= 2 ? 0.9 : 1;
+    };
     const score = it => ((warmthOk(it) || (evLevel==='sport' && window.stylistaSporty(it)))
       ? colorScore(it, ev.formality, profile) * fitScore(it, profile) * (wh && wh.cold && (it.warmth_level||0) >= 4 ? 1.5 : 1)
-      : 0.15) * formalityBoost(it) * memoryBoost(it);
+      : 0.15) * formalityBoost(it) * memoryBoost(it) * weekdayBias(it);
     const evLevel = (evHas(effectiveEvent,'sera') || evHas(effectiveEvent,'cerimonia')) ? 'very' : (evHas(effectiveEvent,'lavoro') ? 'formal' : (evHas(effectiveEvent,'sport') ? 'sport' : ''));
     const baseWardrobe = evLevel ? window.stylistaFormalFilter(wardrobe, evLevel, true) : wardrobe;
     const catOf = it => { const inf = window.stylistaInferCategory && window.stylistaInferCategory(String(it.sub_category||'')); return (inf==='full_body' || inf==='hat') ? inf : it.category; };
@@ -473,7 +481,36 @@
         if (prefs && prefs.totalSignals >= 3) tip += ' · personalizzato sulle tue scelte';
       }
     } catch (e) {}
+    try {
+      const dow = today.getDay();
+      if (effectiveEvent === 'auto' || effectiveEvent === 'casuale') {
+        tip += (dow === 0 || dow === 6) ? ' · tono weekend' : ' · tono settimana';
+      }
+    } catch (e) {}
     html += '<p class="sub" style="margin-top:8px;">'+tip+' · Calore medio '+warmth.toFixed(1)+'/5</p>';
+    // Mini spiegazione "perché" basata su memoria
+    try {
+      if (window.StylistaMemory && lastPieces && lastPieces.length) {
+        const prefs = window.StylistaMemory.getPreferences() || {};
+        const reasons = [];
+        if (prefs.totalSignals >= 3) {
+          const scores = lastPieces.map(it => ({ it, s: window.StylistaMemory.getItemScore(it) }));
+          scores.sort((a,b) => b.s - a.s);
+          const top = scores[0];
+          if (top && top.s >= 0.55) {
+            const name = top.it.sub_category || top.it.category || 'un capo';
+            reasons.push('In evidenza: <strong>'+ (typeof escapeHtml==='function'?escapeHtml(name):name) +'</strong> (tra i tuoi più usati/graditi)');
+          }
+          const under = scores.filter(x => x.s < 0.4);
+          if (under.length && under.length < scores.length) {
+            reasons.push('Ho incluso anche pezzi da riscoprire per far girare l’armadio');
+          }
+        }
+        if (reasons.length) {
+          html += '<div class="memory-why"><span class="memory-why-label">Perché questo look</span><p>'+reasons.join(' · ')+'</p></div>';
+        }
+      }
+    } catch (e) {}
     html += '<button type="button" class="primary" id="dailyTryOn">'+window.stylistaIcon('hanger',16)+' Prova su di me</button>';
     body.innerHTML = html;
     { const tb = document.getElementById('dailyTryOn'); if (tb) tb.addEventListener('click', function(){ if (window.stylistaTryOutfit) window.stylistaTryOutfit(lastPieces.map(it => it.id)); }); }

@@ -15,6 +15,64 @@
 
   function $(id) { return document.getElementById(id); }
 
+
+  function ensureMemoryStatus() {
+    let bar = $('memoryStatusBar');
+    if (bar) return bar;
+    const home = $('panel-home');
+    if (!home) return null;
+    bar = document.createElement('div');
+    bar.id = 'memoryStatusBar';
+    bar.className = 'memory-status';
+    bar.hidden = true;
+    bar.setAttribute('aria-live', 'polite');
+    bar.innerHTML = `<span class="memory-status-dot" aria-hidden="true"></span><span class="memory-status-text" id="memoryStatusText"></span>`;
+
+    const stats = home.querySelector('.ui-stats');
+    if (stats && stats.parentNode) {
+      stats.parentNode.insertBefore(bar, stats.nextSibling);
+    } else {
+      home.insertBefore(bar, home.firstChild);
+    }
+    return bar;
+  }
+
+  function renderMemoryStatus() {
+    if (!window.StylistaMemory) return;
+    const bar = ensureMemoryStatus();
+    if (!bar) return;
+    const textEl = $('memoryStatusText');
+    let prefs = { totalSignals: 0, topColors: [] };
+    try { prefs = window.StylistaMemory.getPreferences() || prefs; } catch (e) {}
+
+    const signals = prefs.totalSignals || 0;
+    const under = (window.state && Array.isArray(state.wardrobe))
+      ? window.StylistaMemory.getUnderusedItems(state.wardrobe, 20)
+      : [];
+
+    if (signals < 1 && under.length < 2) {
+      bar.hidden = true;
+      return;
+    }
+
+    bar.hidden = false;
+    let msg = '';
+    if (signals >= 8) {
+      msg = 'Memoria attiva · i look del giorno e la capsule seguono i tuoi gusti';
+    } else if (signals >= 3) {
+      msg = 'Memoria in apprendimento · ' + signals + ' segnali registrati';
+    } else if (signals >= 1) {
+      msg = 'Memoria avviata · continua a dare feedback per personalizzare';
+    } else {
+      msg = 'Ci sono capi da riscoprire · guarda «Indossa di più»';
+    }
+    if (prefs.topColors && prefs.topColors.length) {
+      const top = prefs.topColors[0];
+      if (top && top.score > 0.3) msg += ' · colore in salita: ' + top.color;
+    }
+    if (textEl) textEl.textContent = msg;
+  }
+
   function ensureUnderusedCard() {
     let card = $('memoryUnderusedCard');
     if (card) return card;
@@ -90,7 +148,10 @@
           <span>${escapeHtml(color)}</span>
           <small>${daysLabel}</small>
         </div>
-        <button type="button" class="secondary memory-use" data-id="${item.id}">Usa in un look</button>
+        <div class="memory-item-actions">
+          <button type="button" class="secondary memory-use" data-id="${item.id}">Usa in un look</button>
+          <button type="button" class="secondary memory-reinsert" data-id="${item.id}">Come reinserirlo</button>
+        </div>
       `;
       grid.appendChild(el);
     });
@@ -134,6 +195,8 @@
       like.classList.add('on');
       toast('Preferenza salvata · l’app impara');
       renderUnderused();
+      renderMemoryStatus();
+      renderCapsule(false);
     });
 
     dislike.addEventListener('click', () => {
@@ -142,6 +205,8 @@
       dislike.classList.add('on');
       toast('Segnalato · terrò conto');
       renderUnderused();
+      renderMemoryStatus();
+      renderCapsule(false);
     });
 
     worn.addEventListener('click', () => {
@@ -151,6 +216,8 @@
       worn.textContent = 'Indossato ✓';
       toast('Registrato come indossato');
       renderUnderused();
+      renderMemoryStatus();
+      renderCapsule(false);
     });
 
     card.appendChild(bar);
@@ -210,17 +277,26 @@
     observer.observe(results, { childList: true, subtree: true });
   }
 
-  /** Click su "Usa in un look" → porta all’outfit generator con quel capo in evidenza */
+  /** Click su "Usa in un look" / "Come reinserirlo" */
   function wireUnderusedClicks() {
     document.addEventListener('click', (e) => {
+      const reinsert = e.target.closest('.memory-reinsert');
+      if (reinsert) {
+        const id = reinsert.dataset.id;
+        if (!id) return;
+        if (window.StylistaMemoryAI && typeof window.StylistaMemoryAI.reinsertItem === 'function') {
+          window.StylistaMemoryAI.reinsertItem(id, reinsert);
+        } else {
+          toast('Modulo AI non pronto');
+        }
+        return;
+      }
       const btn = e.target.closest('.memory-use');
       if (!btn) return;
       const id = btn.dataset.id;
       if (!id) return;
       try {
-        // naviga alla sezione stylist / outfit e pre-seleziona se possibile
         if (window.WardrobeNavigation) window.WardrobeNavigation.go('stylist');
-        // evidenzia il capo se c’è una UI di selezione
         const item = (state.wardrobe || []).find(x => x.id === id);
         if (item) {
           toast((item.sub_category || item.category || 'Capo') + ' · usalo come base del prossimo look');
@@ -229,11 +305,216 @@
     });
   }
 
+
+  function ensureCapsuleCard() {
+    let card = $('memoryCapsuleCard');
+    if (card) return card;
+
+    const home = $('panel-home');
+    if (!home) return null;
+
+    card = document.createElement('section');
+    card.id = 'memoryCapsuleCard';
+    card.className = 'card memory-capsule';
+    card.setAttribute('aria-label', 'Capsule della settimana');
+    card.hidden = true;
+    card.innerHTML = `
+      <div class="memory-head">
+        <h2>Capsule della settimana</h2>
+        <p class="sub" id="memoryCapsuleRationale">Un set ridotto di pezzi versatili per vivere 5–7 giorni senza ripensamenti.</p>
+      </div>
+      <div class="memory-grid" id="memoryCapsuleGrid"></div>
+      <div class="memory-capsule-actions">
+        <button type="button" class="secondary" id="memoryCapsuleRefresh">Rigenera capsule</button>
+        <button type="button" class="secondary" id="memoryCapsuleSave" hidden>Salva come outfit</button>
+      </div>
+    `;
+
+    const underused = $('memoryUnderusedCard');
+    const daily = $('dailyOutfitCard');
+    const anchor = underused || daily;
+    if (anchor && anchor.parentNode) {
+      anchor.parentNode.insertBefore(card, anchor.nextSibling);
+    } else {
+      home.appendChild(card);
+    }
+
+    const refreshBtn = card.querySelector('#memoryCapsuleRefresh');
+    if (refreshBtn) refreshBtn.addEventListener('click', () => renderCapsule(true));
+    const saveBtn = card.querySelector('#memoryCapsuleSave');
+    if (saveBtn) saveBtn.addEventListener('click', saveCapsuleAsOutfit);
+
+    return card;
+  }
+
+  let lastCapsule = null;
+
+  function renderCapsule(forceNew) {
+    if (!window.StylistaMemory || !window.state || !Array.isArray(state.wardrobe)) return;
+    if (state.wardrobe.filter(i => i.availability === 'available').length < 4) {
+      const c = $('memoryCapsuleCard');
+      if (c) c.hidden = true;
+      return;
+    }
+
+    const card = ensureCapsuleCard();
+    if (!card) return;
+
+    const grid = $('memoryCapsuleGrid');
+    const rationaleEl = $('memoryCapsuleRationale');
+    const saveBtn = $('memoryCapsuleSave');
+    if (!grid) return;
+
+    // Stabilità: stessa capsule per giorno salvo forceNew
+    const dayKey = new Date().toISOString().slice(0, 10);
+    let salt = 0;
+    try { salt = forceNew ? (parseInt(localStorage.getItem('stylista_capsule_salt') || '0', 10) || 0) + 1 : (parseInt(localStorage.getItem('stylista_capsule_salt') || '0', 10) || 0); } catch (e) {}
+    if (forceNew) {
+      try { localStorage.setItem('stylista_capsule_salt', String(salt)); } catch (e) {}
+    }
+
+    // Stima formalità target e calore da meteo se disponibile
+    let targetF = 3;
+    let weatherW = 0;
+    try {
+      const dow = new Date().getDay();
+      // Lun–Ven leggermente più formale, weekend più soft (per capsule "settimana tipo")
+      targetF = (dow === 0 || dow === 6) ? 2.6 : 3.4;
+    } catch (e) {}
+    try {
+      const snap = state.weatherSnapshot;
+      if (snap && Array.isArray(snap.slots) && snap.slots.length) {
+        const temps = snap.slots.slice(0, 12).map(s => s.feels ?? s.temp).filter(Number.isFinite);
+        if (temps.length) {
+          const avg = temps.reduce((a, b) => a + b, 0) / temps.length;
+          weatherW = avg < 5 ? 5 : avg < 12 ? 4 : avg < 18 ? 3 : avg < 24 ? 2 : 1;
+        }
+      }
+    } catch (e) {}
+
+    // Leggera randomizzazione controllata via salt (riordina i pari merito)
+    const wardrobe = state.wardrobe.slice();
+    if (salt) {
+      // shuffle stabile basato su salt
+      wardrobe.sort((a, b) => {
+        const ha = (String(a.id) + salt).split('').reduce((x, c) => x + c.charCodeAt(0), 0);
+        const hb = (String(b.id) + salt).split('').reduce((x, c) => x + c.charCodeAt(0), 0);
+        return (ha % 97) - (hb % 97);
+      });
+    }
+
+    const result = window.StylistaMemory.buildWeeklyCapsule(wardrobe, {
+      maxItems: 10,
+      targetFormality: targetF,
+      weatherWarmth: weatherW
+    });
+
+    lastCapsule = result;
+    grid.replaceChildren();
+
+    if (!result.items.length) {
+      card.hidden = true;
+      return;
+    }
+
+    card.hidden = false;
+    if (rationaleEl) rationaleEl.textContent = result.rationale;
+    if (saveBtn) saveBtn.hidden = false;
+
+    result.items.forEach(item => {
+      const el = document.createElement('article');
+      el.className = 'memory-item';
+      el.dataset.id = item.id;
+      const imgSrc = item.imageDataUrl || '';
+      const title = item.sub_category || item.category || 'Capo';
+      const color = item.primary_color || '';
+      const cat = item.category || '';
+      el.innerHTML = `
+        <div class="memory-thumb">${imgSrc ? `<img src="${imgSrc}" alt="" loading="lazy">` : '<span class="memory-ph">◇</span>'}</div>
+        <div class="memory-meta">
+          <strong>${escapeHtml(title)}</strong>
+          <span>${escapeHtml(color)}</span>
+          <small>${escapeHtml(cat)}</small>
+        </div>
+      `;
+      grid.appendChild(el);
+    });
+  }
+
+  function saveCapsuleAsOutfit() {
+    if (!lastCapsule || !lastCapsule.items || !lastCapsule.items.length || !window.state) return;
+    const ids = lastCapsule.items.map(it => it.id);
+    const entry = {
+      id: 'capsule_' + Date.now(),
+      savedAt: new Date().toISOString(),
+      title: 'Capsule settimana · ' + new Date().toLocaleDateString('it-IT'),
+      item_ids: ids,
+      rationale: lastCapsule.rationale || 'Capsule settimanale generata localmente.',
+      layering_and_shift_note: '',
+      occasion: 'Settimana tipo',
+      weather: '',
+      upcomingWeather: '',
+      favorite: false,
+      providerBadge: 'Memoria locale'
+    };
+    try {
+      state.savedOutfits = state.savedOutfits || [];
+      state.savedOutfits.unshift(entry);
+      if (typeof persistSavedOutfits === 'function') persistSavedOutfits();
+      if (window.StylistaMemory) {
+        window.StylistaMemory.recordOutfitSaved(ids, { items: lastCapsule.items, occasion: entry.occasion });
+      }
+      toast('Capsule salvata negli outfit');
+      if (typeof renderSavedOutfits === 'function') renderSavedOutfits();
+    } catch (e) {
+      toast('Non è stato possibile salvare la capsule');
+    }
+  }
+
   function injectStyles() {
     if (document.getElementById('style-memory-ui-css')) return;
     const style = document.createElement('style');
     style.id = 'style-memory-ui-css';
     style.textContent = `
+      .memory-status {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 10px 0 4px;
+        padding: 8px 12px;
+        border-radius: 999px;
+        font-size: 0.82rem;
+        background: color-mix(in srgb, currentColor 6%, transparent);
+        border: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+        line-height: 1.3;
+      }
+      .memory-status-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #3d9a6a;
+        flex-shrink: 0;
+        box-shadow: 0 0 0 3px color-mix(in srgb, #3d9a6a 25%, transparent);
+      }
+      .memory-status-text { opacity: 0.9; }
+      .memory-why {
+        margin-top: 10px;
+        padding: 10px 12px;
+        border-radius: 12px;
+        background: color-mix(in srgb, currentColor 5%, transparent);
+        border: 1px solid color-mix(in srgb, currentColor 8%, transparent);
+        font-size: 0.86rem;
+        line-height: 1.35;
+      }
+      .memory-why-label {
+        display: block;
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        opacity: 0.55;
+        margin-bottom: 4px;
+      }
+      .memory-why p { margin: 0; }
       .memory-underused { margin-top: 18px; }
       .memory-head h2 { margin: 0 0 4px; font-size: 1.15rem; }
       .memory-grid {
@@ -269,7 +550,8 @@
       .memory-meta strong { font-size: 0.92rem; line-height: 1.2; }
       .memory-meta span { font-size: 0.8rem; opacity: 0.75; }
       .memory-meta small { font-size: 0.72rem; opacity: 0.6; }
-      .memory-use { width: 100%; font-size: 0.8rem; padding: 6px 8px; }
+      .memory-item-actions { display: flex; flex-direction: column; gap: 6px; }
+      .memory-use, .memory-reinsert { width: 100%; font-size: 0.78rem; padding: 6px 8px; }
 
       .memory-feedback {
         display: flex;
@@ -321,20 +603,36 @@
       @media (max-width: 480px) {
         .memory-grid { grid-template-columns: repeat(2, 1fr); }
       }
+      .memory-capsule { margin-top: 18px; }
+      .memory-capsule-actions {
+        display: flex;
+        gap: 8px;
+        margin-top: 12px;
+        flex-wrap: wrap;
+      }
+      .memory-capsule-actions button { font-size: 0.85rem; }
     `;
     document.head.appendChild(style);
   }
 
   function boot() {
     injectStyles();
+    ensureMemoryStatus();
     ensureUnderusedCard();
+    ensureCapsuleCard();
+    renderMemoryStatus();
     renderUnderused();
+    renderCapsule(false);
     watchOutfitResults();
     wireUnderusedClicks();
 
     // ricalcola quando cambia armadio o si naviga in home
     document.addEventListener('wardrobe:navigate', (e) => {
-      if (e.detail && e.detail.screen === 'home') renderUnderused();
+      if (e.detail && e.detail.screen === 'home') {
+        renderMemoryStatus();
+        renderUnderused();
+        renderCapsule(false);
+      }
     });
     document.addEventListener('stylista:scripts-ready', () => {
       setTimeout(renderUnderused, 400);
@@ -360,7 +658,9 @@
   // esponi per debug / refresh manuale
   window.StylistaMemoryUI = {
     renderUnderused,
+    renderCapsule,
+    renderMemoryStatus,
     enhanceOutfitCard,
-    refresh: renderUnderused
+    refresh: function(){ renderMemoryStatus(); renderUnderused(); renderCapsule(false); }
   };
 })();

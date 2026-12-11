@@ -332,6 +332,113 @@
     saveJson(PREFS_KEY, prefs);
   }
 
+
+  /**
+   * Capsule settimanale locale.
+   * Seleziona 8–12 pezzi versatili che coprono il più possibile la settimana
+   * (categorie, formalità, meteo tipico) privilegiando i capi con buon score.
+   *
+   * options: { maxItems?: number, targetFormality?: number, weatherWarmth?: number }
+   * returns: { items: Item[], byCategory: Object, rationale: string }
+   */
+  function buildWeeklyCapsule(wardrobe, options = {}) {
+    if (!Array.isArray(wardrobe) || !wardrobe.length) {
+      return { items: [], byCategory: {}, rationale: 'Armadio vuoto.' };
+    }
+
+    const maxItems = Math.min(14, Math.max(6, Number(options.maxItems) || 10));
+    const targetF = Number(options.targetFormality) || 3;
+    const weatherW = Number(options.weatherWarmth) || 0; // 1-5 se noto
+
+    const available = wardrobe.filter(it => it && it.availability === 'available');
+    if (!available.length) {
+      return { items: [], byCategory: {}, rationale: 'Nessun capo disponibile.' };
+    }
+
+    // Categorie essenziali da coprire
+    const need = ['top', 'bottom', 'shoes', 'outerwear', 'full_body'];
+    const catOf = (it) => {
+      const c = String(it.category || '').toLowerCase();
+      if (['top','bottom','shoes','outerwear','full_body','hat','accessories','intimo'].includes(c)) return c;
+      return 'top';
+    };
+
+    // Score composito: memoria + copertura formalità + calore
+    const scored = available.map(it => {
+      let s = getItemScore(it);
+      const formality = Number(it.formality) || 3;
+      const warmth = Number(it.warmth_level) || 3;
+      // penalizza estremi se target è medio
+      s *= 1 - Math.min(0.35, Math.abs(formality - targetF) * 0.08);
+      if (weatherW >= 1 && weatherW <= 5) {
+        s *= 1 - Math.min(0.3, Math.abs(warmth - weatherW) * 0.07);
+      }
+      // leggero bonus a pezzi “versatili” (formalità 2-4)
+      if (formality >= 2 && formality <= 4) s *= 1.08;
+      return { it, s, cat: catOf(it), formality, warmth };
+    }).sort((a, b) => b.s - a.s);
+
+    const picked = [];
+    const usedIds = new Set();
+    const byCat = {};
+
+    // 1) Garantisci almeno 1 pezzo per categoria essenziale (se esiste)
+    need.forEach(cat => {
+      const candidate = scored.find(x => x.cat === cat && !usedIds.has(x.it.id));
+      if (candidate) {
+        picked.push(candidate);
+        usedIds.add(candidate.it.id);
+        byCat[cat] = (byCat[cat] || 0) + 1;
+      }
+    });
+
+    // 1b) Per una settimana tipo: cerca un top un po' più formale e uno più casual
+    const formalTop = scored.find(x => x.cat === 'top' && x.formality >= 3.5 && !usedIds.has(x.it.id));
+    const casualTop = scored.find(x => x.cat === 'top' && x.formality <= 2.5 && !usedIds.has(x.it.id));
+    [formalTop, casualTop].forEach(row => {
+      if (row && picked.length < maxItems) {
+        picked.push(row);
+        usedIds.add(row.it.id);
+        byCat.top = (byCat.top || 0) + 1;
+      }
+    });
+
+    // 2) Riempi fino a maxItems privilegiando score e varietà di colore
+    const colors = new Set(picked.map(x => String(x.it.primary_color || '').toLowerCase()).filter(Boolean));
+    for (const row of scored) {
+      if (picked.length >= maxItems) break;
+      if (usedIds.has(row.it.id)) continue;
+      // evita troppi pezzi della stessa categoria stretta
+      const count = byCat[row.cat] || 0;
+      const limit = row.cat === 'top' || row.cat === 'bottom' ? 4 : row.cat === 'shoes' ? 2 : row.cat === 'outerwear' ? 2 : 2;
+      if (count >= limit) continue;
+      const color = String(row.it.primary_color || '').toLowerCase();
+      // leggero bias verso nuovi colori se già ne abbiamo 3+
+      if (colors.size >= 3 && color && colors.has(color) && Math.random() > 0.65) continue;
+      picked.push(row);
+      usedIds.add(row.it.id);
+      byCat[row.cat] = count + 1;
+      if (color) colors.add(color);
+    }
+
+    // Ordina per categoria “logica” di vestizione
+    const order = { full_body: 0, top: 1, bottom: 2, outerwear: 3, shoes: 4, hat: 5, accessories: 6, intimo: 7 };
+    picked.sort((a, b) => (order[a.cat] ?? 9) - (order[b.cat] ?? 9) || b.s - a.s);
+
+    const items = picked.map(x => x.it);
+    const n = items.length;
+    const hasFormal = picked.some(x => x.formality >= 3.5);
+    const hasCasual = picked.some(x => x.formality <= 2.5);
+    let rationale = n
+      ? `Capsule di ${n} pezzi per 5–7 giorni: categorie coperte, gusto personale e meteo considerati.`
+      : 'Non è stato possibile costruire una capsule.';
+    if (n && hasFormal && hasCasual) rationale += ' Include pezzi più formali e più casual.';
+    else if (n && hasFormal) rationale += ' Orientata un po’ più sul formale.';
+    else if (n && hasCasual) rationale += ' Orientata un po’ più sul casual.';
+
+    return { items, byCategory: byCat, rationale, scores: picked.map(x => ({ id: x.it.id, score: x.s })) };
+  }
+
   // API pubblica
   window.StylistaMemory = {
     recordOutfitSaved,
@@ -340,6 +447,7 @@
     getItemScore,
     getUnderusedItems,
     rankItems,
+    buildWeeklyCapsule,
     getPreferences,
     getItemStats,
     hydrateWardrobe,

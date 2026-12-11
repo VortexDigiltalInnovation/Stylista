@@ -1,0 +1,845 @@
+/**
+ * Stylista — AI enhancements on top of local memory (v1)
+ * -------------------------------------------------------
+ * Usa l'AI solo nei momenti ad alto valore:
+ *  - Approfondisci outfit del giorno (rationale + styling)
+ *  - Piano d'uso della capsule settimanale
+ *
+ * Preferisce runAiChain / callGemini già presenti.
+ * Locale resta il default; l'AI è on-demand e esplicita.
+ */
+(function () {
+  'use strict';
+
+  function $(id) { return document.getElementById(id); }
+
+  function canUseAi() {
+    try {
+      if (typeof hasProxy === 'function' && hasProxy()) return true;
+      if (window.state && (state.apiKey || state.openRouterKey || state.groqKey || state.aiProxyUrl)) return true;
+    } catch (e) {}
+    return false;
+  }
+
+  function toast(msg, type) {
+    try {
+      const el = $('outfitStatus') || $('homeAiResults');
+      if (el && typeof setStatus === 'function') {
+        setStatus(el, msg, type || 'info');
+        return;
+      }
+    } catch (e) {}
+    if (window.StylistaMemoryUI && typeof window.stylistaToast === 'function') {
+      try { window.stylistaToast(msg); return; } catch (e) {}
+    }
+    console.info('[StylistaMemoryAI]', msg);
+  }
+
+  function compactItem(it) {
+    if (!it) return null;
+    return {
+      id: it.id,
+      category: it.category,
+      sub: it.sub_category || '',
+      color: it.primary_color || '',
+      formality: it.formality,
+      warmth: it.warmth_level,
+      fiber: it.fiber || '',
+      fit: it.fit_cut || ''
+    };
+  }
+
+  function profileBrief() {
+    try {
+      const p = window.state && state.profile;
+      if (!p) return null;
+      return {
+        gender: p.gender || (document.body && document.body.dataset.persona) || '',
+        body_shape: p.body_shape || '',
+        color_season: p.color_season || '',
+        fit_preference: p.fit_preference || ''
+      };
+    } catch (e) { return null; }
+  }
+
+  function prefsBrief() {
+    try {
+      if (!window.StylistaMemory) return null;
+      const pr = window.StylistaMemory.getPreferences() || {};
+      return {
+        signals: pr.totalSignals || 0,
+        formalityBias: pr.formalityBias || 0,
+        topColors: (pr.topColors || []).slice(0, 5).map(c => c.color)
+      };
+    } catch (e) { return null; }
+  }
+
+  async function callTextAi(prompt, stageLabel) {
+    // Preferisci la catena già presente nell'app
+    if (typeof runAiChain === 'function') {
+      const r = await runAiChain({
+        prompt,
+        systemPrompt: 'Sei uno stylist italiano conciso, pratico e rispettoso. Rispondi solo con il testo richiesto, senza markdown rumoroso.',
+        stageLabel: stageLabel || 'Stile',
+        onProgress: (m) => toast(m, 'info')
+      });
+      const data = r && r.results && r.results[0] && r.results[0].data;
+      if (typeof data === 'string') return data;
+      if (data && typeof data === 'object') {
+        return data.text || data.answer || data.rationale || data.summary || JSON.stringify(data);
+      }
+      // a volte il wrapper espone breakdown
+      if (r && r.breakdown && r.breakdown[0] && r.breakdown[0].data) {
+        const d = r.breakdown[0].data;
+        if (typeof d === 'string') return d;
+        if (d && d.text) return d.text;
+      }
+      return String(data || '');
+    }
+    if (typeof callGemini === 'function') {
+      const data = await callGemini({ prompt });
+      if (typeof data === 'string') return data;
+      if (data && data.text) return data.text;
+      return JSON.stringify(data || {});
+    }
+    throw new Error('Nessun motore AI disponibile. Configura il proxy o una chiave in Impostazioni.');
+  }
+
+  function ensureDailyAiBox() {
+    const card = $('dailyOutfitCard');
+    if (!card) return null;
+    let box = $('dailyAiEnhanceBox');
+    if (box) return box;
+    box = document.createElement('div');
+    box.id = 'dailyAiEnhanceBox';
+    box.className = 'memory-ai-box';
+    box.innerHTML = `
+      <button type="button" class="secondary" id="dailyAiEnhanceBtn">Approfondisci con AI</button>
+      <p class="sub" id="dailyAiEnhanceStatus" hidden></p>
+      <div id="dailyAiEnhanceResult" class="memory-ai-result" hidden></div>
+    `;
+    const actions = card.querySelector('.daily-actions');
+    if (actions && actions.parentNode) {
+      actions.parentNode.insertBefore(box, actions.nextSibling);
+    } else {
+      card.appendChild(box);
+    }
+    box.querySelector('#dailyAiEnhanceBtn').addEventListener('click', enhanceDailyOutfit);
+    return box;
+  }
+
+  async function enhanceDailyOutfit() {
+    if (!canUseAi()) {
+      toast('Configura AI in Impostazioni (proxy o chiave) per approfondire.', 'err');
+      return;
+    }
+    const pieces = window.lastPieces || (window.StylistaDailyPieces) || null;
+    // lastPieces è nello scope di wardrobe-extras (non globale). Recuperiamo dal DOM o da API se esposta.
+    let items = [];
+    try {
+      if (Array.isArray(window.stylistaDailyPieceIds) && window.state) {
+        items = window.stylistaDailyPieceIds.map(id => state.wardrobe.find(x => x.id === id)).filter(Boolean);
+      }
+    } catch (e) {}
+    // fallback: leggi i titoli dalla card
+    if (!items.length) {
+      const body = $('dailyOutfitBody');
+      if (body) {
+        // non abbiamo id: chiediamo un consiglio generico basato su testo
+      }
+    }
+
+    const status = $('dailyAiEnhanceStatus');
+    const result = $('dailyAiEnhanceResult');
+    const btn = $('dailyAiEnhanceBtn');
+    if (btn) btn.disabled = true;
+    if (status) { status.hidden = false; status.textContent = 'L’AI sta approfondendo il look…'; }
+    if (result) { result.hidden = true; result.innerHTML = ''; }
+
+    const compact = items.map(compactItem);
+    const occasion = (document.getElementById('homeOccasionInput') || {}).value ||
+      (document.querySelector('#eventChips .event-chip[aria-pressed="true"], #eventChips .event-chip.on') || {}).textContent ||
+      'giornata tipo';
+    const weather = (($('dailyWeatherNote') || {}).textContent || '').trim().slice(0, 180);
+
+    const prompt = `Sei stylist. Ti do un outfit già scelto dall'armadio dell'utente (motore locale).
+Scrivi in italiano, tono atelier, massimo 120 parole, strutturato così:
+1) Una frase sul perché funziona oggi
+2) Due consigli pratici di styling (tuck, strati, scarpe, accessori già posseduti o generici)
+3) Una variante mini (solo testo) cambiando al massimo un pezzo concettuale
+
+Non inventare marche. Non giudicare il corpo. Non chiedere dati extra.
+
+Contesto:
+- occasione: ${String(occasion).slice(0, 80)}
+- meteo (se presente): ${weather || 'n/d'}
+- profilo: ${JSON.stringify(profileBrief() || {})}
+- preferenze apprese: ${JSON.stringify(prefsBrief() || {})}
+- capi (JSON): ${JSON.stringify(compact.length ? compact : 'outfit locale non dettagliato — dai consigli generici di giornata')}
+`;
+
+    try {
+      const text = await callTextAi(prompt, 'Approfondimento look');
+      const clean = String(text || '').trim();
+      if (!clean) throw new Error('Risposta vuota');
+      if (result) {
+        result.hidden = false;
+        result.innerHTML = '<div class="memory-ai-body">' + escapeHtml(clean).replace(/\n/g, '<br>') + '</div>';
+      }
+      if (status) status.textContent = 'Approfondimento AI pronto';
+      // registra segnale leggero positivo (ha chiesto AI su questo set)
+      try {
+        if (window.StylistaMemory && items.length) {
+          window.StylistaMemory.recordFeedback(items.map(i => i.id), 'like', items);
+        }
+      } catch (e) {}
+    } catch (err) {
+      if (status) status.textContent = (err && err.message) || 'AI non disponibile';
+      toast((err && err.message) || 'AI non disponibile', 'err');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  function ensureCapsuleAiControls() {
+    const card = $('memoryCapsuleCard');
+    if (!card) return;
+    if ($('capsuleAiBtn')) return;
+    const actions = card.querySelector('.memory-capsule-actions');
+    if (!actions) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'secondary';
+    btn.id = 'capsuleAiBtn';
+    btn.textContent = 'Piano AI della settimana';
+    actions.appendChild(btn);
+    const box = document.createElement('div');
+    box.id = 'capsuleAiResult';
+    box.className = 'memory-ai-result';
+    box.hidden = true;
+    card.appendChild(box);
+    btn.addEventListener('click', enhanceCapsule);
+  }
+
+  async function enhanceCapsule() {
+    if (!canUseAi()) {
+      toast('Configura AI in Impostazioni per il piano settimanale.', 'err');
+      return;
+    }
+    const grid = $('memoryCapsuleGrid');
+    if (!grid || !window.state) return;
+    const ids = [...grid.querySelectorAll('.memory-item[data-id]')].map(n => n.dataset.id).filter(Boolean);
+    const items = ids.map(id => state.wardrobe.find(x => x.id === id)).filter(Boolean);
+    if (!items.length) {
+      toast('Genera prima una capsule.', 'err');
+      return;
+    }
+
+    const btn = $('capsuleAiBtn');
+    const result = $('capsuleAiResult');
+    if (btn) btn.disabled = true;
+    if (result) {
+      result.hidden = false;
+      result.innerHTML = '<p class="sub">L’AI sta preparando il piano d’uso…</p>';
+    }
+
+    const prompt = `Sei stylist. Ti do una CAPSULE settimanale (8-10 pezzi) già selezionata dall'armadio.
+Scrivi in italiano un piano pratico di 5 giorni (Lun→Ven) + idea weekend.
+Regole:
+- Solo testo, max 160 parole
+- Per ogni giorno: nome look in 3-5 parole + 1 riga su come combinare i pezzi della capsule
+- Non inventare capi fuori elenco
+- Tono concreto, da atelier
+
+Profilo: ${JSON.stringify(profileBrief() || {})}
+Preferenze: ${JSON.stringify(prefsBrief() || {})}
+Capi capsule: ${JSON.stringify(items.map(compactItem))}
+`;
+
+    try {
+      const text = await callTextAi(prompt, 'Piano capsule');
+      const clean = String(text || '').trim();
+      if (!clean) throw new Error('Risposta vuota');
+      if (result) {
+        result.innerHTML = '<div class="memory-ai-body">' + escapeHtml(clean).replace(/\n/g, '<br>') + '</div>';
+      }
+      try {
+        if (window.StylistaMemory) {
+          window.StylistaMemory.recordOutfitSaved(ids, { items, occasion: 'Capsule settimana' });
+        }
+      } catch (e) {}
+    } catch (err) {
+      if (result) result.innerHTML = '<p class="sub">' + escapeHtml((err && err.message) || 'AI non disponibile') + '</p>';
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  function escapeHtml(s) {
+    return String(s || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+
+  /**
+   * AI: come reinserire un capo sottoutilizzato nell'armadio esistente.
+   */
+
+  async function callVisionAi(prompt, dataUrl, stageLabel) {
+    if (!dataUrl) throw new Error('Manca la foto');
+    if (typeof runAllAvailableAIs === 'function') {
+      const r = await runAllAvailableAIs({
+        prompt,
+        dataUrl,
+        systemPrompt: 'Sei uno stylist italiano esperto di proporzioni, colore e dress code. Sii concreto e rispettoso. Niente giudizi sul corpo o bellezza.',
+        includeTextOnlyProviders: false,
+        stageLabel: stageLabel || 'Style check',
+        onProgress: (m) => toast(m, 'info')
+      });
+      // Estrai testo dalla prima risposta utile
+      const results = (r && r.results) || [];
+      for (const row of results) {
+        const d = row && row.data;
+        if (!d) continue;
+        if (typeof d === 'string' && d.trim()) return d.trim();
+        if (d.answer) return String(d.answer);
+        if (d.summary) return String(d.summary);
+        if (d.rationale) return String(d.rationale);
+        if (d.text) return String(d.text);
+        if (d.feedback) return String(d.feedback);
+        try { return JSON.stringify(d); } catch (e) {}
+      }
+      if (r && r.breakdown) {
+        for (const b of r.breakdown) {
+          if (b && b.status === 'ok' && b.data) {
+            if (typeof b.data === 'string') return b.data;
+            if (b.data.feedback || b.data.answer || b.data.summary) {
+              return String(b.data.feedback || b.data.answer || b.data.summary);
+            }
+          }
+        }
+      }
+      throw new Error('Nessuna AI visiva ha risposto in modo leggibile');
+    }
+    // fallback: solo Gemini con immagine
+    if (typeof callGemini === 'function') {
+      const data = await callGemini({ prompt, dataUrls: [dataUrl] });
+      if (typeof data === 'string') return data;
+      if (data && (data.feedback || data.answer || data.text)) return String(data.feedback || data.answer || data.text);
+      return JSON.stringify(data || {});
+    }
+    throw new Error('Nessun motore vision disponibile');
+  }
+
+
+  function ensureMorningAgent() {
+    let bar = $('memoryMorningAgent');
+    if (bar) return bar;
+    const home = $('panel-home');
+    if (!home) return null;
+
+    bar = document.createElement('section');
+    bar.id = 'memoryMorningAgent';
+    bar.className = 'card memory-morning';
+    bar.setAttribute('aria-label', 'Look del mattino');
+    bar.innerHTML = `
+      <div class="morning-top">
+        <div>
+          <p class="morning-eyebrow" id="morningEyebrow">Il tuo stylist</p>
+          <h2 id="morningTitle">Look di oggi</h2>
+        </div>
+        <button type="button" class="secondary" id="morningAiLineBtn" title="Frase AI del mattino">Frase AI</button>
+      </div>
+      <p class="morning-line" id="morningLine">Sto preparando il consiglio di oggi…</p>
+      <div class="morning-actions">
+        <button type="button" class="primary" id="morningGoDaily">Vedi l’outfit</button>
+        <button type="button" class="secondary" id="morningShuffle">Altra proposta</button>
+      </div>
+      <p class="sub" id="morningAiStatus" hidden></p>
+    `;
+
+    const stats = home.querySelector('.ui-stats');
+    if (stats && stats.parentNode) {
+      stats.parentNode.insertBefore(bar, stats.nextSibling);
+    } else {
+      home.insertBefore(bar, home.firstChild);
+    }
+
+    bar.querySelector('#morningGoDaily').addEventListener('click', () => {
+      const daily = $('dailyOutfitCard');
+      if (daily) daily.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    bar.querySelector('#morningShuffle').addEventListener('click', () => {
+      const btn = $('dailyOutfitShuffle');
+      if (btn) btn.click();
+      setTimeout(refreshMorningAgent, 200);
+    });
+    bar.querySelector('#morningAiLineBtn').addEventListener('click', writeMorningAiLine);
+
+    return bar;
+  }
+
+  function localMorningLine() {
+    const hour = new Date().getHours();
+    const part = hour < 12 ? 'Buongiorno' : hour < 18 ? 'Buon pomeriggio' : 'Buonasera';
+    const dow = new Date().getDay();
+    const weekend = (dow === 0 || dow === 6);
+
+    let weatherBit = '';
+    try {
+      const w = ($('dailyWeatherNote') || {}).textContent || (($('homeWeatherBody') || {}).textContent || '');
+      const t = String(w).replace(/\s+/g, ' ').trim();
+      if (t && t.length < 120 && !/skeleton|Caric/i.test(t)) weatherBit = t;
+    } catch (e) {}
+
+    let memBit = '';
+    try {
+      if (window.StylistaMemory) {
+        const pr = window.StylistaMemory.getPreferences() || {};
+        if (pr.totalSignals >= 5) memBit = 'Ho tenuto conto dei tuoi gusti.';
+        else if (pr.totalSignals >= 1) memBit = 'Sto ancora imparando i tuoi gusti.';
+      }
+    } catch (e) {}
+
+    const tone = weekend ? 'Tono più rilassato da weekend.' : 'Tono da settimana.';
+    const pieces = (window.stylistaDailyPieceIds || []).length;
+    const outfitBit = pieces
+      ? ('Outfit pronto con ' + pieces + ' pezzi dal tuo armadio.')
+      : 'Aggiungi capi all’armadio per un outfit automatico.';
+
+    const bits = [part + '.', outfitBit, tone];
+    if (weatherBit) bits.push(weatherBit);
+    if (memBit) bits.push(memBit);
+    return bits.join(' ');
+  }
+
+  function refreshMorningAgent() {
+    const bar = ensureMorningAgent();
+    if (!bar) return;
+    const line = $('morningLine');
+    const title = $('morningTitle');
+    const eye = $('morningEyebrow');
+    const hour = new Date().getHours();
+    if (eye) eye.textContent = hour < 12 ? 'Consiglio del mattino' : hour < 18 ? 'Consiglio del pomeriggio' : 'Consiglio della sera';
+    if (title) {
+      const pieces = (window.stylistaDailyPieceIds || []).length;
+      title.textContent = pieces ? 'Il tuo look di oggi' : 'Prepara l’armadio';
+    }
+    // Non sovrascrivere una frase AI già generata oggi, salvo refresh esplicito via shuffle
+    const cached = loadMorningCache();
+    if (line) {
+      if (cached && cached.line && cached.day === todayKey()) {
+        line.textContent = cached.line;
+        line.dataset.source = cached.source || 'ai';
+      } else {
+        line.textContent = localMorningLine();
+        line.dataset.source = 'local';
+      }
+    }
+  }
+
+  function todayKey() {
+    const d = new Date();
+    return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+  }
+
+  function loadMorningCache() {
+    try {
+      return JSON.parse(localStorage.getItem('stylista_morning_line_v1') || 'null');
+    } catch (e) { return null; }
+  }
+
+  function saveMorningCache(line, source) {
+    try {
+      localStorage.setItem('stylista_morning_line_v1', JSON.stringify({
+        day: todayKey(),
+        line: String(line || '').slice(0, 400),
+        source: source || 'ai'
+      }));
+    } catch (e) {}
+  }
+
+  async function writeMorningAiLine() {
+    if (!canUseAi()) {
+      toast('Configura AI in Impostazioni per la frase del mattino.', 'err');
+      return;
+    }
+    const btn = $('morningAiLineBtn');
+    const status = $('morningAiStatus');
+    const lineEl = $('morningLine');
+    if (btn) btn.disabled = true;
+    if (status) { status.hidden = false; status.textContent = 'Scrivo la frase del mattino…'; }
+
+    const ids = window.stylistaDailyPieceIds || [];
+    const items = ids.map(id => (window.state && state.wardrobe || []).find(x => x.id === id)).filter(Boolean).map(compactItem);
+    const weather = (($('dailyWeatherNote') || {}).textContent || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+
+    const prompt = `Scrivi UNA sola frase di saluto/stylist in italiano (max 35 parole) per l'utente che apre l'app.
+Tono caldo e concreto da atelier, non commerciale.
+Se ci sono capi, alludi al look senza elencare tutto.
+Se c'è meteo, usalo in modo naturale.
+Niente emoji, niente markdown.
+
+Ora del giorno: ${new Date().getHours()}
+Giorno settimana: ${new Date().getDay()} (0=dom)
+Meteo: ${weather || 'n/d'}
+Profilo: ${JSON.stringify(profileBrief() || {})}
+Preferenze: ${JSON.stringify(prefsBrief() || {})}
+Capi outfit locale: ${JSON.stringify(items)}
+Frase locale di partenza: ${localMorningLine()}
+`;
+
+    try {
+      const textOut = await callTextAi(prompt, 'Frase mattina');
+      let clean = String(textOut || '').trim().replace(/^["«]|["»]$/g, '');
+      // se l'AI ha scritto troppo, taglia alla prima frase lunga
+      if (clean.length > 220) clean = clean.slice(0, 217) + '…';
+      if (!clean) throw new Error('Risposta vuota');
+      if (lineEl) {
+        lineEl.textContent = clean;
+        lineEl.dataset.source = 'ai';
+      }
+      saveMorningCache(clean, 'ai');
+      if (status) status.textContent = 'Frase AI aggiornata';
+    } catch (err) {
+      if (status) status.textContent = (err && err.message) || 'AI non disponibile';
+      // resta sulla frase locale
+      if (lineEl && lineEl.dataset.source !== 'ai') lineEl.textContent = localMorningLine();
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+
+  function ensureStyleCheckCard() {
+    let card = $('memoryStyleCheckCard');
+    if (card) return card;
+    const home = $('panel-home');
+    if (!home) return null;
+
+    card = document.createElement('section');
+    card.id = 'memoryStyleCheckCard';
+    card.className = 'card memory-style-check';
+    card.setAttribute('aria-label', 'Style check dal vivo');
+    card.innerHTML = `
+      <div class="memory-head">
+        <h2>Style check</h2>
+        <p class="sub">Scatta o carica una foto di te vestito: l’AI commenta proporzioni, colori e occasione. Nessun giudizio sul corpo.</p>
+      </div>
+      <div class="style-check-actions">
+        <label class="secondary style-check-btn">
+          Gallery
+          <input id="styleCheckGallery" accept="image/jpeg,image/png,image/webp" type="file" hidden />
+        </label>
+        <label class="secondary style-check-btn">
+          Camera
+          <input id="styleCheckCamera" accept="image/jpeg,image/png,image/webp" capture="user" type="file" hidden />
+        </label>
+      </div>
+      <div id="styleCheckPreviewWrap" class="style-check-preview" hidden>
+        <img id="styleCheckPreview" alt="Anteprima look" />
+      </div>
+      <button type="button" class="primary" id="styleCheckRun" hidden>Analizza look</button>
+      <p class="sub" id="styleCheckStatus" hidden></p>
+      <div id="styleCheckResult" class="memory-ai-result" hidden></div>
+    `;
+
+    const capsule = $('memoryCapsuleCard');
+    const underused = $('memoryUnderusedCard');
+    const daily = $('dailyOutfitCard');
+    const anchor = capsule || underused || daily;
+    if (anchor && anchor.parentNode) {
+      anchor.parentNode.insertBefore(card, anchor.nextSibling);
+    } else {
+      home.appendChild(card);
+    }
+
+    let currentDataUrl = null;
+
+    function setPreview(dataUrl) {
+      currentDataUrl = dataUrl;
+      const wrap = $('styleCheckPreviewWrap');
+      const img = $('styleCheckPreview');
+      const run = $('styleCheckRun');
+      if (img) img.src = dataUrl;
+      if (wrap) wrap.hidden = false;
+      if (run) run.hidden = false;
+      const res = $('styleCheckResult');
+      if (res) { res.hidden = true; res.innerHTML = ''; }
+    }
+
+    async function fileToDataUrl(file) {
+      if (!file) return null;
+      // Ridimensiona per non bruciare quota/bandwith
+      const bitmap = await createImageBitmap(file);
+      try {
+        let { width, height } = bitmap;
+        const maxSide = 1024;
+        if (width > maxSide || height > maxSide) {
+          if (width > height) {
+            height = Math.round((height * maxSide) / width);
+            width = maxSide;
+          } else {
+            width = Math.round((width * maxSide) / height);
+            height = maxSide;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(bitmap, 0, 0, width, height);
+        return canvas.toDataURL('image/jpeg', 0.85);
+      } finally {
+        if (bitmap.close) bitmap.close();
+      }
+    }
+
+    async function onFile(input) {
+      const file = input.files && input.files[0];
+      input.value = '';
+      if (!file) return;
+      try {
+        const status = $('styleCheckStatus');
+        if (status) { status.hidden = false; status.textContent = 'Preparazione foto…'; }
+        const dataUrl = await fileToDataUrl(file);
+        setPreview(dataUrl);
+        if (status) status.hidden = true;
+      } catch (e) {
+        toast('Impossibile leggere la foto', 'err');
+      }
+    }
+
+    card.querySelector('#styleCheckGallery').addEventListener('change', function(){ onFile(this); });
+    card.querySelector('#styleCheckCamera').addEventListener('change', function(){ onFile(this); });
+    card.querySelector('#styleCheckRun').addEventListener('click', async function(){
+      if (!currentDataUrl) return;
+      if (!canUseAi()) {
+        toast('Configura AI con supporto immagini (proxy o Gemini/OpenRouter) in Impostazioni.', 'err');
+        return;
+      }
+      const btn = $('styleCheckRun');
+      const status = $('styleCheckStatus');
+      const result = $('styleCheckResult');
+      if (btn) btn.disabled = true;
+      if (status) { status.hidden = false; status.textContent = 'Analisi del look in corso…'; }
+      if (result) { result.hidden = true; result.innerHTML = ''; }
+
+      const occasion = ((document.getElementById('homeOccasionInput') || {}).value || '').slice(0, 80);
+      const weather = (($('dailyWeatherNote') || {}).textContent || '').trim().slice(0, 160);
+      const wardrobeBrief = (() => {
+        try {
+          const ids = window.stylistaDailyPieceIds || [];
+          const items = ids.map(id => (state.wardrobe || []).find(x => x.id === id)).filter(Boolean).map(compactItem);
+          return items;
+        } catch (e) { return []; }
+      })();
+
+      const prompt = `Analizza questa foto di una persona vestita. Sei stylist, non critico estetico del corpo.
+Rispondi in italiano, max 150 parole, struttura:
+1) Impression generale del look (2 righe)
+2) Colori e contrasto (cosa funziona / cosa bilanciare)
+3) Proporzioni e volume (silhouettes, strati, scarpe) — solo abiti, mai corpo
+4) Occasione: per cosa è adatto; 1 aggiustamento pratico se serve
+5) Se utile: un'idea di upgrade usando solo concetti generici o i capi dell'armadio elencati sotto
+
+Non descrivere o giudicare viso, peso, età, pelle, genere apparente.
+Non inventare marche.
+
+Contesto utente:
+- occasione dichiarata: ${occasion || 'n/d'}
+- meteo (se presente): ${weather || 'n/d'}
+- profilo: ${JSON.stringify(profileBrief() || {})}
+- preferenze memoria: ${JSON.stringify(prefsBrief() || {})}
+- eventuale outfit del giorno locale: ${JSON.stringify(wardrobeBrief)}
+`;
+
+      try {
+        const textOut = await callVisionAi(prompt, currentDataUrl, 'Style check');
+        const clean = String(textOut || '').trim();
+        if (!clean) throw new Error('Risposta vuota');
+        if (result) {
+          result.hidden = false;
+          result.innerHTML = '<div class="memory-ai-body">' + escapeHtml(clean).replace(/\n/g, '<br>') + '</div>';
+        }
+        if (status) status.textContent = 'Style check pronto';
+      } catch (err) {
+        if (status) status.textContent = (err && err.message) || 'Analisi non riuscita';
+        toast((err && err.message) || 'Analisi non riuscita', 'err');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+
+    return card;
+  }
+
+
+  async function reinsertItem(itemId, triggerBtn) {
+    if (!canUseAi()) {
+      toast('Configura AI in Impostazioni per i suggerimenti di reinserimento.', 'err');
+      return;
+    }
+    if (!window.state || !Array.isArray(state.wardrobe)) return;
+    const item = state.wardrobe.find(x => x.id === itemId);
+    if (!item) {
+      toast('Capo non trovato', 'err');
+      return;
+    }
+
+    // Candidati: altri capi disponibili, preferendo ranking memoria
+    let others = state.wardrobe.filter(x => x.id !== itemId && x.availability === 'available');
+    try {
+      if (window.StylistaMemory && typeof window.StylistaMemory.rankItems === 'function') {
+        others = window.StylistaMemory.rankItems(others, {
+          targetFormality: Number(item.formality) || 3
+        }).map(r => r.item).slice(0, 24);
+      } else {
+        others = others.slice(0, 24);
+      }
+    } catch (e) {
+      others = others.slice(0, 24);
+    }
+
+    if (triggerBtn) triggerBtn.disabled = true;
+
+    // Box risultato sotto la card Indossa di più
+    let host = document.getElementById('memoryReinsertResult');
+    if (!host) {
+      const card = document.getElementById('memoryUnderusedCard');
+      host = document.createElement('div');
+      host.id = 'memoryReinsertResult';
+      host.className = 'memory-ai-result';
+      if (card) card.appendChild(host);
+      else document.body.appendChild(host);
+    }
+    host.hidden = false;
+    const label = item.sub_category || item.category || 'Capo';
+    host.innerHTML = '<p class="sub">L’AI sta cercando come reinserire <strong>' + escapeHtml(label) + '</strong>…</p>';
+
+    const prompt = `Sei stylist italiano. L'utente ha un capo POCO USATO e vuole reinserirlo nell'armadio reale.
+Proponi 3 look concreti usando SOLO i capi elencati (più il capo target).
+Formato obbligatorio, max 140 parole:
+
+Per ogni look (1)(2)(3):
+- Titolo breve
+- Elenco pezzi (categoria + colore/sottocategoria)
+- Una riga su perché funziona e in quale occasione
+
+Regole: non inventare capi; non giudicare il corpo; tono pratico.
+
+CAPO TARGET:
+${JSON.stringify(compactItem(item))}
+
+ALTRI CAPI DISPONIBILI (max 24, già filtrati):
+${JSON.stringify(others.map(compactItem))}
+
+Profilo: ${JSON.stringify(profileBrief() || {})}
+Preferenze memoria: ${JSON.stringify(prefsBrief() || {})}
+`;
+
+    try {
+      const textOut = await callTextAi(prompt, 'Reinserimento capo');
+      const clean = String(textOut || '').trim();
+      if (!clean) throw new Error('Risposta vuota');
+      host.innerHTML = '<div class="memory-ai-head">Come reinserire: <strong>' + escapeHtml(label) + '</strong></div>' +
+        '<div class="memory-ai-body">' + escapeHtml(clean).replace(/\n/g, '<br>') + '</div>';
+      try {
+        if (window.StylistaMemory) {
+          window.StylistaMemory.recordFeedback([itemId], 'like', [item]);
+        }
+      } catch (e) {}
+    } catch (err) {
+      host.innerHTML = '<p class="sub">' + escapeHtml((err && err.message) || 'AI non disponibile') + '</p>';
+    } finally {
+      if (triggerBtn) triggerBtn.disabled = false;
+    }
+  }
+
+  function injectStyles() {
+    if ($('style-memory-ai-css')) return;
+    const style = document.createElement('style');
+    style.id = 'style-memory-ai-css';
+    style.textContent = `
+      .memory-ai-box { margin-top: 12px; }
+      .memory-ai-result {
+        margin-top: 10px;
+        padding: 12px 14px;
+        border-radius: 14px;
+        background: color-mix(in srgb, currentColor 5%, transparent);
+        border: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+        font-size: 0.92rem;
+        line-height: 1.45;
+      }
+      .memory-ai-body { white-space: normal; }
+      .memory-ai-head { font-size: 0.9rem; margin-bottom: 8px; opacity: 0.9; }
+      #dailyAiEnhanceBtn, #capsuleAiBtn { font-size: 0.85rem; }
+      .memory-morning { margin: 12px 0 8px; }
+      .morning-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+      .morning-eyebrow { margin: 0; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.55; }
+      .morning-top h2 { margin: 2px 0 0; font-size: 1.2rem; }
+      .morning-line { margin: 10px 0 12px; font-size: 0.98rem; line-height: 1.45; }
+      .morning-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+      .morning-actions .primary, .morning-actions .secondary { font-size: 0.85rem; }
+      .memory-style-check { margin-top: 18px; }
+      .style-check-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+      .style-check-btn {
+        display: inline-flex; align-items: center; justify-content: center;
+        padding: 8px 14px; border-radius: 999px; cursor: pointer; font-size: 0.85rem;
+      }
+      .style-check-preview {
+        margin-top: 12px; border-radius: 14px; overflow: hidden;
+        background: color-mix(in srgb, currentColor 6%, transparent);
+        max-height: 280px;
+      }
+      .style-check-preview img {
+        display: block; width: 100%; max-height: 280px; object-fit: contain;
+      }
+      #styleCheckRun { margin-top: 10px; width: 100%; }
+    `;
+    document.head.appendChild(style);
+  }
+
+  function boot() {
+    injectStyles();
+    ensureDailyAiBox();
+    ensureStyleCheckCard();
+    // capsule card può arrivare dopo
+    const tryCapsule = () => ensureCapsuleAiControls();
+    tryCapsule();
+    setTimeout(tryCapsule, 800);
+    setTimeout(tryCapsule, 2000);
+    setTimeout(ensureStyleCheckCard, 600);
+
+    document.addEventListener('stylista:daily-rendered', () => {
+      ensureDailyAiBox();
+    });
+    document.addEventListener('wardrobe:navigate', (e) => {
+      if (e.detail && e.detail.screen === 'home') {
+        ensureDailyAiBox();
+        ensureCapsuleAiControls();
+        ensureStyleCheckCard();
+      }
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+
+  window.StylistaMemoryAI = {
+    enhanceDailyOutfit,
+    enhanceCapsule,
+    reinsertItem,
+    ensureStyleCheckCard,
+    ensureMorningAgent,
+    refreshMorningAgent,
+    writeMorningAiLine,
+    canUseAi
+  };
+})();
