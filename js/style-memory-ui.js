@@ -303,23 +303,61 @@
     });
   }
 
+  async function resolveItemImageSrc(item) {
+    if (!item) return '';
+    if (item.imageDataUrl && String(item.imageDataUrl).startsWith('data:image')) return item.imageDataUrl;
+    if (item.image && String(item.image).startsWith('data:image')) return item.image;
+    // IndexedDB
+    try {
+      if (item.imageId && typeof getImageFromIDB === 'function') {
+        const u = await getImageFromIDB(item.imageId);
+        if (u && String(u).startsWith('data:image')) {
+          item.imageDataUrl = u; // cache in memoria sessione
+          return u;
+        }
+      }
+    } catch (e) {}
+    // DOM: miniatura già in pagina
+    try {
+      const tile = document.querySelector('.photo-tile[data-item-id="' + item.id + '"] img, [data-item-id="' + item.id + '"] img');
+      if (tile && tile.src) return tile.src;
+    } catch (e) {}
+    return '';
+  }
+
   async function applyWhatIfColor(color) {
     const id = ($('editItemId') || {}).value;
-    if (!id || !window.state) return;
-    const item = state.wardrobe.find(x => x.id === id);
-    if (!item) return;
+    let item = null;
+    try {
+      const wardrobe = (typeof state !== 'undefined' && state && state.wardrobe)
+        || (window.state && window.state.wardrobe)
+        || [];
+      item = (wardrobe || []).find(x => x && String(x.id) === String(id));
+    } catch (e) {}
+    if (!item) {
+      toast('Capo non trovato');
+      return;
+    }
 
     const canvas = $('whatIfCanvas');
     const note = $('whatIfNote');
     const aiBtn = $('whatIfAiBtn');
     const aiRes = $('whatIfAiResult');
     if (aiRes) { aiRes.hidden = true; aiRes.innerHTML = ''; }
+    try {
+      document.querySelectorAll('#whatIfSwatches .whatif-swatch').forEach(el => {
+        el.classList.toggle('is-active', el.dataset.hex === color.hex);
+      });
+    } catch (e) {}
+    if (note) {
+      note.hidden = false;
+      note.textContent = 'Preparazione anteprima «' + color.label + '»…';
+    }
 
-    const src = item.imageDataUrl;
+    const src = await resolveItemImageSrc(item);
     if (!src || !canvas) {
       if (note) {
-        note.hidden = false;
-        note.textContent = 'Senza foto del capo posso solo dirti: prova «' + color.label + '» come alternativa a «' + (item.primary_color || 'colore attuale') + '».';
+        note.textContent = 'Senza foto del capo: prova «' + color.label + '» al posto di «' + (item.primary_color || 'colore attuale') + '». Puoi comunque chiedere il consiglio AI.';
       }
       window.__whatIfCurrent = { item, color };
       if (aiBtn) aiBtn.hidden = false;
@@ -328,15 +366,16 @@
 
     try {
       const img = new Image();
-      img.crossOrigin = 'anonymous';
+      // data URL non serve crossOrigin; per blob/http sì
+      if (!String(src).startsWith('data:')) img.crossOrigin = 'anonymous';
       await new Promise((resolve, reject) => {
         img.onload = resolve;
-        img.onerror = reject;
+        img.onerror = () => reject(new Error('immagine non caricabile'));
         img.src = src;
       });
       const max = 320;
-      let w = img.naturalWidth || img.width;
-      let h = img.naturalHeight || img.height;
+      let w = img.naturalWidth || img.width || 320;
+      let h = img.naturalHeight || img.height || 320;
       if (w > max || h > max) {
         if (w > h) { h = Math.round(h * max / w); w = max; }
         else { w = Math.round(w * max / h); h = max; }
@@ -344,25 +383,36 @@
       canvas.width = w;
       canvas.height = h;
       canvas.hidden = false;
-      const ctx = canvas.getContext('2d');
+      canvas.style.display = 'block';
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.clearRect(0, 0, w, h);
       ctx.drawImage(img, 0, 0, w, h);
-      const imageData = ctx.getImageData(0, 0, w, h);
+      let imageData;
+      try {
+        imageData = ctx.getImageData(0, 0, w, h);
+      } catch (sec) {
+        // canvas tainted: mostra originale senza tinta
+        if (note) note.textContent = 'Anteprima originale (tinta non applicabile su questa foto). Colore scelto: ' + color.label;
+        window.__whatIfCurrent = { item, color };
+        if (aiBtn) aiBtn.hidden = false;
+        return;
+      }
       const d = imageData.data;
       const tr = parseInt(color.hex.slice(1, 3), 16);
       const tg = parseInt(color.hex.slice(3, 5), 16);
       const tb = parseInt(color.hex.slice(5, 7), 16);
-      // Tinta soft: preserva luminosità, sposta crominanza verso il target
       for (let i = 0; i < d.length; i += 4) {
         const a = d[i + 3];
         if (a < 20) continue;
         const r = d[i], g = d[i + 1], b = d[i + 2];
         const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-        // evita di colorare troppo i bianchi puri / neri puri
-        if (lum > 245 || lum < 12) continue;
-        const mix = 0.55;
-        d[i] = Math.round(r * (1 - mix) + tr * (lum / 255) * mix + tr * 0.15);
-        d[i + 1] = Math.round(g * (1 - mix) + tg * (lum / 255) * mix + tg * 0.15);
-        d[i + 2] = Math.round(b * (1 - mix) + tb * (lum / 255) * mix + tb * 0.15);
+        if (lum > 248 || lum < 8) continue;
+        // mix più deciso per vedere la differenza
+        const mix = 0.72;
+        const scale = lum / 255;
+        d[i]     = Math.min(255, Math.round(r * (1 - mix) + tr * scale * mix + tr * 0.12));
+        d[i + 1] = Math.min(255, Math.round(g * (1 - mix) + tg * scale * mix + tg * 0.12));
+        d[i + 2] = Math.min(255, Math.round(b * (1 - mix) + tb * scale * mix + tb * 0.12));
       }
       ctx.putImageData(imageData, 0, 0);
       if (note) {
@@ -374,7 +424,7 @@
     } catch (e) {
       if (note) {
         note.hidden = false;
-        note.textContent = 'Anteprima non disponibile su questa foto. Puoi comunque chiedere un consiglio AI sul colore ' + color.label + '.';
+        note.textContent = 'Anteprima non disponibile. Colore scelto: ' + color.label + '. Puoi chiedere comunque un consiglio AI.';
       }
       window.__whatIfCurrent = { item, color };
       if (aiBtn) aiBtn.hidden = false;
@@ -382,8 +432,6 @@
   }
 
 
-
-  /** Taglio UX Home: una decisione sopra, strumenti sotto. */
   function ensureHomeExtrasDrawer() {
     let drawer = $('homeExtrasDrawer');
     if (drawer) return drawer;
@@ -1059,11 +1107,13 @@
       .whatif-title { margin: 0 0 4px; font-size: 1rem; }
       .whatif-swatches { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
       .whatif-swatch {
-        width: 28px; height: 28px; border-radius: 50%; border: 2px solid color-mix(in srgb, #fff 40%, transparent);
+        width: 32px; height: 32px; border-radius: 50% !important; border: 2px solid #fff;
         box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 25%, transparent); cursor: pointer; padding: 0;
+        appearance: none; -webkit-appearance: none; flex: 0 0 auto;
       }
+      .whatif-swatch.is-active { box-shadow: 0 0 0 2px #1c1917; }
       .whatif-canvas {
-        display: block; width: 100%; max-width: 320px; margin: 8px 0; border-radius: 12px;
+        display: block; width: 100%; max-width: 320px; min-height: 120px; margin: 8px 0; border-radius: 12px;
         background: color-mix(in srgb, currentColor 6%, transparent);
       }
 

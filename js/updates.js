@@ -1,8 +1,15 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.20.17';
+  const VERSION = '4.20.19';
   const LOG = [
+    { v: '4.20.19', date: '11 dicembre 2026', items: [
+      'Fix saluto iniziale (card + testo; voce al primo tocco se il browser lo consente)',
+      'Fix What-if colore: carica foto da IndexedDB e anteprima più visibile'
+    ] },
+    { v: '4.20.18', date: '11 dicembre 2026', items: [
+      'Comandi vocali molto ampliati: navigazione, occasioni, outfit, capsule, memoria, tema, meteo, feedback'
+    ] },
     { v: '4.20.17', date: '11 dicembre 2026', items: [
       'Saluto in base all’orario e al nome (campo in Home)',
       'Ascolto vocale del saluto (🔊) e comandi «mi chiamo…» / «ascolta»'

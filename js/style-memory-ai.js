@@ -1016,11 +1016,31 @@ Preferenze memoria: ${JSON.stringify(prefsBrief() || {})}
     document.head.appendChild(style);
   }
 
+  function maybeSpeakGreetingOnce() {
+    // Autoplay spesso bloccato: prova una volta al giorno; se fallisce resta il testo.
+    try {
+      const key = 'stylista_greet_spoken_' + todayKey();
+      if (localStorage.getItem(key) === '1') return;
+      const line = ($('morningLine') || {}).textContent || localMorningLine();
+      if (!line || !window.speechSynthesis) return;
+      const u = new SpeechSynthesisUtterance(String(line).slice(0, 280));
+      u.lang = 'it-IT';
+      u.onend = () => { try { localStorage.setItem(key, '1'); } catch (e) {} };
+      u.onerror = () => {};
+      // su iOS richiede gesto: se bloccato non insiste
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(u);
+      // marca comunque dopo breve delay se non c’è errore esplicito
+      setTimeout(() => { try { localStorage.setItem(key, '1'); } catch (e) {} }, 800);
+    } catch (e) {}
+  }
+
   function boot() {
     injectStyles();
+    ensureMorningAgent();
+    refreshMorningAgent();
     ensureDailyAiBox();
     ensureStyleCheckCard();
-    // capsule card può arrivare dopo
     const tryCapsule = () => ensureCapsuleAiControls();
     tryCapsule();
     setTimeout(tryCapsule, 800);
@@ -1028,18 +1048,38 @@ Preferenze memoria: ${JSON.stringify(prefsBrief() || {})}
     setTimeout(ensureStyleCheckCard, 600);
     setTimeout(function(){
       try { window.StylistaMemoryUI && window.StylistaMemoryUI.restructureHomeLayout(); } catch(e){}
+      ensureMorningAgent();
+      refreshMorningAgent();
+      // prova saluto vocale (può essere bloccato dal browser)
+      maybeSpeakGreetingOnce();
     }, 700);
+    setTimeout(function(){
+      ensureMorningAgent();
+      refreshMorningAgent();
+    }, 1800);
 
     document.addEventListener('stylista:daily-rendered', () => {
       ensureDailyAiBox();
+      refreshMorningAgent();
     });
     document.addEventListener('wardrobe:navigate', (e) => {
       if (e.detail && e.detail.screen === 'home') {
         ensureDailyAiBox();
         ensureCapsuleAiControls();
         ensureStyleCheckCard();
+        ensureMorningAgent();
+        refreshMorningAgent();
       }
     });
+    // primo tap in pagina: se autoplay era bloccato, offri ascolto silenzioso solo se non ancora parlato
+    document.addEventListener('pointerdown', function once() {
+      document.removeEventListener('pointerdown', once);
+      try {
+        const key = 'stylista_greet_spoken_' + todayKey();
+        if (localStorage.getItem(key) === '1') return;
+        maybeSpeakGreetingOnce();
+      } catch (e) {}
+    }, { passive: true });
   }
 
   if (document.readyState === 'loading') {

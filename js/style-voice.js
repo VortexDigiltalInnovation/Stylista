@@ -133,112 +133,65 @@
     const t = normalize(transcript);
     if (!t) return false;
 
-    // Navigazione
-    if (/\b(home|oggi|inizio|mattina)\b/.test(t) || t === 'vai a oggi') {
-      go('home'); toast('Home'); return true;
+    const click = (id) => { const el = $(id); if (el) { el.click(); return true; } return false; };
+    const after = (ms, fn) => setTimeout(fn, ms);
+
+    // —— Navigazione ——
+    if (/\b(home|oggi|inizio|schermata iniziale|torna (a )?casa|pagina (di )?oggi)\b/.test(t) || t === 'vai a oggi') {
+      go('home'); toast('Oggi'); return true;
     }
-    if (/\b(armadio|guardaroba|capi)\b/.test(t)) {
+    if (/\b(armadio|guardaroba|i miei capi|vedi (i )?capi|wardrobe)\b/.test(t)) {
       go('wardrobe'); toast('Guardaroba'); return true;
     }
-    if (/\b(profilo|preferenze|chi sono)\b/.test(t)) {
+    if (/\b(profilo|il mio profilo|preferenze profilo|chi sono)\b/.test(t)) {
       go('profile'); toast('Profilo'); return true;
     }
-    if (/\b(prova|fitting|specchio)\b/.test(t)) {
+    if (/\b(prova|camerino|fitting|specchio|prova su di me schermo)\b/.test(t)) {
       go('fitting'); toast('Prova'); return true;
     }
-    if (/\b(trucco|makeup)\b/.test(t)) {
+    if (/\b(trucco|makeup|make up|cosmetici)\b/.test(t)) {
       go('makeup'); toast('Trucco'); return true;
     }
-    if (/\b(impostazioni|settings)\b/.test(t)) {
+    if (/\b(impostazioni|settings|configurazione|api key|chiavi ai)\b/.test(t)) {
       go('settings'); toast('Impostazioni'); return true;
     }
-
-    // Outfit del giorno
-    if (/(cosa mi metto|outfit del giorno|look di oggi|che mi metto|cosa indosso)/.test(t)) {
+    if (/\b(acquisti|shopping|prima di comprare|valuta acquisto)\b/.test(t)) {
+      go('shopping'); toast('Shopping'); return true;
+    }
+    if (/\b(outfit salvati|look salvati|i miei outfit|preferiti outfit)\b/.test(t)) {
       go('home');
-      setTimeout(() => {
-        scrollToId('dailyOutfitCard');
-        const shuffle = $('dailyOutfitShuffle');
-        // se chiede di rigenerare esplicitamente
-        if (/(rigenera|un altro|altra proposta|cambia look|nuovo outfit)/.test(t) && shuffle) shuffle.click();
-      }, 200);
-      toast('Outfit del giorno');
+      after(200, () => {
+        const el = $('savedHomeSection') || document.querySelector('[data-route="saved"]');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        else go('wardrobe');
+      });
+      toast('Outfit salvati');
       return true;
     }
-    if (/(rigenera|un altro look|altra proposta|cambia outfit|shuffle)/.test(t)) {
-      go('home');
-      setTimeout(() => { const b = $('dailyOutfitShuffle'); if (b) b.click(); }, 150);
-      toast('Nuova proposta');
-      return true;
-    }
-    if (/(salva outfit|salva il look|salva questo)/.test(t)) {
-      const b = $('dailyOutfitSave');
-      if (b) { b.click(); toast('Salvataggio outfit'); return true; }
+    if (/\b(aggiornamenti|novita|changelog)\b/.test(t)) {
+      go('updates'); toast('Aggiornamenti'); return true;
     }
 
-    // Capsule
-    if (/\bcapsule\b/.test(t) || /capsule della settimana|mini armadio|settimana tipo/.test(t)) {
+    // —— Tema ——
+    if (/(tema (scuro|chiaro)|modalita (scura|chiara)|dark mode|light mode|cambia tema|inverti tema)/.test(t)) {
+      if (click('themeToggleBtn')) { toast('Tema'); return true; }
+    }
+
+    // —— Meteo ——
+    if (/(aggiorna meteo|meteo|che tempo fa|temperatura)/.test(t)) {
       go('home');
-      setTimeout(() => {
-        scrollToId('memoryCapsuleCard');
-        if (/(rigenera|un altra|nuova)/.test(t)) {
-          const b = $('memoryCapsuleRefresh');
-          if (b) b.click();
+      after(150, () => {
+        if (!click('homeWeatherRefresh') && window.stylistaRefreshWeather) {
+          try { window.stylistaRefreshWeather(); } catch (e) {}
         }
-      }, 200);
-      toast('Capsule');
-      return true;
-    }
-    if (/(condividi capsule|esporta capsule)/.test(t)) {
-      go('home');
-      setTimeout(() => {
-        scrollToId('memoryCapsuleCard');
-        const b = /esporta/.test(t) ? $('memoryCapsuleExport') : $('memoryCapsuleShare');
-        if (b) b.click();
-      }, 250);
+        scrollToId('homeWeatherBox');
+      });
+      toast('Meteo');
       return true;
     }
 
-    // Indossa di più
-    if (/(indossa di piu|capi dimenticati|riscoprire|sottoutilizz)/.test(t)) {
-      go('home');
-      setTimeout(() => scrollToId('memoryUnderusedCard'), 200);
-      toast('Indossa di più');
-      return true;
-    }
-
-    // Style check
-    if (/(style check|controlla il look|analizza (il )?look|come sto|check stil)/.test(t)) {
-      go('home');
-      setTimeout(() => scrollToId('memoryStyleCheckCard'), 200);
-      toast('Style check');
-      return true;
-    }
-
-    // Approfondisci AI
-    if (/(approfondisci|perche questo look|spiega (l )?outfit)/.test(t)) {
-      go('home');
-      setTimeout(() => {
-        const b = $('dailyAiEnhanceBtn');
-        if (b) b.click();
-        else scrollToId('dailyOutfitCard');
-      }, 200);
-      toast('Approfondimento');
-      return true;
-    }
-
-    // Frase del mattino AI
-    if (/(frase del mattino|frase ai|consiglio vocale)/.test(t)) {
-      go('home');
-      setTimeout(() => {
-        const b = $('morningAiLineBtn');
-        if (b) b.click();
-      }, 200);
-      return true;
-    }
-
-    // Nome utente
-    const nameMatch = t.match(/(?:mi chiamo|il mio nome e|sono)\s+([a-zàèéìòù]{2,20})/);
+    // —— Saluto / nome / ascolto ——
+    const nameMatch = t.match(/(?:mi chiamo|il mio nome e|sono|chiamami)\s+([a-zàèéìòù]{2,24})/);
     if (nameMatch && window.StylistaMemoryAI && window.StylistaMemoryAI.setUserName) {
       const n = nameMatch[1];
       const pretty = n.charAt(0).toUpperCase() + n.slice(1);
@@ -247,30 +200,259 @@
       try { window.StylistaMemoryAI.refreshMorningAgent(); } catch (e) {}
       toast('Ciao, ' + pretty);
       if (window.StylistaMemoryAI.speakText) {
-        window.StylistaMemoryAI.speakText('Ciao, ' + pretty + '. Benvenuta in Stylista.');
+        window.StylistaMemoryAI.speakText('Ciao, ' + pretty + '.');
+      }
+      return true;
+    }
+    if (/(ascolta|leggi (il )?(saluto|consiglio|messaggio)|parla|ripeti|dimmi il saluto)/.test(t)) {
+      go('home');
+      after(200, () => {
+        const line = (document.getElementById('morningLine') || {}).textContent;
+        if (window.StylistaMemoryAI && window.StylistaMemoryAI.speakText) {
+          window.StylistaMemoryAI.speakText(line || localFallbackGreet());
+        }
+      });
+      return true;
+    }
+    if (/(frase (del )?mattino|frase ai|consiglio vocale|rinnova (il )?saluto)/.test(t)) {
+      go('home');
+      after(200, () => { click('morningAiLineBtn'); });
+      return true;
+    }
+
+    // —— Outfit del giorno ——
+    if (/(cosa mi metto|che mi metto|che indosso|outfit del giorno|look di oggi|consiglio (di )?oggi|cosa indosso|vestimi|preparami un look)/.test(t)) {
+      go('home');
+      after(200, () => {
+        scrollToId('dailyOutfitCard');
+        if (/(rigenera|un altro|altra|cambia|nuovo)/.test(t)) click('dailyOutfitShuffle');
+      });
+      toast('Outfit del giorno');
+      return true;
+    }
+    if (/(rigenera|un altro look|altra proposta|cambia (look|outfit)|shuffle|nuovo outfit|riprova)/.test(t)) {
+      go('home');
+      after(150, () => { click('dailyOutfitShuffle'); scrollToId('dailyOutfitCard'); });
+      toast('Nuova proposta');
+      return true;
+    }
+    if (/(salva (l )?outfit|salva (il )?look|salva questo|metti nei salvati)/.test(t)) {
+      go('home');
+      after(150, () => {
+        if (click('dailyOutfitSave')) toast('Salvataggio…');
+        else toast('Salva non disponibile');
+      });
+      return true;
+    }
+    if (/(prova (su di me|questo look|l outfit)|try on|indossa virtuale)/.test(t)) {
+      go('home');
+      after(200, () => {
+        if (click('dailyTryOn')) toast('Prova su di me');
+        else { go('fitting'); toast('Apro Prova'); }
+      });
+      return true;
+    }
+    if (/(approfondisci|perche questo look|spiega (l )?outfit|spiegami il look|dettagli (del )?look)/.test(t)) {
+      go('home');
+      after(200, () => {
+        if (!click('dailyAiEnhanceBtn')) scrollToId('dailyOutfitCard');
+      });
+      toast('Approfondimento');
+      return true;
+    }
+    if (/(vedi (l )?outfit|mostra (l )?outfit|scorri (all )?outfit)/.test(t)) {
+      go('home');
+      after(150, () => {
+        if (!click('morningGoDaily')) scrollToId('dailyOutfitCard');
+      });
+      return true;
+    }
+
+    // —— Eventi / occasione (chip se presenti) ——
+    if (/(modalita|occasione|evento)\s*(auto|automatica)?/.test(t) || t === 'auto') {
+      after(100, () => {
+        const b = document.querySelector('#eventChips [data-event="auto"], #eventChips button');
+        if (b) b.click();
+      });
+      toast('Evento auto');
+      return true;
+    }
+    const eventMap = [
+      [/lavoro|ufficio|business/, 'lavoro'],
+      [/sera|serata|evening/, 'sera'],
+      [/giorno|daytime|diurno/, 'giorno'],
+      [/casual|informale/, 'casual'],
+      [/sport|palestra|running/, 'sport'],
+      [/cerimonia|elegante|formal/, 'cerimonia']
+    ];
+    for (const [re, key] of eventMap) {
+      if (re.test(t) && /(occasione|evento|modalita|per |look|outfit|mettimi|voglio)/.test(t) || (re.test(t) && t.split(' ').length <= 3 && /lavoro|sera|casual|sport|cerimonia|giorno/.test(t))) {
+        go('home');
+        after(200, () => {
+          const b = document.querySelector('#eventChips [data-event="' + key + '"]');
+          if (b) b.click();
+          else {
+            // prova testo chip
+            document.querySelectorAll('#eventChips button, #eventChips .event-chip').forEach(ch => {
+              if (normalize(ch.textContent).indexOf(key) >= 0) ch.click();
+            });
+          }
+          scrollToId('dailyOutfitCard');
+        });
+        toast('Occasione: ' + key);
+        return true;
+      }
+    }
+
+    // —— Capsule ——
+    if (/\bcapsule\b/.test(t) || /capsule (della )?settimana|mini armadio|settimana tipo|wardrobe capsule/.test(t)) {
+      go('home');
+      after(200, () => {
+        const drawer = $('homeExtrasDrawer');
+        if (drawer && !drawer.open) drawer.open = true;
+        scrollToId('memoryCapsuleCard');
+        if (/(rigenera|nuova|un altra|cambia)/.test(t)) click('memoryCapsuleRefresh');
+      });
+      toast('Capsule');
+      return true;
+    }
+    if (/(salva (la )?capsule|capsule (come )?outfit)/.test(t)) {
+      go('home');
+      after(250, () => {
+        const drawer = $('homeExtrasDrawer');
+        if (drawer) drawer.open = true;
+        click('memoryCapsuleSave');
+      });
+      return true;
+    }
+    if (/(condividi (la )?capsule)/.test(t)) {
+      go('home');
+      after(250, () => {
+        const drawer = $('homeExtrasDrawer');
+        if (drawer) drawer.open = true;
+        click('memoryCapsuleShare');
+      });
+      return true;
+    }
+    if (/(esporta (la )?capsule)/.test(t)) {
+      go('home');
+      after(250, () => {
+        const drawer = $('homeExtrasDrawer');
+        if (drawer) drawer.open = true;
+        click('memoryCapsuleExport');
+      });
+      return true;
+    }
+    if (/(piano (ai )?della settimana|piano capsule|settimana ai)/.test(t)) {
+      go('home');
+      after(250, () => {
+        const drawer = $('homeExtrasDrawer');
+        if (drawer) drawer.open = true;
+        click('capsuleAiBtn');
+      });
+      return true;
+    }
+
+    // —— Indossa di più / memoria ——
+    if (/(indossa di piu|capi dimenticati|riscoprire|sottoutilizz|capi poco usati)/.test(t)) {
+      go('home');
+      after(200, () => {
+        const drawer = $('homeExtrasDrawer');
+        if (drawer) drawer.open = true;
+        scrollToId('memoryUnderusedCard');
+      });
+      toast('Indossa di più');
+      return true;
+    }
+    if (/(cosa ha imparato|insights|le mie preferenze|memoria stilistica)/.test(t)) {
+      go('profile');
+      after(250, () => scrollToId('memoryInsightsCard'));
+      toast('Insights');
+      return true;
+    }
+    if (/(sintesi ai|riassunto preferenze|ritratto di stile)/.test(t)) {
+      go('profile');
+      after(300, () => { click('memoryInsightsAiBtn'); scrollToId('memoryInsightsCard'); });
+      return true;
+    }
+
+    // —— Style check ——
+    if (/(style check|controlla (il )?look|analizza (il )?look|come sto|check stil|valuta (questa )?foto)/.test(t)) {
+      go('home');
+      after(200, () => {
+        const drawer = $('homeExtrasDrawer');
+        if (drawer) drawer.open = true;
+        scrollToId('memoryStyleCheckCard');
+      });
+      toast('Style check');
+      return true;
+    }
+
+    // —— Guardaroba azioni ——
+    if (/(aggiungi (un )?capo|nuovo capo|inserisci capo|fotografa capo)/.test(t)) {
+      go('wardrobe');
+      after(250, () => {
+        if (!click('addItemFab') && !click('addItemBtn') && !click('openAddSheet')) {
+          const fab = document.querySelector('[data-action="add-item"], .add-fab, #addSheetOpen');
+          if (fab) fab.click();
+        }
+      });
+      toast('Aggiungi capo');
+      return true;
+    }
+    if (/(cerca (nell )?armadio|cerca capi)/.test(t)) {
+      go('wardrobe');
+      after(200, () => {
+        const input = $('wardrobeSearch') || document.querySelector('#wardrobeSearch, input[type="search"]');
+        if (input) { input.focus(); toast('Scrivi nella ricerca'); }
+      });
+      return true;
+    }
+
+    // —— Feedback rapido sull’ultimo outfit (se possibile) ——
+    if (/(mi piace|like|cuore|bello questo)/.test(t)) {
+      const like = document.querySelector('.memory-fb-like:not(.on)');
+      if (like) { like.click(); toast('Like'); return true; }
+    }
+    if (/(non mi piace|dislike|non mi convince)/.test(t)) {
+      const d = document.querySelector('.memory-fb-dislike:not(.on)');
+      if (d) { d.click(); toast('Dislike'); return true; }
+    }
+    if (/(indossato|l ho messo|oggi l ho indossato)/.test(t)) {
+      const w = document.querySelector('.memory-fb-worn:not(.on)');
+      if (w) { w.click(); toast('Indossato'); return true; }
+    }
+
+    // —— Altro per oggi (drawer) ——
+    if (/(altro per oggi|mostra (gli )?strumenti|apri strumenti)/.test(t)) {
+      go('home');
+      after(150, () => {
+        const drawer = $('homeExtrasDrawer');
+        if (drawer) drawer.open = true;
+      });
+      return true;
+    }
+    if (/(chiudi strumenti|nascondi strumenti)/.test(t)) {
+      const drawer = $('homeExtrasDrawer');
+      if (drawer) drawer.open = false;
+      return true;
+    }
+
+    // —— Aiuto ——
+    if (/(aiuto|cosa posso dire|comandi vocali|help|lista comandi)/.test(t)) {
+      showHint('Esempi: mi chiamo Sara · cosa mi metto · look lavoro · rigenera · salva outfit · capsule · indossa di più · style check · profilo · armadio · ascolta · meteo · tema scuro');
+      if (window.StylistaMemoryAI && window.StylistaMemoryAI.speakText) {
+        window.StylistaMemoryAI.speakText('Puoi dire: cosa mi metto, rigenera, capsule, profilo, armadio, ascolta, o mi chiamo seguito dal nome.');
       }
       return true;
     }
 
-    // Ascolta saluto
-    if (/(ascolta|leggi (il )?saluto|parla|ripeti)/.test(t)) {
-      go('home');
-      setTimeout(() => {
-        const line = (document.getElementById('morningLine') || {}).textContent;
-        if (window.StylistaMemoryAI && window.StylistaMemoryAI.speakText) {
-          window.StylistaMemoryAI.speakText(line || 'Buongiorno.');
-        }
-      }, 200);
-      return true;
-    }
-
-    // Aiuto
-    if (/(aiuto|cosa posso dire|comandi vocali|help)/.test(t)) {
-      showHint('Prova: «mi chiamo Anna», «ascolta», «cosa mi metto», «rigenera», «capsule», «style check»');
-      return true;
-    }
-
     return false;
+  }
+
+  function localFallbackGreet() {
+    const h = new Date().getHours();
+    return h < 12 ? 'Buongiorno.' : h < 18 ? 'Buon pomeriggio.' : 'Buonasera.';
   }
 
   function stopListen() {
@@ -289,7 +471,7 @@
       recognition = new SpeechRecognition();
       recognition.lang = 'it-IT';
       recognition.interimResults = false;
-      recognition.maxAlternatives = 3;
+      recognition.maxAlternatives = 5;
       recognition.continuous = false;
 
       recognition.onstart = () => {
