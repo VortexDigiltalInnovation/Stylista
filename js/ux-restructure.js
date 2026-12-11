@@ -221,3 +221,16 @@
   }
   compact(20);
 })();
+
+/* 4.17.0: il campo file apre la galleria; la fotocamera ha un pulsante suo */
+(function () {
+  ['shoppingPhoto', 'manualPhoto'].forEach(function (id) {
+    var input = document.getElementById(id); if (!input) return;
+    var cam = document.createElement('button'); cam.type = 'button'; cam.className = 'secondary photo-camera'; cam.textContent = 'Scatta una foto';
+    cam.addEventListener('click', function () {
+      input.setAttribute('capture', 'environment'); input.click();
+      setTimeout(function () { input.removeAttribute('capture'); }, 500);
+    });
+    input.after(cam);
+  });
+})();

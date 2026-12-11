@@ -1,8 +1,10 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.16.0';
+  const VERSION = '4.18.0';
   const LOG = [
+    { v: '4.18.0', date: '11 dicembre 2026', items: ['Chiudi non copre più i campi'] },
+    { v: '4.17.0', date: '11 dicembre 2026', items: ['Foto dalla galleria o dalla fotocamera', 'Pulsante Aggiungi capi con testo'] },
     { v: '4.16.0', date: '11 dicembre 2026', items: ['Il pannello + si chiude cambiando schermata e Chiudi resta visibile'] },
     { v: '4.15.0', date: '10 dicembre 2026', items: ['Profilo: la scelta bloccata appare come testo'] },
     { v: '4.14.0', date: '10 dicembre 2026', items: ['Prova: più spazio alla foto', 'Filtri senza categoria doppia'] },
