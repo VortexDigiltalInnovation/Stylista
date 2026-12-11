@@ -124,7 +124,7 @@
 
   /* ---------- 5. Armadio: filtri rapidi, strumenti di aggiunta comprimibili ---------- */
   function initWardrobe() {
-    var panel = $('panel-wardrobe'), sel = $('filterCategorySelect'), hub = $('addHub'); if (!panel) return;
+    var panel = $('panel-wardrobe'), sel = $('filterCategorySelect'); if (!panel) return;
     if (sel && !$('wdChips')) {
       var chips = document.createElement('div'); chips.className = 'wd-chips'; chips.id = 'wdChips'; chips.setAttribute('role', 'group'); chips.setAttribute('aria-label', 'Filtra per categoria');
       Array.prototype.forEach.call(sel.options, function (o) {
@@ -137,15 +137,6 @@
       var mark = function () { chips.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.dataset.val === sel.value); }); };
       chips.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; sel.value = b.dataset.val; sel.dispatchEvent(new Event('change', { bubbles: true })); sel.dispatchEvent(new Event('input', { bubbles: true })); mark(); });
       sel.addEventListener('change', mark); mark();
-    }
-    if (hub) {
-      var title = hub.querySelector('h2, h3'); if (!title) return;
-      var n = 0; try { n = (JSON.parse(localStorage.getItem('wardrobe_mvp_wardrobe_meta') || '[]') || []).length; } catch (e) {}
-      title.classList.add('ux-toggle'); title.setAttribute('role', 'button'); title.tabIndex = 0;
-      var set = function (open) { hub.classList.toggle('ux-collapsed', !open); title.setAttribute('aria-expanded', open ? 'true' : 'false'); };
-      title.addEventListener('click', function () { set(hub.classList.contains('ux-collapsed')); });
-      title.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); title.click(); } });
-      set(n === 0);
     }
   }
 

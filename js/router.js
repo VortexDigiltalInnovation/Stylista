@@ -27,7 +27,7 @@
     go(link.dataset.route||link.dataset.tab);
   },true);
   window.addEventListener('hashchange',()=>go(location.hash.slice(1)||'home',false));
-  window.addEventListener('popstate',()=>go(location.hash.slice(1)||'home',false));
+  window.addEventListener('popstate',()=>{const s=String(location.hash.slice(1)||'home').replace(/^panel-/,'');if(s===document.body.dataset.screen)return;go(s,false);});
   window.addEventListener('error',e=>{const warning=document.getElementById('appFunctionWarning');if(warning){warning.hidden=false;const d=document.getElementById('appWarnDetail');if(d&&e&&e.message)d.textContent='Dettaglio: '+String(e.message).slice(0,140)+(e.filename?' ('+String(e.filename).split('/').pop().split('?')[0]+':'+e.lineno+')':'');}});
   window.addEventListener('unhandledrejection',()=>{const warning=document.getElementById('appFunctionWarning');if(warning)warning.hidden=false;});
   go(location.hash.slice(1)||'home',false);

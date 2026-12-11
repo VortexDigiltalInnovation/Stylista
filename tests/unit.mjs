@@ -56,3 +56,9 @@ test('proxy: errore del fornitore diventa 502 e non consuma quota', async () => 
     assert.equal(r.status, 502); assert.equal((await r.json()).usage.used, 0);
   } finally { globalThis.fetch = old; }
 });
+test('index.html usa una sola versione', () => {
+  const html = read('index.html');
+  const vs = new Set([...html.matchAll(/\?v=(\d+\.\d+\.\d+)/g)].map(m => m[1]));
+  assert.deepEqual([...vs], [version]);
+  assert.ok(html.includes('Versione ' + version));
+});

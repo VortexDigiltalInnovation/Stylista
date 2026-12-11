@@ -37,11 +37,6 @@
 .wd-chips{display:flex;gap:6px;overflow-x:auto;padding:4px 0 10px;scrollbar-width:none}.wd-chips::-webkit-scrollbar{display:none}
 .wd-chips button{flex:0 0 auto;padding:8px 12px;min-height:36px;font:500 .72rem 'Jost',sans-serif;letter-spacing:.06em;text-transform:uppercase;background:transparent;color:inherit;border:1px solid var(--border);border-radius:999px;cursor:pointer}
 .wd-chips button.on{background:var(--text);color:var(--surface);border-color:var(--text)}
-.add-hub .ux-toggle{cursor:pointer;display:flex;justify-content:space-between;align-items:center;min-height:44px}
-.add-hub .ux-toggle::after{content:'–';font-size:1.2rem}
-.add-hub.ux-collapsed .ux-toggle::after{content:'+ Aggiungi'}
-.add-hub.ux-collapsed .ux-toggle::after{font:500 .72rem 'Jost',sans-serif;letter-spacing:.08em;text-transform:uppercase}
-.add-hub.ux-collapsed>*:not(:first-child){display:none!important}
 .item-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .item-more{margin-top:8px}.item-more>summary{cursor:pointer;font-size:.8rem;min-height:36px;color:var(--gold)}
 .item-more .card-actions{margin-top:10px}
@@ -900,18 +895,6 @@ html body #dailyOutfitCard #eventChips{display:flex!important;flex-wrap:nowrap!i
 html body #dailyOutfitBody .daily-piece.with-photo{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:6px}
 html body #dailyOutfitBody .daily-piece img.dp-img{width:100%!important;height:auto!important;max-width:none!important;max-height:none!important;aspect-ratio:4/5;object-fit:cover}
 
-/* 4.12.0: Guardaroba, griglia subito e foglio "+" */
-#panel-wardrobe #addHub,#addVeil{display:none!important}
-#panel-wardrobe.adding #addVeil{display:block!important;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000}
-#panel-wardrobe.adding #addHub{display:block!important;position:fixed;left:0;right:0;bottom:0;margin:0;max-height:85dvh;overflow-y:auto;overscroll-behavior:contain;z-index:1001;border-radius:20px 20px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
-#addClose{float:right}
-html body #panel-wardrobe #addFab{position:fixed;right:16px;bottom:calc(80px + env(safe-area-inset-bottom,0px));width:56px;height:56px;border-radius:50%;padding:0;font-size:30px;line-height:1;background:#cdae6f;color:#14110f;border:0;box-shadow:0 6px 18px rgba(0,0,0,.3);z-index:900}
-#panel-wardrobe{padding-bottom:72px}
-html body #panel-wardrobe{animation:none!important;transform:none!important;filter:none!important;contain:none!important;will-change:auto!important}
-#addHub>h2{pointer-events:none}#addHub>h2::after{display:none!important}
-html body #panel-wardrobe.adding #addVeil{z-index:10000!important}
-html body #panel-wardrobe.adding #addHub{z-index:10001!important}
-html body #panel-wardrobe #addFab{border-radius:50%!important}
 
 /* 4.13.0: ricerca e filtri su una riga */
 html body #panel-wardrobe .compact-filters{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;align-content:start;align-items:center}
@@ -927,14 +910,41 @@ body[data-screen="fitting"] #panel-fitting{padding-top:env(safe-area-inset-top,0
 html body #panel-fitting #stSubtitle{display:none!important}
 #personaHost.persona-locked select,#personaHost.persona-locked .choice-row{display:none!important}
 #personaValue{font-weight:600;margin:4px 0}
-html body #panel-wardrobe #addHub>#addClose{position:sticky;top:0;z-index:5;background:var(--surface,#fffdf9)}
-html body #panel-wardrobe.adding #addHub.card.add-hub{max-height:85vh!important;max-height:85dvh!important;overflow-y:auto!important;top:auto!important}
 .tutor-root{z-index:12003}
 
-html body #panel-wardrobe #addFab{width:auto!important;border-radius:28px!important;padding:0 20px!important;font-size:1rem!important;font-weight:600}
 .photo-camera{display:block;min-height:44px;margin-top:8px}
 
-/* 4.18.0: Chiudi in una barra propria, senza coprire i campi */
-html body #panel-wardrobe.adding #addHub.card.add-hub{padding-top:0!important}
-#addBar{position:sticky;top:0;z-index:5;display:flex;justify-content:flex-end;padding:8px 0;background:var(--surface,#fffdf9)}
-html body #panel-wardrobe #addHub #addClose{position:static;float:none;margin:0;min-height:44px}
+/* ===== Guardaroba · foglio «Aggiungi capi» (unica sezione dalla 4.19.0) ===== */
+#panel-wardrobe{padding-bottom:72px}
+html body #panel-wardrobe{animation:none!important;transform:none!important;filter:none!important;contain:none!important;will-change:auto!important}
+html body #panel-wardrobe #addHub,#addVeil{display:none!important}
+html body #panel-wardrobe.adding #addVeil{display:block!important;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10000}
+html body #panel-wardrobe.adding #addHub.card.add-hub{display:block!important;position:fixed;left:0;right:0;top:auto!important;bottom:0;margin:0!important;max-height:85dvh!important;overflow-y:auto!important;overscroll-behavior:contain;z-index:10001;border-radius:20px 20px 0 0!important;padding:0 16px calc(12px + env(safe-area-inset-bottom,0px))!important;transition:transform .22s ease}
+#addHub>h2{pointer-events:none;margin:0 0 4px!important;padding:0!important;border:0!important}#addHub>h2::after{display:none!important}
+#addBar{position:sticky;top:0;z-index:5;display:flex;justify-content:flex-end;align-items:center;padding:16px 0 6px;margin:0 -16px;padding-left:16px;padding-right:16px;background:var(--surface,#fffdf9);touch-action:none}
+.add-grab{position:absolute;top:7px;left:50%;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:var(--hair,rgba(120,110,95,.35))}
+html body #panel-wardrobe #addHub #addClose{position:static;float:none;margin:0;min-height:40px}
+html body #panel-wardrobe #addFab{position:fixed;right:16px;bottom:calc(80px + env(safe-area-inset-bottom,0px));height:56px;width:auto;padding:0 20px;border-radius:28px!important;font-size:1rem;font-weight:600;line-height:1;background:#cdae6f;color:#14110f;border:0;box-shadow:0 6px 18px rgba(0,0,0,.3);z-index:900}
+/* metodi a pillole */
+#addHub .add-tiles{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0 12px}
+#addHub .add-tiles::-webkit-scrollbar{display:none}
+#addHub .add-tile{min-width:0;flex-direction:row;justify-content:center;align-items:center;gap:6px;min-height:40px;padding:6px 12px;border-radius:999px;border-width:1px;white-space:nowrap}
+#addHub .add-tile .at-icon{margin:0}#addHub .add-tile .at-icon svg{width:18px;height:18px}
+#addHub .add-tile strong{font-size:.82rem}#addHub .add-tile small{display:none}
+/* galleria / fotocamera e miniature */
+#addHub input.add-native{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;overflow:hidden;pointer-events:none;padding:0!important;border:0!important}
+#addHub label[for="wardrobePhotosInput"]{display:none!important}
+.add-pick{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 8px}
+.add-pick button{margin:0;min-height:48px}
+.add-thumbs-row{display:flex;gap:6px;overflow-x:auto;padding:2px 0;scrollbar-width:none}
+.add-thumbs-row img{flex:0 0 auto;width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid var(--hair,rgba(120,110,95,.3))}
+.add-more{flex:0 0 auto;display:grid;place-items:center;width:56px;height:56px;border-radius:8px;background:var(--surface-2);font-size:.8rem}
+.add-count{margin:4px 0 6px;font-size:.82rem;color:var(--muted)}
+.add-clear{all:unset;cursor:pointer;color:var(--gold);text-decoration:underline;font-size:.82rem}
+/* azione fissa in fondo */
+.add-foot{position:sticky;bottom:0;z-index:4;margin:10px -16px 0;padding:10px 16px;background:var(--surface,#fffdf9);border-top:1px solid var(--hair,rgba(120,110,95,.25))}
+.add-actions{display:flex;gap:8px}
+.add-actions>button{flex:1;margin:0!important}
+.add-actions>button[hidden]{display:none}
+.add-actions>button.is-empty{opacity:.45}
+.add-foot .status{margin:8px 0 0;max-height:7em;overflow-y:auto}
