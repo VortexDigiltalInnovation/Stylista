@@ -106,6 +106,9 @@
       if (migrated) {
         persistWardrobeMeta();
       }
+      try {
+        if (window.StylistaMemory) window.StylistaMemory.hydrateWardrobe(state.wardrobe);
+      } catch (e) {}
     }
     function getFilteredWardrobe() {
       const minScore = Number(state.filters.minFitScore);
