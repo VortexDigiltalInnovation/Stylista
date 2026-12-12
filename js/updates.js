@@ -1,8 +1,12 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.20.28';
+  const VERSION = '4.20.29';
   const LOG = [
+    { v: '4.20.29', date: '12 dicembre 2026', items: [
+      'Barba: le labbra restano quelle della tua foto',
+      'La nota sotto i pulsanti non viene più tagliata'
+    ] },
     { v: '4.20.28', date: '12 dicembre 2026', items: [
       'Taglio e barba si applicano uno alla volta: il taglio non aggiunge più la barba',
       'Il viso resta quello della tua foto: dall\u2019AI entrano solo capelli o barba'

@@ -757,6 +757,19 @@
     return c;
   }
   function cut(img, mask) { const c = newCanvas(mask.width, mask.height), x = c.getContext('2d'); x.drawImage(img, 0, 0); x.globalCompositeOperation = 'destination-in'; x.drawImage(mask, 0, 0); return c; }
+  // Tiene dell'immagine AI solo dove cambia davvero (i peli), non la pelle lisciata attorno
+  function onlyChanged(ai, orig, fw) {
+    const W = orig.width, H = orig.height;
+    const soft = img => { const c = newCanvas(W, H), x = c.getContext('2d', { willReadFrequently: true }); x.filter = 'blur(' + Math.max(1, fw * 0.008).toFixed(1) + 'px)'; x.drawImage(img, 0, 0); return x.getImageData(0, 0, W, H).data; };
+    const a = soft(ai), b = soft(orig), m = newCanvas(W, H), mx = m.getContext('2d'), id = mx.createImageData(W, H);
+    for (let i = 0; i < a.length; i += 4) {
+      const d = Math.abs(a[i] - b[i]) * 0.3 + Math.abs(a[i + 1] - b[i + 1]) * 0.59 + Math.abs(a[i + 2] - b[i + 2]) * 0.11;
+      id.data[i + 3] = clamp((d - 16) / 24, 0, 1) * 255;
+    }
+    mx.putImageData(id, 0, 0);
+    const grown = newCanvas(W, H), gx = grown.getContext('2d'); gx.filter = 'blur(' + Math.max(1, fw * 0.008).toFixed(1) + 'px)'; gx.drawImage(m, 0, 0); gx.drawImage(m, 0, 0);
+    return cut(ai, grown);
+  }
   async function keepIdentity(file, base, beardPreset) {
     const ai = await fileToCanvas(file, MAX_BIG);
     const det = await E.detect(ai, status), aiPts = E.toPixels(det.landmarks, ai.width, ai.height);
@@ -771,7 +784,14 @@
       const drop = fw * (/long|chest/i.test(beardPreset.en || '') ? 1.1 : 0.22);
       const top = [132, 207, 64, 2, 294, 427, 361].map(i => P[i]);
       const jaw = [288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58].map(i => ({ x: cx + (P[i].x - cx) * 1.02, y: P[i].y + drop * Math.max(0, 1 - Math.abs(P[i].x - cx) / (fw * 0.75)) }));
-      o.drawImage(cut(warped, featherPoly(W, H, top.concat(jaw), fw * 0.022)), 0, 0);
+      const area = cut(warped, featherPoly(W, H, top.concat(jaw), fw * 0.022));
+      // per la rasatura si prende tutta la zona: la differenza con la barba corta è troppo lieve
+      o.drawImage(/clean-shaven/i.test(beardPreset.en || '') ? area : cut(onlyChanged(warped, base.src, fw), area), 0, 0);
+      // la bocca resta quella originale; il bordo alto è un po' abbassato perché i baffi possano coprirlo
+      const my = (P[13].y + P[14].y) / 2;
+      const lips = [61, 185, 40, 39, 37, 0, 267, 269, 270, 409, 291].map(i => ({ x: P[i].x, y: P[i].y + (my - P[i].y) * 0.25 }))
+        .concat([375, 321, 405, 314, 17, 84, 181, 91, 146].map(i => P[i]));
+      o.drawImage(cut(base.src, featherPoly(W, H, lips, fw * 0.008)), 0, 0);
       return out;
     }
     // capelli: dall'AI solo l'area intorno alla testa, poi si rimette il viso originale
@@ -1178,7 +1198,8 @@
     }
     actions.appendChild(ok);
     if (H.selectedId || H.beardId || H.mode === 'tinta' || preview) box.appendChild(actions);
-    box.appendChild(el('p', 'sub', (H.gender === 'm' ? 'Taglio e barba si applicano uno alla volta: accetta il primo, poi scegli il secondo. ' : '') + 'La tinta locale è solo anteprima.'));
+    const note = el('p', 'sub', (H.gender === 'm' ? 'Taglio e barba si applicano uno alla volta: accetta il primo, poi scegli il secondo. ' : '') + 'La tinta locale è solo anteprima.'); note.style.cssText = 'white-space:normal;overflow:visible;flex:none;width:100%';
+    box.appendChild(note);
   }
 
   const isNewLook = id => { const l = E.LOOKS.find(x => x.id === id); return !!(l && l.isNew); };
