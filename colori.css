@@ -1,0 +1,64 @@
+/* Tema «colori»: ispirato al prototipo interattivo. Caricato per ultimo: toglierlo da index.html ripristina il vecchio stile. */
+:root{
+  --bg:#f8f6f1; --surface:#ffffff; --surface-2:#efece6; --text:#1e1c1a; --muted:#6e685f;
+  --border:#e6e0d4; --hair:#e6e0d4; --gold:#8c6a45; --gold-line:#b58e63;
+  --sage:#5c6e58; --terracotta:#a65e58; --camel:#b58e63; --denim:#4b647d; --mint:#b5c7bd;
+  --radius:24px; --radius-btn:14px; --shadow:0 10px 30px rgba(30,28,26,.06);
+}
+html.dark-theme,body.dark-theme{
+  --bg:#161412; --surface:#221f1c; --surface-2:#2d2925; --text:#f4f0ea; --muted:#a9a196;
+  --border:#3d3833; --hair:#35302b; --gold:#d3ad7f; --sage:#a6c2a1; --terracotta:#d38d86; --denim:#93aecb;
+}
+/* Angoli arrotondati */
+.card,.settings-group,details.card,.outfit-card,.fitting-stage,#guideDock,dialog,.modal-content,.modal>div{border-radius:24px!important}
+.card,.settings-group,details.card{border-color:var(--hair);box-shadow:var(--shadow)}
+.outfit-card{border-top-width:1px}
+button.primary,.primary,button.secondary,.secondary,button.danger,.danger,.event-chip,.mk-pill,.mk-file,.status,.json-box,input,select,textarea,
+.brand-mark,.theme-toggle,.icon-settings,.mk-ic,.home-shortcut,.shortcut-symbol,.makeup-cta,#panel-fitting button,#panel-wardrobe button{border-radius:14px!important}
+.photo-tile,.item-card,.st-sw-img,.mk-look,.mk-recipe,.ui-fashion .fashion-card,.home-shortcut{border-radius:18px!important;overflow:hidden}
+.mk-look .hc-th,.hc-img,.photo-tile img,.item-card img,.piece-chip img{border-radius:12px!important}
+.badge,.pt-cat,.pt-flag{border-radius:999px!important}
+input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{border:1px solid var(--border);background:var(--surface);padding-left:14px;padding-right:14px}
+
+/* Scelta dei colori: rettangoli smussati al posto dei tondi */
+#panel-makeup .mk-sw,.mk-sw{width:46px;height:46px;min-width:46px;border-radius:15px!important;border:2px solid transparent;
+  box-shadow:0 2px 6px rgba(30,28,26,.16);background:var(--c)}
+.mk-sw[data-fin]{background:var(--c)}
+.mk-sw[data-fin="gloss"],.mk-sw[data-fin="shimmer"]{background:linear-gradient(135deg,rgba(255,255,255,.5),rgba(255,255,255,0) 45%),var(--c)}
+.mk-sw.on{border-color:var(--text)!important;outline:none;transform:scale(1.06);box-shadow:inset 0 0 0 2px #fff,0 3px 10px rgba(30,28,26,.22)!important}
+.mk-sw.on::after{content:"✓";display:grid;place-items:center;width:100%;height:100%;color:#fff;font:700 15px/1 var(--font-body);text-shadow:0 0 3px rgba(0,0,0,.8)}
+.mk-gl-dot{width:38px;height:38px;border-radius:13px!important}
+.mk-dot,.mk-look-dots i,*.mk-look-dots i{border-radius:4px!important;width:13px;height:13px}
+.mkp-sw i{border-radius:8px!important;width:24px;height:32px}
+.mk-recipe-swatches i,.st-recipe-swatches i,.insight-swatch,.st-chip-sw{border-radius:9px!important}
+
+/* Più colore: pulsanti principali scuri, accenti per sezione */
+#panel-makeup button.primary,#mkControls button.primary,.fab,button.primary,.primary{background:var(--text)!important;color:var(--bg)!important;border-color:var(--text)!important}
+button.secondary,.secondary{background:var(--surface-2)!important;color:var(--text)!important;border-color:transparent!important}
+.event-chip,.mk-pill{background:var(--surface);border:1px solid var(--hair)}
+.event-chip.on,.event-chip.active,.event-chip[aria-pressed="true"],.mk-pill.on,.mk-cat.on{background:var(--text)!important;color:var(--bg)!important;border-color:var(--text)!important}
+.mk-cat{border-radius:16px!important}
+.event-chip:nth-child(5n+2) svg{color:var(--camel)} .event-chip:nth-child(5n+3) svg{color:var(--denim)}
+.event-chip:nth-child(5n+4) svg{color:var(--sage)} .event-chip:nth-child(5n) svg{color:var(--terracotta)}
+.ui-kicker,.dc-kicker,.brand-eyebrow{color:var(--camel)}
+.tabs .tab-btn:nth-child(4n+1){--tab:var(--terracotta)} .tabs .tab-btn:nth-child(4n+2){--tab:var(--denim)}
+.tabs .tab-btn:nth-child(4n+3){--tab:var(--sage)} .tabs .tab-btn:nth-child(4n){--tab:var(--camel)}
+.tabs .tab-btn svg{color:var(--tab)}
+.tabs .tab-btn.active{color:var(--tab)!important}
+.tabs .tab-btn.active svg{background:color-mix(in srgb,var(--tab) 18%,transparent);border-radius:999px!important;width:46px!important;height:26px!important;padding:3px 0}
+.tabs .tab-btn::before,.tabs .tab-btn::after{display:none!important}
+
+/* Tinte pastello (come le etichette dei materiali nel prototipo) */
+:root{--t1:#f3e3e0;--t2:#e1e9f0;--t3:#e4ece1;--t4:#f3e9d8;--i1:#8a4640;--i2:#35506b;--i3:#455740;--i4:#7a5a2e}
+html.dark-theme,body.dark-theme{--t1:#3a2725;--t2:#222e3a;--t3:#263023;--t4:#362d1e;--i1:#eab3ad;--i2:#bcd2ea;--i3:#c3dbbd;--i4:#e6cba1}
+.event-chip:not(.on):not(.active):not([aria-pressed="true"]):nth-child(4n+1),.mk-pill:not(.on):nth-child(4n+1),.outfit-card button.secondary:nth-of-type(4n+1),.daily-outfit-card button.secondary:nth-child(4n+1){background:var(--t1)!important;color:var(--i1)!important;border-color:transparent!important}
+.event-chip:not(.on):not(.active):not([aria-pressed="true"]):nth-child(4n+2),.mk-pill:not(.on):nth-child(4n+2),.daily-outfit-card button.secondary:nth-child(4n+2){background:var(--t2)!important;color:var(--i2)!important;border-color:transparent!important}
+.event-chip:not(.on):not(.active):not([aria-pressed="true"]):nth-child(4n+3),.mk-pill:not(.on):nth-child(4n+3),.daily-outfit-card button.secondary:nth-child(4n){background:var(--t3)!important;color:var(--i3)!important;border-color:transparent!important}
+.event-chip:not(.on):not(.active):not([aria-pressed="true"]):nth-child(4n),.mk-pill:not(.on):nth-child(4n),.daily-outfit-card button.secondary:nth-child(4n+3){background:var(--t4)!important;color:var(--i4)!important;border-color:transparent!important}
+#panel-wardrobe details.card:nth-of-type(odd),#panel-wardrobe details:nth-of-type(odd){background:var(--t3)!important}
+#panel-wardrobe details.card:nth-of-type(even),#panel-wardrobe details:nth-of-type(even){background:var(--t2)!important}
+#panel-wardrobe details summary,#panel-wardrobe details{color:var(--i3)}
+
+.home-more>summary,.home-extras-summary{background:var(--surface-2)!important;color:var(--text)!important;border-radius:16px!important;padding-left:16px;padding-right:16px}
+.home-extras-summary span,.home-more>summary span{color:inherit!important}
+.home-extras-drawer{background:transparent!important;border-color:transparent!important;border-radius:16px!important;overflow:hidden}

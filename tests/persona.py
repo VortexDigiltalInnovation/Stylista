@@ -49,7 +49,7 @@ with sync_playwright() as p:
     n = names(g); check('uomo: tagli maschili (25 + 12 nuovi)', len(n) == 37 and 'Sfumato basso' in n and 'Taper fade' in n and 'Lunghi lisci' not in n, len(n))
     click_tab(g, 'Barba e baffi'); n = names(g)
     check('uomo: barba e baffi (17 stili)', len(n) == 17 and 'Barba corta' in n and 'Baffi a manubrio' in n and 'Pizzetto' in n, n)
-    check('uomo: schede barba con miniatura', g.evaluate("document.querySelectorAll('#mkControls .mk-hair-presets .hc-th svg').length") == 17)
+    check('uomo: schede barba con miniatura', g.evaluate("document.querySelectorAll('#mkControls .mk-hair-presets .hc-th img').length") == 17)
     check('uomo: consulente trucco nascosto', not g.evaluate("(()=>{const e=document.querySelector('.makeup-adviser');return e&&getComputedStyle(e).display!=='none'})()"))
     check('uomo: interruttore Prova mostra «Capelli e barba»', g.evaluate("(()=>{const a=document.querySelector('#panel-makeup .prova-switch [data-route=makeup] .only-m');return !!a&&getComputedStyle(a).display!=='none'})()"))
     txt = g.evaluate("(()=>{const p=document.getElementById('panel-makeup');return [...p.querySelectorAll('*')].filter(e=>e.children.length===0&&e.offsetParent!==null).map(e=>e.textContent.trim()).filter(Boolean).join(' | ')})()")

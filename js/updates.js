@@ -1,8 +1,17 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.20.29';
+  const VERSION = '4.20.31';
   const LOG = [
+    { v: '4.20.31', date: '12 dicembre 2026', items: [
+      'Nuova grafica: sfondo avorio, schede arrotondate, accenti colorati',
+      'Scelta dei colori con rettangoli smussati al posto dei tondi'
+    ] },
+    { v: '4.20.30', date: '12 dicembre 2026', items: [
+      'Barba e baffi: foto al posto dei disegni per tutti i 17 stili',
+      'Senza barba: la pelle rasata riprende colore e grana',
+      'Barba: all\u2019AI va solo il viso, per avere più dettaglio; meno sbordature sulle guance'
+    ] },
     { v: '4.20.29', date: '12 dicembre 2026', items: [
       'Barba: le labbra restano quelle della tua foto',
       'La nota sotto i pulsanti non viene più tagliata'

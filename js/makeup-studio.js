@@ -770,6 +770,37 @@
     const grown = newCanvas(W, H), gx = grown.getContext('2d'); gx.filter = 'blur(' + Math.max(1, fw * 0.008).toFixed(1) + 'px)'; gx.drawImage(m, 0, 0); gx.drawImage(m, 0, 0);
     return cut(ai, grown);
   }
+  // Per la barba si invia solo il viso: ai motori gratuiti (500 px) arrivano così molti più dettagli
+  function faceCrop(src, P, long) {
+    const fw = Math.hypot(P[454].x - P[234].x, P[454].y - P[234].y), cx = (P[454].x + P[234].x) / 2;
+    const x0 = Math.max(0, cx - fw * 0.75), x1 = Math.min(src.width, cx + fw * 0.75);
+    const y0 = Math.max(0, P[10].y - fw * 0.1), y1 = Math.min(src.height, P[152].y + fw * (long ? 1.15 : 0.4));
+    const c = newCanvas(Math.round(x1 - x0), Math.round(y1 - y0));
+    c.getContext('2d').drawImage(src, x0, y0, x1 - x0, y1 - y0, 0, 0, c.width, c.height);
+    return c;
+  }
+  // Pelle rasata: l'AI la restituisce liscia e pallida; si riporta al colore della guancia originale e le si dà grana
+  function addGrain(area, orig, P, fw) {
+    const s = Math.max(16, Math.round(fw * 0.1)), patch = newCanvas(s, s), px = patch.getContext('2d', { willReadFrequently: true });
+    px.drawImage(orig, P[50].x - s / 2, P[50].y - s / 2, s, s, 0, 0, s, s);
+    const d = px.getImageData(0, 0, s, s).data, skin = [0, 0, 0];
+    for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) skin[j] += d[i + j] / (s * s);
+    let dev = 0; for (let i = 0; i < d.length; i += 4) dev += Math.abs(d[i + 1] - skin[1]) / (s * s);
+    const ax = area.getContext('2d', { willReadFrequently: true }), id = ax.getImageData(0, 0, area.width, area.height), a = id.data;
+    const mean = [0, 0, 0]; let n = 0;
+    for (let i = 0; i < a.length; i += 4) if (a[i + 3] > 200) { for (let j = 0; j < 3; j++) mean[j] += a[i + j]; n++; }
+    const shift = skin.map((v, j) => (v - mean[j] / Math.max(1, n)) * 0.6), amp = clamp(dev, 4, 9) * 2;
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const nw = Math.ceil(area.width / 2), noise = new Float32Array(nw * Math.ceil(area.height / 2));
+    for (let i = 0; i < noise.length; i++) noise[i] = (rnd() - 0.5) * amp;
+    for (let i = 0; i < a.length; i += 4) {
+      if (!a[i + 3]) continue;
+      const x = (i / 4) % area.width, y = Math.floor(i / 4 / area.width), g = noise[(y >> 1) * nw + (x >> 1)];
+      for (let j = 0; j < 3; j++) a[i + j] += shift[j] + g;
+    }
+    ax.putImageData(id, 0, 0);
+    return area;
+  }
   async function keepIdentity(file, base, beardPreset) {
     const ai = await fileToCanvas(file, MAX_BIG);
     const det = await E.detect(ai, status), aiPts = E.toPixels(det.landmarks, ai.width, ai.height);
@@ -783,10 +814,10 @@
       // zona barba: sotto il naso, guance basse, mandibola e collo (di più per la barba lunga)
       const drop = fw * (/long|chest/i.test(beardPreset.en || '') ? 1.1 : 0.22);
       const top = [132, 207, 64, 2, 294, 427, 361].map(i => P[i]);
-      const jaw = [288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58].map(i => ({ x: cx + (P[i].x - cx) * 1.02, y: P[i].y + drop * Math.max(0, 1 - Math.abs(P[i].x - cx) / (fw * 0.75)) }));
+      const jaw = [288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58].map(i => ({ x: cx + (P[i].x - cx) * 0.99, y: P[i].y + drop * Math.max(0, 1 - Math.abs(P[i].x - cx) / (fw * 0.75)) }));
       const area = cut(warped, featherPoly(W, H, top.concat(jaw), fw * 0.022));
       // per la rasatura si prende tutta la zona: la differenza con la barba corta è troppo lieve
-      o.drawImage(/clean-shaven/i.test(beardPreset.en || '') ? area : cut(onlyChanged(warped, base.src, fw), area), 0, 0);
+      o.drawImage(/clean-shaven/i.test(beardPreset.en || '') ? addGrain(area, base.src, P, fw) : cut(onlyChanged(warped, base.src, fw), area), 0, 0);
       // la bocca resta quella originale; il bordo alto è un po' abbassato perché i baffi possano coprirlo
       const my = (P[13].y + P[14].y) / 2;
       const lips = [61, 185, 40, 39, 37, 0, 267, 269, 270, 409, 291].map(i => ({ x: P[i].x, y: P[i].y + (my - P[i].y) * 0.25 }))
@@ -859,20 +890,21 @@
     toast('Generazione taglio in corso…');
     S.busy = true;
     try {
+      const input = beard ? faceCrop(S.src, S.pts, /long|chest/i.test(beard.en || "")) : S.src;
       const c = document.createElement('canvas');
       const maxSide = 1280;
-      const sc = Math.min(1, maxSide / Math.max(S.src.width, S.src.height));
-      c.width = Math.round(S.src.width * sc);
-      c.height = Math.round(S.src.height * sc);
-      c.getContext('2d').drawImage(S.src, 0, 0, c.width, c.height);
+      const sc = Math.min(1, maxSide / Math.max(input.width, input.height));
+      c.width = Math.round(input.width * sc);
+      c.height = Math.round(input.height * sc);
+      c.getContext('2d').drawImage(input, 0, 0, c.width, c.height);
       const dataUrl = c.toDataURL('image/jpeg', 0.9);
       const b64 = dataUrl.split(',')[1];
       // copia ≤512 px per i motori gratuiti (Cloudflare FLUX.2 accetta immagini fino a 512x512)
-      const sc2 = Math.min(1, 500 / Math.max(S.src.width, S.src.height));
+      const sc2 = Math.min(1, 500 / Math.max(input.width, input.height));
       const c2 = document.createElement('canvas');
-      c2.width = Math.max(2, Math.round(S.src.width * sc2));
-      c2.height = Math.max(2, Math.round(S.src.height * sc2));
-      c2.getContext('2d').drawImage(S.src, 0, 0, c2.width, c2.height);
+      c2.width = Math.max(2, Math.round(input.width * sc2));
+      c2.height = Math.max(2, Math.round(input.height * sc2));
+      c2.getContext('2d').drawImage(input, 0, 0, c2.width, c2.height);
       const b64Small = c2.toDataURL('image/jpeg', 0.9).split(',')[1];
 
       const preferred = (localStorage.getItem('stylista_tryon_model') || '').trim();
