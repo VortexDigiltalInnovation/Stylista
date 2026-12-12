@@ -740,12 +740,58 @@
     status('Taglio accettato. Ora puoi continuare con il trucco o salvare.'); toast('Taglio accettato');
   }
 
+  /* ---------- Si tiene la foto originale: dall'AI entrano solo capelli oppure barba ---------- */
+  const ALIGN_IDX = [33, 133, 362, 263, 168, 6, 4, 98, 327]; // occhi e naso: non cambiano con taglio o barba
+  function fitAffine(from, to) { // minimi quadrati: to ≈ [a b c; d e f] · from
+    const M = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], u = [0, 0, 0], v = [0, 0, 0];
+    ALIGN_IDX.forEach(i => { const r = [from[i].x, from[i].y, 1]; for (let j = 0; j < 3; j++) { for (let k = 0; k < 3; k++) M[j][k] += r[j] * r[k]; u[j] += r[j] * to[i].x; v[j] += r[j] * to[i].y; } });
+    const det = m => m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+    const D = det(M), solve = y => [0, 1, 2].map(c => det(M.map((row, j) => row.map((x, k) => k === c ? y[j] : x))) / D);
+    return [solve(u), solve(v)];
+  }
+  const newCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  function featherPoly(W, H, poly, blur) {
+    const c = newCanvas(W, H), x = c.getContext('2d');
+    x.filter = 'blur(' + Math.max(1, blur).toFixed(1) + 'px)'; x.fillStyle = '#fff'; x.beginPath();
+    poly.forEach((p, i) => i ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y)); x.closePath(); x.fill();
+    return c;
+  }
+  function cut(img, mask) { const c = newCanvas(mask.width, mask.height), x = c.getContext('2d'); x.drawImage(img, 0, 0); x.globalCompositeOperation = 'destination-in'; x.drawImage(mask, 0, 0); return c; }
+  async function keepIdentity(file, base, beardPreset) {
+    const ai = await fileToCanvas(file, MAX_BIG);
+    const det = await E.detect(ai, status), aiPts = E.toPixels(det.landmarks, ai.width, ai.height);
+    const P = base.pts, W = base.src.width, H = base.src.height, T = fitAffine(aiPts, P);
+    const warped = newCanvas(W, H), wx = warped.getContext('2d');
+    wx.drawImage(base.src, 0, 0); // eventuali bordi scoperti restano quelli originali
+    wx.setTransform(T[0][0], T[1][0], T[0][1], T[1][1], T[0][2], T[1][2]); wx.drawImage(ai, 0, 0); wx.setTransform(1, 0, 0, 1, 0, 0);
+    const fw = Math.hypot(P[454].x - P[234].x, P[454].y - P[234].y), cx = (P[454].x + P[234].x) / 2;
+    const out = newCanvas(W, H), o = out.getContext('2d'); o.drawImage(base.src, 0, 0);
+    if (beardPreset) {
+      // zona barba: sotto il naso, guance basse, mandibola e collo (di più per la barba lunga)
+      const drop = fw * (/long|chest/i.test(beardPreset.en || '') ? 1.1 : 0.22);
+      const top = [132, 207, 64, 2, 294, 427, 361].map(i => P[i]);
+      const jaw = [288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58].map(i => ({ x: cx + (P[i].x - cx) * 1.02, y: P[i].y + drop * Math.max(0, 1 - Math.abs(P[i].x - cx) / (fw * 0.75)) }));
+      o.drawImage(cut(warped, featherPoly(W, H, top.concat(jaw), fw * 0.022)), 0, 0);
+      return out;
+    }
+    // capelli: dall'AI solo l'area intorno alla testa, poi si rimette il viso originale
+    const x0 = cx - fw * 1.5, x1 = cx + fw * 1.5, y0 = P[10].y - fw * 1.2, y1 = P[152].y + fw * 1.4;
+    o.drawImage(cut(warped, featherPoly(W, H, [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }], fw * 0.08)), 0, 0);
+    const c = P[4];
+    const brows = [70, 63, 105, 66, 107, 9, 336, 296, 334, 293, 300].map(i => P[i]);
+    const low = [356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127].map(i => ({ x: c.x + (P[i].x - c.x) * 0.9, y: c.y + (P[i].y - c.y) * 0.98 }));
+    o.drawImage(cut(base.src, featherPoly(W, H, brows.concat(low), fw * 0.035)), 0, 0);
+    return out;
+  }
+
   /* Applica taglio capelli via Gemini Image (proxy condiviso o chiave personale) */
   async function applyHaircutViaAI() {
     const H = S.hair || {};
-    const preset = findPreset(H.selectedId);
-    const beard = personaNow() === 'donna' ? null : findPreset(H.beardId);
-    if (!preset && !beard && H.mode !== 'tinta') {
+    // una cosa alla volta: nella scheda Barba solo la barba, altrove solo i capelli
+    const onBeard = H.tab === 'barba' && personaNow() !== 'donna';
+    const preset = onBeard ? null : findPreset(H.selectedId);
+    const beard = onBeard ? findPreset(H.beardId) : null;
+    if (!preset && !beard && (onBeard || H.mode !== 'tinta')) {
       status('Scegli prima un taglio o una tinta.');
       toast('Scegli un taglio prima di applicare');
       return;
@@ -771,15 +817,15 @@
       return;
     }
 
-    const colorName = (HAIR_COLORS.find(x => x[1].toLowerCase() === (H.color || '').toLowerCase()) || ['', ''])[0];
+    const colorName = onBeard ? '' : (HAIR_COLORS.find(x => x[1].toLowerCase() === (H.color || '').toLowerCase()) || ['', ''])[0];
     const styleParts = [];
     if (preset) {
       styleParts.push(preset.en || preset.name);
     }
-    const changesHair = !!(preset || colorName || H.mode === 'tinta');
-    let prompt = 'Edit this photo of a real person. Change ONLY the ' + (beard ? (changesHair ? 'hair and the facial hair (beard and moustache)' : 'facial hair (beard and moustache)') : 'hair') + '. ';
+    let prompt = 'Edit this photo of a real person. Change ONLY the ' + (beard ? 'facial hair (beard and moustache)' : 'hair on the head') + '. ';
     if (styleParts.length) prompt += 'New hairstyle: ' + styleParts.join(', ') + '. ';
-    if (beard) prompt += 'New facial hair: ' + (beard.en || beard.name) + '. Use the same color as the natural hair. ' + (changesHair ? '' : 'Keep the hair exactly as in the original photo. ');
+    if (beard) prompt += 'New facial hair: ' + (beard.en || beard.name) + '. Use the same color as the natural hair. Keep the hair exactly as in the original photo. ';
+    else prompt += 'Do not add, remove or change any beard or moustache. ';
     if (colorName) prompt += 'Hair color: ' + colorName + '. ';
     else if (preset && preset.color) {
       const cn = (HAIR_COLORS.find(x => x[1].toLowerCase() === preset.color.toLowerCase()) || ['', ''])[0];
@@ -925,8 +971,11 @@
       const file = new File([blob], 'haircut.jpg', { type: out.mime || 'image/jpeg' });
       const keepHair = JSON.parse(JSON.stringify(H));
       const base = hairSnapshot(), keepLook = S.look, keepStrength = S.strength, keepAdjust = S.adjust;
-      await openPhoto(file);
-      if (S.src === base.src) { status('Il taglio generato non mostra un viso riconoscibile: riprova o scegli un altro taglio.'); toast('Taglio non applicato'); return; }
+      status('Ricompongo sulla tua foto…');
+      let merged;
+      try { merged = await keepIdentity(file, base, beard); }
+      catch (e) { console.warn('ricomposizione', e); status('L\u2019immagine generata non mostra un viso riconoscibile: premi di nuovo per riprovare.'); toast('Modifica non applicata'); return; }
+      S.src = merged; S.prev = scaledCopy(merged, base.k); S.an = E.analyze(merged, base.pts);
       S.hairBase = base; S.hairState = 'preview';
       S.look = keepLook; S.strength = keepStrength; S.adjust = keepAdjust;
       if (S.hair) {
@@ -938,7 +987,7 @@
         S.hair.amt = keepHair.amt;
         S.hair.baked = true; // il colore è già nell'immagine generata: niente tinta locale sopra
       }
-      status('Anteprima' + (preset ? ': ' + preset.name : '') + (colorName ? ' · ' + colorName : '') + '. Accetta il taglio o torna alla foto originale.');
+      status('Anteprima' + (preset || beard ? ': ' + (preset || beard).name : '') + (colorName ? ' · ' + colorName : '') + '. Accetta il taglio o torna alla foto originale.');
       toast('Anteprima taglio pronta');
       try { drawBefore(); schedule(); } catch (e) {}
       try { renderControls(); } catch (e) {}
@@ -1114,7 +1163,7 @@
     const ok = el('button', (preview ? 'secondary' : 'primary') + ' mk-small', preview ? 'Rigenera' : (personaNow() === 'uomo' ? 'Applica con AI' : 'Applica taglio AI'));
     ok.type = 'button';
     ok.addEventListener('click', async () => {
-      if (!H.selectedId && !H.beardId) { status('Scegli uno stile.'); toast('Scegli uno stile'); return; }
+      if (!(H.tab === 'barba' ? H.beardId : H.selectedId) && !(H.tab !== 'barba' && H.mode === 'tinta')) { status('Scegli uno stile.'); toast('Scegli uno stile'); return; }
       pushUndo(snap());
       try { S.look._hair = JSON.parse(JSON.stringify(H)); } catch (e) {}
       if (H.mode === 'tinta') schedule();
@@ -1129,7 +1178,7 @@
     }
     actions.appendChild(ok);
     if (H.selectedId || H.beardId || H.mode === 'tinta' || preview) box.appendChild(actions);
-    box.appendChild(el('p', 'sub', 'Taglio reale via proxy AI. La tinta locale è solo anteprima.'));
+    box.appendChild(el('p', 'sub', (H.gender === 'm' ? 'Taglio e barba si applicano uno alla volta: accetta il primo, poi scegli il secondo. ' : '') + 'La tinta locale è solo anteprima.'));
   }
 
   const isNewLook = id => { const l = E.LOOKS.find(x => x.id === id); return !!(l && l.isNew); };

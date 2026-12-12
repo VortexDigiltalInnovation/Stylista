@@ -1,8 +1,12 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.20.27';
+  const VERSION = '4.20.28';
   const LOG = [
+    { v: '4.20.28', date: '12 dicembre 2026', items: [
+      'Taglio e barba si applicano uno alla volta: il taglio non aggiunge più la barba',
+      'Il viso resta quello della tua foto: dall\u2019AI entrano solo capelli o barba'
+    ] },
     { v: '4.20.27', date: '12 dicembre 2026', items: [
       'Uso offline: aggiunti alla cache due file che mancavano (gesti e tutor)',
       'Miniature dei capelli: se una foto cambia, ora si aggiorna anche sul telefono',
