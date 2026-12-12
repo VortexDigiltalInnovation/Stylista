@@ -442,6 +442,33 @@
     var b = document.createElement('button'); b.type = 'button'; b.id = 'onbRedo'; b.className = 'secondary'; b.textContent = 'Rifai l’avvio guidato (foto e capi di base)';
     b.style.marginTop = '.6rem'; b.addEventListener('click', function () { start({ fromProfile: true }); }); host.appendChild(b);
   }
-  setTimeout(function () { maybeStart(); addProfileButton(); }, 0);
-  window.addEventListener('load', addProfileButton);
+  /* Campo «Il tuo nome» nel Profilo: permette di cambiare il nome dopo l'avvio guidato */
+  function addProfileName() {
+    var panel = document.getElementById('panel-profile'); if (!panel) return;
+    var card = document.getElementById('pfNameCard');
+    if (!card) {
+      card = document.createElement('div'); card.className = 'card'; card.id = 'pfNameCard';
+      card.innerHTML = '<label class="sub" for="pfNameInput">Il tuo nome</label>' +
+        '<div class="pf-name-row"><input id="pfNameInput" type="text" maxlength="40" placeholder="Il tuo nome" autocomplete="given-name" autocapitalize="words" enterkeyhint="done">' +
+        '<button type="button" class="secondary" id="pfNameSave">Salva</button></div><p class="onb2-status" id="pfNameSt" role="status" aria-live="polite"></p>';
+      var intro = panel.querySelector('.screen-intro');
+      if (intro && intro.nextSibling) panel.insertBefore(card, intro.nextSibling); else panel.appendChild(card);
+      var inp = card.querySelector('#pfNameInput'), st = card.querySelector('#pfNameSt');
+      var save = function () {
+        var n = String(inp.value || '').replace(/\s+/g, ' ').trim();
+        if (n.length < 2) { st.textContent = 'Scrivi almeno 2 lettere.'; st.className = 'onb2-status bad'; return; }
+        n = saveName(n); inp.value = n;
+        try { localStorage.removeItem('stylista_morning_line_v1'); } catch (e) { }
+        try { var M = window.StylistaMemoryAI; if (M && M.refreshMorningAgent) M.refreshMorningAgent(); } catch (e) { }
+        st.textContent = 'Nome salvato: ' + n; st.className = 'onb2-status';
+      };
+      card.querySelector('#pfNameSave').addEventListener('click', save);
+      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); save(); } });
+    }
+    var i2 = document.getElementById('pfNameInput');
+    if (i2 && document.activeElement !== i2) i2.value = getName();
+  }
+  document.addEventListener('wardrobe:navigate', function () { setTimeout(addProfileName, 0); });
+  setTimeout(function () { maybeStart(); addProfileButton(); addProfileName(); }, 0);
+  window.addEventListener('load', function () { addProfileButton(); addProfileName(); });
 })();

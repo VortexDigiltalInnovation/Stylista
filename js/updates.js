@@ -1,8 +1,13 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.20.21';
+  const VERSION = '4.20.22';
   const LOG = [
+    { v: '4.20.22', date: '12 dicembre 2026', items: [
+      'Profilo: campo «Il tuo nome» per cambiare il nome in qualsiasi momento',
+      'Saluto vocale: attende le voci del telefono e sceglie sempre una voce italiana',
+      'Nuovo test automatico dell’avvio guidato (nome, saluto, Profilo)'
+    ] },
     { v: '4.20.21', date: '12 dicembre 2026', items: [
       'Capelli: nuove miniature fotografiche per 128 acconciature (lunghi, medi, corti, frange, raccolti, onde e ricci)',
       'Dove manca la foto (uomo e alcune onde/ricci) resta la silhouette disegnata'

@@ -475,24 +475,47 @@ Capi capsule: ${JSON.stringify(items.map(compactItem))}
     return bits.join(' ');
   }
 
-  function speakText(text) {
+  // Su alcuni telefoni l'elenco delle voci si carica in ritardo: si attende (max ~0,9 s) per scegliere una voce italiana.
+  function withVoices(cb) {
+    const syn = window.speechSynthesis;
+    const have = () => { try { return syn.getVoices() || []; } catch (e) { return []; } };
+    if (have().length) { cb(have()); return; }
+    let done = false;
+    const fin = () => {
+      if (done) return; done = true;
+      try { syn.removeEventListener('voiceschanged', fin); } catch (e) {}
+      cb(have());
+    };
+    try { syn.addEventListener('voiceschanged', fin); } catch (e) {}
+    setTimeout(fin, 900);
+  }
+
+  function pickItalianVoice(voices) {
+    const it = (voices || []).filter(v => /^it([-_]|$)/i.test(v.lang || ''));
+    return it.find(v => /it[-_]IT/i.test(v.lang) && v.localService) || it.find(v => /it[-_]IT/i.test(v.lang)) || it[0] || null;
+  }
+
+  function speakText(text, opts) {
+    const quiet = !!(opts && opts.quiet);
     try {
       if (!window.speechSynthesis) {
-        toast('Sintesi vocale non disponibile su questo dispositivo', 'err');
+        if (!quiet) toast('Sintesi vocale non disponibile su questo dispositivo', 'err');
         return;
       }
       window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(String(text || '').slice(0, 500));
-      u.lang = 'it-IT';
-      u.rate = 1;
-      u.pitch = 1;
-      // preferisci voce italiana se c’è
-      const voices = window.speechSynthesis.getVoices() || [];
-      const it = voices.find(v => /^it/i.test(v.lang));
-      if (it) u.voice = it;
-      window.speechSynthesis.speak(u);
+      withVoices(voices => {
+        try {
+          const u = new SpeechSynthesisUtterance(String(text || '').slice(0, 500));
+          u.lang = 'it-IT';
+          u.rate = 1;
+          u.pitch = 1;
+          const v = pickItalianVoice(voices);
+          if (v) u.voice = v;
+          window.speechSynthesis.speak(u);
+        } catch (e) { if (!quiet) toast('Impossibile riprodurre l’audio', 'err'); }
+      });
     } catch (e) {
-      toast('Impossibile riprodurre l’audio', 'err');
+      if (!quiet) toast('Impossibile riprodurre l’audio', 'err');
     }
   }
 
@@ -1029,7 +1052,7 @@ Preferenze memoria: ${JSON.stringify(prefsBrief() || {})}
   function speakWelcome() {
     try {
       if (!window.speechSynthesis) return;
-      speakText(welcomeLine());
+      speakText(welcomeLine(), { quiet: true });
       markGreetingSpoken();
     } catch (e) {}
   }
@@ -1042,15 +1065,9 @@ Preferenze memoria: ${JSON.stringify(prefsBrief() || {})}
       // niente saluto vocale finché non c'è un nome (evita un «Buongiorno» a vuoto prima dell'avvio guidato)
       if (!getUserName()) return;
       if (!window.speechSynthesis) return;
-      const u = new SpeechSynthesisUtterance(welcomeLine());
-      u.lang = 'it-IT';
-      u.onend = () => { markGreetingSpoken(); };
-      u.onerror = () => {};
-      // su iOS richiede gesto: se bloccato non insiste
-      window.speechSynthesis.cancel();
-      window.speechSynthesis.speak(u);
-      // marca comunque dopo breve delay se non c’è errore esplicito
-      setTimeout(markGreetingSpoken, 800);
+      speakText(welcomeLine(), { quiet: true });
+      // marca comunque dopo breve delay: se il browser blocca l'audio non si insiste
+      setTimeout(markGreetingSpoken, 1200);
     } catch (e) {}
   }
 
