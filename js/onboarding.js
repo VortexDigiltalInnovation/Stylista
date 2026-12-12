@@ -237,10 +237,45 @@
     return o;
   }
   var next = function () { S.i++; run(); };
+  var stepLabel = function (key) { var n = S.steps.indexOf(key); return 'Passo ' + (n < 0 ? 1 : n + 1); };
+
+  /* ---------- Nome (usato nel saluto) ---------- */
+  var NAME_KEY = 'stylista_user_name_v1';
+  function getName() {
+    var M = window.StylistaMemoryAI;
+    try { if (M && M.getUserName) return M.getUserName() || ''; } catch (e) { }
+    try { return (localStorage.getItem(NAME_KEY) || '').trim(); } catch (e) { return ''; }
+  }
+  function saveName(n) {
+    var M = window.StylistaMemoryAI;
+    if (M && M.setUserName) return M.setUserName(n);
+    n = String(n || '').trim().slice(0, 40); try { localStorage.setItem(NAME_KEY, n); } catch (e) { } return n;
+  }
+  function stepName() {
+    var cur = getName();
+    var o = frame(stepLabel('name'), 'Come ti chiami?', '<p>Ti saluterò per nome ogni giorno.</p>' +
+      '<label class="onb2-name"><span class="onb2-name-lab">Il tuo nome</span>' +
+      '<input id="onbName" type="text" maxlength="40" placeholder="Il tuo nome" autocomplete="given-name" autocapitalize="words" enterkeyhint="done" value="' + esc(cur) + '"></label>' +
+      '<p class="onb2-status" id="onbSt" role="status" aria-live="polite"></p>',
+      '<button type="button" class="primary" id="onbNameGo">Continua</button>');
+    var inp = o.querySelector('#onbName'), st = o.querySelector('#onbSt');
+    var go = function () {
+      var n = String(inp.value || '').replace(/\s+/g, ' ').trim();
+      if (n.length < 2) { st.textContent = 'Scrivi il tuo nome per continuare.'; st.className = 'onb2-status bad'; inp.focus(); return; }
+      n = saveName(n);
+      try { localStorage.removeItem('stylista_morning_line_v1'); } catch (e) { }
+      // Benvenuto vocale: solo saluto e nome (il tocco su «Continua» permette l'audio anche su iOS)
+      try { var M = window.StylistaMemoryAI; if (M && M.speakWelcome) M.speakWelcome(); } catch (e) { }
+      next();
+    };
+    o.querySelector('#onbNameGo').addEventListener('click', go);
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+    setTimeout(function () { try { inp.focus({ preventScroll: true }); } catch (e) { } }, 60);
+  }
 
   function stepSex() {
     var icon = function (n) { return window.stylistaIcon ? window.stylistaIcon(n, 34) : ''; };
-    var o = frame('Passo 1', 'Per chi è Stylista?', '<p>Adatto consigli, capi di base e strumenti alla tua scelta.</p>' +
+    var o = frame(stepLabel('sex'), 'Per chi è Stylista?', '<p>Adatto consigli, capi di base e strumenti alla tua scelta.</p>' +
       '<div class="onb2-sex"><button type="button" data-p="donna"><span>' + icon('woman') + '</span>Donna</button><button type="button" data-p="uomo"><span>' + icon('man') + '</span>Uomo</button></div>' +
       '<p class="onb2-note">È una scelta definitiva: potrai cambiarla solo cancellando tutti i dati dell’app.</p>', '');
     o.querySelectorAll('[data-p]').forEach(function (b) {
@@ -259,10 +294,7 @@
 
   function photoStep(kind) {
     var isBody = kind === 'body', man = S.persona === 'uomo';
-    var stepN = isBody ? (S.persona ? 'Passo 2' : 'Passo 3') : (S.persona ? 'Passo 1' : 'Passo 2');
-    // Ordine profilo: prima viso (armocromia), poi corpo (silhouette)
-    if (!isBody) stepN = S.steps.indexOf('sex') >= 0 ? 'Passo 2' : 'Passo 1';
-    else stepN = S.steps.indexOf('sex') >= 0 ? 'Passo 3' : 'Passo 2';
+    var stepN = stepLabel(kind);
     var title = isBody ? 'Foto a figura intera' : 'Foto del volto';
     var tips = isBody
       ? '<p>Come nel Profilo: serve la <b>silhouette</b> per tagli e vestibilità.</p><ul><li>In piedi, di fronte, dalla <b>testa alle scarpe</b></li><li>Buona luce, sfondo semplice</li><li>Braccia leggermente staccate dal corpo</li></ul>'
@@ -386,12 +418,15 @@
 
   function run() {
     var s = S.steps[S.i];
-    if (s === 'sex') stepSex(); else if (s === 'body') photoStep('body'); else if (s === 'face') photoStep('face'); else finish();
+    if (s === 'name') stepName(); else if (s === 'sex') stepSex(); else if (s === 'body') photoStep('body'); else if (s === 'face') photoStep('face'); else finish();
   }
   function start(opts) {
     opts = opts || {}; var per = window.StylistaPersona ? window.StylistaPersona.get() : (function () { try { return localStorage.getItem('stylista_persona') || ''; } catch (e) { return ''; } })();
     // Stesso ordine del Profilo: viso → corpo
-    S = { persona: per, body: null, face: null, faceUrl: null, steps: per ? ['face', 'body', 'end'] : ['sex', 'face', 'body', 'end'], i: 0, fromProfile: !!opts.fromProfile };
+    var steps = per ? ['face', 'body', 'end'] : ['sex', 'face', 'body', 'end'];
+    // Il nome si chiede al primo avvio e, se ancora manca, anche rifacendo l'avvio guidato dal Profilo
+    if (!getName() || !per) steps.unshift('name');
+    S = { persona: per, body: null, face: null, faceUrl: null, steps: steps, i: 0, fromProfile: !!opts.fromProfile };
     run();
   }
   window.StylistaOnboarding = { open: start, starterList: starterList, garmentSvg: garmentSvg };

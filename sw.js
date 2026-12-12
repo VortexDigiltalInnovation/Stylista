@@ -1,4 +1,4 @@
-const CACHE = 'stylista-shell-v178-4.20.19';
+const CACHE = 'stylista-shell-v180-4.20.21';
 const CDN_CACHE = 'stylista-cdn-v1';
 const CDN_HOSTS = ['cdn.jsdelivr.net','unpkg.com','esm.sh','storage.googleapis.com','staticimgly.com'];
 const CORE = ['index.html','styles.css','fashion.css','app.css','ux.css','home.css','js/ai-wait.js','js/app-base.js','js/app-ai.js','js/app-guardaroba.js','js/style-memory.js','js/style-memory-ui.js','js/style-memory-ai.js','js/style-voice.js','js/app-outfit.js','js/app-profilo.js','js/config.js','js/colornames.js','js/standards.js','js/dresscode.js','js/shopping.js','js/outfit-engine.js','js/data-check.js','js/makeup-plus.js','js/home-compact.js','js/makeup-engine.js','js/hair-catalog.js','js/catalog-plus.js','js/makeup-shop.js','js/glasses.js','js/makeup-studio.js','fonts/bodoni-moda-latin-400-normal.woff2','fonts/bodoni-moda-latin-500-normal.woff2','fonts/bodoni-moda-latin-600-normal.woff2','fonts/bodoni-moda-latin-400-italic.woff2','fonts/bodoni-moda-latin-500-italic.woff2','fonts/jost-latin-300-normal.woff2','fonts/jost-latin-400-normal.woff2','fonts/jost-latin-500-normal.woff2','fonts/jost-latin-600-normal.woff2','js/install.js','js/router.js','js/app.js','js/wardrobe-extras.js','js/onboarding.js','js/guide.js','js/choice-enhancer.js','js/updates.js','js/ux-restructure.js','js/add-sheet.js','js/ready.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png','assets/starter/tee.jpg','assets/starter/jeans.jpg','assets/starter/shirt.jpg','assets/starter/blazer.jpg','assets/starter/dress.jpg','assets/starter/coat.jpg','assets/starter/sneaker.jpg','assets/starter/sweater.jpg'];
@@ -16,9 +16,9 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const request = event.request, url = new URL(request.url);
   // Rilevatore del viso incluso nell'app (~10 MB): scaricato solo quando serve e poi sempre disponibile offline
-  if (request.method === 'GET' && url.origin === BASE.origin && url.pathname.startsWith(BASE.pathname + 'vendor/')) {
+  if (request.method === 'GET' && url.origin === BASE.origin && (url.pathname.startsWith(BASE.pathname + 'vendor/') || url.pathname.startsWith(BASE.pathname + 'assets/hair/thumb/'))) {
     event.respondWith((async () => {
-      const cache = await caches.open('stylista-vendor-v3');
+      const cache = await caches.open(url.pathname.indexOf('/assets/hair/thumb/') >= 0 ? 'stylista-hair-thumbs-v1' : 'stylista-vendor-v3');
       const hit = await cache.match(request);
       if (hit) return hit;
       const res = await fetch(request);

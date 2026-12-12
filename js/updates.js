@@ -1,8 +1,16 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.20.19';
+  const VERSION = '4.20.21';
   const LOG = [
+    { v: '4.20.21', date: '12 dicembre 2026', items: [
+      'Capelli: nuove miniature fotografiche per 128 acconciature (lunghi, medi, corti, frange, raccolti, onde e ricci)',
+      'Dove manca la foto (uomo e alcune onde/ricci) resta la silhouette disegnata'
+    ] },
+    { v: '4.20.20', date: '12 dicembre 2026', items: [
+      'Avvio guidato: nuovo passo «Come ti chiami?» (il nome è obbligatorio al primo avvio)',
+      'Messaggio vocale di benvenuto limitato a saluto e nome (es. «Buongiorno, Marco.»)'
+    ] },
     { v: '4.20.19', date: '11 dicembre 2026', items: [
       'Fix saluto iniziale (card + testo; voce al primo tocco se il browser lo consente)',
       'Fix What-if colore: carica foto da IndexedDB e anteprima più visibile'

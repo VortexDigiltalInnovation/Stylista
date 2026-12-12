@@ -403,7 +403,7 @@ Capi capsule: ${JSON.stringify(items.map(compactItem))}
       refreshMorningAgent();
       toast(n ? ('Ciao, ' + n) : 'Nome rimosso');
       // saluto vocale immediato
-      speakText(timeGreeting(n) + (n ? '. Il tuo look di oggi è pronto.' : '.'));
+      speakText(timeGreeting(n) + '.');
     });
 
     return bar;
@@ -1016,22 +1016,41 @@ Preferenze memoria: ${JSON.stringify(prefsBrief() || {})}
     document.head.appendChild(style);
   }
 
+  // Messaggio vocale di benvenuto: SOLO saluto + nome (es. «Buongiorno, Marco.»)
+  function welcomeLine() {
+    return timeGreeting(getUserName()) + '.';
+  }
+
+  function markGreetingSpoken() {
+    try { localStorage.setItem('stylista_greet_spoken_' + todayKey(), '1'); } catch (e) {}
+  }
+
+  // Usata anche dall'avvio guidato subito dopo l'inserimento del nome (c'è un tocco dell'utente, quindi l'audio parte).
+  function speakWelcome() {
+    try {
+      if (!window.speechSynthesis) return;
+      speakText(welcomeLine());
+      markGreetingSpoken();
+    } catch (e) {}
+  }
+
   function maybeSpeakGreetingOnce() {
     // Autoplay spesso bloccato: prova una volta al giorno; se fallisce resta il testo.
     try {
       const key = 'stylista_greet_spoken_' + todayKey();
       if (localStorage.getItem(key) === '1') return;
-      const line = ($('morningLine') || {}).textContent || localMorningLine();
-      if (!line || !window.speechSynthesis) return;
-      const u = new SpeechSynthesisUtterance(String(line).slice(0, 280));
+      // niente saluto vocale finché non c'è un nome (evita un «Buongiorno» a vuoto prima dell'avvio guidato)
+      if (!getUserName()) return;
+      if (!window.speechSynthesis) return;
+      const u = new SpeechSynthesisUtterance(welcomeLine());
       u.lang = 'it-IT';
-      u.onend = () => { try { localStorage.setItem(key, '1'); } catch (e) {} };
+      u.onend = () => { markGreetingSpoken(); };
       u.onerror = () => {};
       // su iOS richiede gesto: se bloccato non insiste
       window.speechSynthesis.cancel();
       window.speechSynthesis.speak(u);
       // marca comunque dopo breve delay se non c’è errore esplicito
-      setTimeout(() => { try { localStorage.setItem(key, '1'); } catch (e) {} }, 800);
+      setTimeout(markGreetingSpoken, 800);
     } catch (e) {}
   }
 
@@ -1100,6 +1119,7 @@ Preferenze memoria: ${JSON.stringify(prefsBrief() || {})}
     writeMorningAiLine,
     getUserName,
     setUserName,
+    speakWelcome,
     speakText,
     canUseAi
   };

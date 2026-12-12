@@ -1,5 +1,5 @@
 /* Stylista · catalogo tagli e acconciature
-   Nomi dal lessico dei cataloghi professionali italiani. Le miniature sono disegni schematici
+   Nomi dal lessico dei cataloghi professionali italiani. Le miniature sono foto (assets/hair/thumb) con silhouette disegnate come ripiego; in origine erano disegni schematici
    generati dal codice (nessuna foto: funzionano offline e non hanno problemi di diritti). */
 (function () {
   'use strict';
@@ -223,24 +223,10 @@
       '</g>';
   }
 
-  /* Foto reali (Unsplash, licenza libera) per miniature più riconoscibili */
-  var PHOTO = {
-    c5: 'assets/hair/bob.jpg', c6: 'assets/hair/bob.jpg', c10: 'assets/hair/bob.jpg',
-    c11: 'assets/hair/redbob.jpg', m2: 'assets/hair/bob.jpg', m3: 'assets/hair/waves.jpg',
-    m5: 'assets/hair/shag.jpg', m6: 'assets/hair/shag.jpg', m9: 'assets/hair/shag.jpg',
-    l1: 'assets/hair/long.jpg', l2: 'assets/hair/long.jpg', l16: 'assets/hair/long.jpg',
-    o6: 'assets/hair/curly.jpg', o7: 'assets/hair/curly.jpg', o8: 'assets/hair/curly.jpg',
-    o12: 'assets/hair/afro.jpg', o15: 'assets/hair/curly.jpg',
-    r1: 'assets/hair/ponytail.jpg', r2: 'assets/hair/ponytail.jpg',
-    r6: 'assets/hair/bun.jpg', r7: 'assets/hair/bun.jpg',
-    r15: 'assets/hair/braids.jpg', r16: 'assets/hair/braids.jpg',
-    c1: 'assets/hair/pixie.jpg', c2: 'assets/hair/pixie.jpg', c3: 'assets/hair/pixie.jpg',
-    m1: 'assets/hair/waves.jpg', o1: 'assets/hair/waves.jpg', o2: 'assets/hair/waves.jpg',
-    o13: 'assets/hair/waves.jpg'
-  };
+  /* Miniature fotografiche (assets/hair/thumb/<id>.jpg) create dall'utente. Dove manca la foto resta la silhouette disegnata. */
+  var PHOTOS = {};
+  'c1 c10 c11 c12 c13 c14 c15 c16 c17 c18 c19 c2 c20 c21 c22 c23 c3 c4 c5 c6 c7 c8 c9 f1 f2 f3 f4 f5 f6 f7 f8 l1 l10 l11 l12 l13 l14 l15 l16 l2 l3 l4 l5 l6 l7 l8 l9 m1 m10 m11 m12 m13 m14 m15 m2 m3 m4 m5 m6 m7 m8 m9 nc1 nc2 nc3 nc4 nc5 nc6 nc7 nc8 nf1 nf2 nf3 nf4 nl1 nl2 nl3 nl4 nl5 nl6 nm1 nm2 nm3 nm4 nm5 nm6 no1 nr1 nr2 nr3 nr4 nr5 nr6 nr7 nr8 o1 o10 o11 o12 o13 o14 o15 o2 o3 o4 o5 o6 o7 o8 o9 r1 r10 r11 r12 r13 r14 r15 r16 r17 r18 r2 r3 r4 r5 r6 r7 r8 r9'.split(' ').forEach(function (k) { PHOTOS[k] = 1; });
   function thumb(g, presetId) {
-    // Solo silhouettes SVG: niente foto con volti
-
     var s = '<svg class="hc-svg" viewBox="0 -6 64 83" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">' +
       '<defs><linearGradient id="hcSheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset=".45" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></linearGradient>' +
       '<linearGradient id="hcSkin" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".25"/><stop offset="1" stop-color="#b07a58" stop-opacity=".22"/></linearGradient></defs>';
@@ -427,5 +413,11 @@
       byId[p.id] = p; return p;
     });
   });
-  window.StylistaHairCatalog = { tabs: T, presets: presets, byId: byId, thumb: function (p) { return thumb(p.g || p); } };
+  function svgFor(id) { var p = byId[id]; return p ? thumb(p.g) : ''; }
+  function thumbFor(p) {
+    var id = p && p.id;
+    if (id && PHOTOS[id]) return '<img class="hc-img" src="assets/hair/thumb/' + id + '.jpg" data-id="' + id + '" alt="" width="180" height="270" loading="lazy" decoding="async" draggable="false" onerror="this.onerror=null;this.outerHTML=window.StylistaHairCatalog.svg(this.dataset.id)">';
+    return thumb((p && p.g) || p);
+  }
+  window.StylistaHairCatalog = { tabs: T, presets: presets, byId: byId, thumb: thumbFor, svg: svgFor, hasPhoto: function (id) { return !!PHOTOS[id]; } };
 })();
