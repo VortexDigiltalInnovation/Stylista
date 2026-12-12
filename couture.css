@@ -109,3 +109,46 @@ html body header h1{min-width:0}
 html body #mkCatbar .mk-cat.on,html body #mkCatbar .mk-cat.on *{background:var(--noir)!important;color:#e8cf98!important;-webkit-text-fill-color:#e8cf98}
 html body #mkCatbar .mk-cat.on *{background:transparent!important}
 html body .co-cover p.co-title em{padding-bottom:.14em}
+
+/* ================= SISTEMA UNICO =================
+   Angoli: 12px comandi, 18px riquadri e foto. Pulsanti: contorno, oppure nero quando è l'azione principale o la scelta attiva. */
+:root{--r-ctl:12px;--r-box:18px}
+html body :is(button,summary,label.mk-file,a.primary,a.secondary,.prova-switch a):not(#_):not(.mk-sw,.mk-look,.mk-gl-dot,.tab-btn,.mk-before,.st-sw,.st-item,.item-card,.photo-tile,.makeup-cta,.home-shortcut,.mk-chip){
+  border-radius:var(--r-ctl)!important;background:var(--surface)!important;color:var(--text)!important;border:1px solid var(--border)!important;box-shadow:none!important;
+  font-family:var(--font-body)!important;font-size:.7rem!important;font-weight:500!important;letter-spacing:.12em!important;text-transform:uppercase!important;text-decoration:none!important}
+html body :is(button,label.mk-file,a.primary,.prova-switch a):not(#_):is(.primary,.st-solid,.fab,.on,.active,[aria-pressed="true"],[aria-selected="true"],#mkSave,.mk-file):not(.mk-sw,.mk-look,.mk-gl-dot,.tab-btn,.mk-before,.st-sw,.st-item){
+  background:var(--noir)!important;color:#e8cf98!important;border-color:#c2a15f!important;-webkit-text-fill-color:#e8cf98}
+html body button:not(#_):is(.primary,.on,.active,[aria-pressed="true"]):not(.mk-sw,.mk-look,.mk-gl-dot,.tab-btn) *{color:inherit!important;background:transparent!important}
+html body :is(.mk-ic,.theme-toggle,.icon-settings,.stylista-voice-btn):not(#_){font-size:1rem!important;letter-spacing:0!important;width:40px;height:40px;min-width:40px;min-height:40px!important;padding:0!important;flex:0 0 40px}
+html body :is(.card,.settings-group,details.card,.co-cover,.makeup-cta,.status,.fitting-stage):not(#_){border-radius:var(--r-box)!important}
+html body :is(.item-card,.photo-tile,.st-item,.st-sw-img,.mk-look,.daily-piece img,.dp-img,#dailyOutfitBody img,#wardrobeGrid img,.piece-chip img):not(#_){border-radius:var(--r-box)!important}
+html body :is(input:not([type=checkbox],[type=radio],[type=range]),select,textarea,.badge,.mk-recipe,.json-box):not(#_){border-radius:var(--r-ctl)!important}
+
+/* Intestazione: deve stare anche sugli schermi stretti */
+html body header:not(#_){display:flex;gap:8px;flex-wrap:nowrap}
+html body header .app-version:not(#_){display:none!important}
+html body header .brand-lockup:not(#_){min-width:0;flex:1 1 auto;gap:10px}
+html body header .brand-word:not(#_){letter-spacing:.14em!important}
+
+/* Copertina più bassa, senza filigrana, lettere intere */
+html body #panel-home .co-cover:not(#_){min-height:0;padding:20px 20px 18px}
+html body .co-cover::before{display:none}
+html body .co-cover p.co-title:not(#_){font-size:clamp(2rem,10vw,2.7rem)!important;line-height:1.15!important;margin-top:8px!important}
+html body .co-cover p.co-title em:not(#_){display:inline;padding:0 .12em .2em 0;margin-left:.25em;line-height:1.4}
+html body .co-rule:not(#_){margin-top:8px}
+html body #eventChips:not(#_){scrollbar-width:none}
+html body #eventChips:not(#_)::-webkit-scrollbar{display:none}
+
+/* rifiniture */
+html body summary:not(#_){padding-left:14px!important;padding-right:14px!important;align-items:center}
+html body #addFab:not(#_){background:var(--noir)!important;color:#e8cf98!important;border-color:#c2a15f!important;box-shadow:0 14px 30px -12px rgba(0,0,0,.55)!important}
+html body .pf-dot:not(#_){border-radius:var(--r-ctl)!important}
+html body #mkEditor .mk-ic:not(#_){border-radius:var(--r-ctl)!important;background:var(--surface)!important;color:var(--text)!important;border:1px solid var(--border)!important}
+html body #mkEditor #mkSave:not(#_){border-radius:var(--r-ctl)!important}
+html body #mkCatbar .mk-cat:not(#_){letter-spacing:.04em!important;font-size:.62rem!important;min-width:0;flex:1 1 0;padding-left:2px!important;padding-right:2px!important}
+html body #panel-wardrobe .compact-filters details:not(#_),html body #panel-wardrobe .compact-filters>details.card:not(#_){border:0!important;box-shadow:none!important;background:transparent!important;padding:0!important}
+
+html body #mkEditor .mk-ic:not(#_){background:var(--noir)!important;color:#e8cf98!important;border-color:rgba(194,161,95,.5)!important}
+html body #mkEditor .mk-ic:not(#_) svg{stroke:#e8cf98!important}
+html body #mkEditor .mk-ic:not(#_):disabled{opacity:.4}
+html body #mkCatbar .mk-cat:not(#_){flex:0 0 auto;min-width:60px;padding-left:6px!important;padding-right:6px!important}
