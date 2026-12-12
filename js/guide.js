@@ -1,8 +1,7 @@
-/* Stylista · avvio semplice: toast, scelta Uomo/Donna al primo avvio e selettore nel Profilo.
+/* Stylista · toast, persona Uomo/Donna (bloccabile) e selettore nel Profilo.
    (Niente tour, niente guida a passi, niente impostazioni AI: l'app usa da sola il Worker di js/config.js.) */
 (function () {
   'use strict';
-  var ONB_KEY = 'stylista_onboarding_done';
   var PERSONA_KEY = 'stylista_persona';
   var api = new Proxy({}, { get: function (_, k) { return (window.StylistaAPI || {})[k]; } });
 
@@ -46,29 +45,8 @@
     window.addEventListener('stylista:persona-locked', function () { sel.value = getPersona(); sel.disabled = true; });
   }
 
-  /* Primo avvio: una sola domanda */
-  var done = false;
-  try { done = localStorage.getItem(ONB_KEY) === '1' || !!getPersona(); } catch (e) {}
   window.StylistaPersona = { get: getPersona, set: setPersona, isLocked: isLocked, lock: function () { try { localStorage.setItem('stylista_persona_locked', '1'); } catch (e) { } window.dispatchEvent(new Event('stylista:persona-locked')); } };
-  // Il percorso di avvio completo è in onboarding.js; qui resta solo come ripiego se quel file non si carica
-  if (!done && !window.__stylistaOnb) {
-    var overlay = document.createElement('div');
-    overlay.className = 'onboarding-overlay';
-    overlay.innerHTML = '<div class="onboarding-card" role="dialog" aria-modal="true" aria-labelledby="onbTitle">'
-      + '<h2 id="onbTitle">Benvenuto in Stylista</h2><p>Come preferisci i consigli di stile?</p>'
-      + '<div class="persona-chips">'
-      + '<button type="button" class="persona-chip" data-persona="donna"><span class="persona-icon">' + (window.stylistaIcon ? window.stylistaIcon('woman', 30) : '') + '</span>Donna</button>'
-      + '<button type="button" class="persona-chip" data-persona="uomo"><span class="persona-icon">' + (window.stylistaIcon ? window.stylistaIcon('man', 30) : '') + '</span>Uomo</button>'
-      + '</div></div>';
-    document.body.appendChild(overlay);
-    overlay.querySelectorAll('.persona-chip').forEach(function (b) {
-      b.addEventListener('click', function () {
-        setPersona(b.dataset.persona);
-        try { localStorage.setItem(ONB_KEY, '1'); } catch (e) {}
-        overlay.remove();
-      });
-    });
-  }
+  // L'avvio guidato (nome, sesso, foto, capi di base) è solo in onboarding.js.
 })();
 
 /* 4.15.0: se la scelta è bloccata, nel Profilo si mostra solo il valore */

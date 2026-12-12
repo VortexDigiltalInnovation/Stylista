@@ -1,8 +1,11 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.20.22';
+  const VERSION = '4.20.23';
   const LOG = [
+    { v: '4.20.23', date: '12 dicembre 2026', items: [
+      'Pulizia: changelog unico (CHANGELOG.md) e un solo percorso di avvio guidato'
+    ] },
     { v: '4.20.22', date: '12 dicembre 2026', items: [
       'Profilo: campo «Il tuo nome» per cambiare il nome in qualsiasi momento',
       'Saluto vocale: attende le voci del telefono e sceglie sempre una voce italiana',

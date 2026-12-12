@@ -1,0 +1,345 @@
+# Stylista — Changelog
+
+Una sola cronologia, dalla versione più recente. (Prima era divisa in un file per versione.)
+
+
+---
+
+# Stylista 4.20.23 — Pulizia
+
+- I 19 file `CHANGELOG-4.20.x.md` sono uniti in un solo `CHANGELOG.md`.
+- Rimosso da `guide.js` il secondo avvio di ripiego (senza passo nome): l'avvio guidato è solo in `onboarding.js`.
+
+---
+
+# Stylista 4.20.22
+
+- **Profilo**: nuova scheda «Il tuo nome» (minimo 2 lettere, Invio per salvare). Home e saluto si aggiornano subito.
+- **Voce**: se l'elenco delle voci del telefono arriva in ritardo, l'app aspetta (max ~0,9 s) e sceglie una voce italiana (it-IT, locale se possibile) invece di partire con la voce predefinita.
+- **Test**: `tests/onboarding.py` verifica passo nome, blocco nome vuoto/1 lettera, saluto vocale = solo saluto + nome, voce italiana con voci in ritardo, nessun saluto doppio, cambio nome dal Profilo.
+
+---
+
+# Stylista 4.20.21 — Miniature capelli
+
+- Sostituite le silhouette disegnate con le miniature fotografiche fornite (128 acconciature, `assets/hair/thumb/<id>.jpg`).
+- Ritaglio dagli screenshot: bordo, didascalia e badge «Nuovo» rimossi (il badge resta disegnato dall'app sui preset nuovi).
+- Ripiego automatico sulla silhouette se una foto non si carica o non esiste (uomo, onde a cavatappi/bagnate/glamour, ricci corti definiti, ricci lunghi scalati).
+- Rimosse le vecchie foto inutilizzate in `assets/hair/*.jpg`.
+- Le miniature si salvano in cache al primo uso e restano disponibili offline.
+
+---
+
+# Stylista 4.20.20 — Nome nell'avvio guidato
+
+## Fix
+- **Avvio guidato**: aggiunto il passo «Come ti chiami?» come primo passo (obbligatorio al primo avvio, minimo 2 caratteri, invio da tastiera supportato). Il nome è lo stesso usato dall'agente del mattino e dai comandi vocali (`stylista_user_name_v1`).
+- **Benvenuto vocale**: ora dice solo saluto + nome (es. «Buongiorno, Marco.»), senza outfit, meteo o altre frasi. Vale per il saluto automatico del giorno e per la conferma del nome in Home.
+- Il saluto vocale automatico non parte finché non c'è un nome; dopo il passo nome non viene ripetuto lo stesso giorno.
+- Numerazione dei passi dell'avvio guidato calcolata in automatico.
+
+---
+
+# Stylista 4.20.15 — Taglio UX Home
+
+## Principio
+Una domanda, una risposta, un’azione.
+
+## Sopra la piega
+- Agente del mattino (compatto)
+- Meteo compatto
+- **Outfit del giorno** (card principale)
+- Approfondisci AI demosso a link secondario
+
+## Sotto: «Altro per oggi» (chiuso di default)
+- Indossa di più (badge se ci sono capi)
+- Capsule della settimana
+- Style check
+
+Stato memoria: riga discreta, non hero.
+
+---
+
+# Stylista 4.20.14 — Stabilizzazione
+
+## Cosa include questa build
+Tutto il percorso 4.20.x consolidato:
+
+- Style Memory + ranking + feedback
+- Indossa di più / Capsule / Agente del mattino
+- AI on-demand (approfondimento, piano capsule, reinserimento, style check, sintesi profilo, what-if)
+- Comandi vocali
+- Condividi / esporta capsule
+- Versione e log novità allineati in **Aggiornamenti**
+
+## Fix
+- `updates.js` non restava più fermo a 4.19.0
+- Stringhe versione in impostazioni aggiornate
+
+---
+
+# Stylista 4.20.13 — Comandi vocali
+
+## Novità
+
+- Pulsante microfono in header
+- Riconoscimento **italiano** via Web Speech API (browser)
+- Intent locali (zero quota):
+  - «cosa mi metto», «rigenera», «salva outfit»
+  - «capsule», «condividi capsule», «esporta capsule»
+  - «indossa di più», «style check», «approfondisci»
+  - «profilo», «armadio», «prova», «trucco», «impostazioni»
+  - «aiuto» per elenco comandi
+- Se la frase non matcha: tenta di inviarla allo Stylista (se disponibile)
+
+Richiede permesso microfono. Su browser senza Speech API il pulsante resta disabilitato.
+
+---
+
+# Stylista 4.20.12 — Condividi / Esporta capsule
+
+## Novità
+
+Sulla card **Capsule della settimana**:
+- **Condividi** → Web Share API se disponibile, altrimenti copia testo negli appunti
+- **Esporta** → file `.txt` con elenco pezzi, rationale e (se presente) piano AI della settimana
+
+Nessuna foto inviata: solo testo generato dal tuo armadio.
+
+---
+
+# Stylista 4.20.11 — What-if colore
+
+## Novità
+
+Nella scheda **Modifica capo**:
+- Sezione **E se fosse…**
+- Palette colori (navy, nero, beige, oliva, bordeaux, …)
+- Anteprima locale con tinta sul foto-capo (l’originale non si modifica)
+- **Consiglio AI su questo colore** (on-demand): aderenza al profilo + 2 abbinamenti dall’armadio + occasione
+
+Zero image-generation: solo canvas locale + testo AI opzionale.
+
+---
+
+# Stylista 4.20.10 — Insights memoria
+
+## Novità
+
+In **Profilo**:
+- Card **Cosa ha imparato su di te**
+- Segnali, capi con storia, tendenza formalità
+- Colori in salita, pezzi più in evidenza, pezzi da riscoprire
+- **Sintesi AI** on-demand (ritratto di stile in ~90 parole)
+
+Tutto calcolato in locale; l’AI solo se la chiedi.
+
+---
+
+# Stylista 4.20.9 — Agente del mattino
+
+## Novità
+
+Card in cima alla Home:
+- **Il tuo look di oggi** con frase proattiva locale (saluto, meteo, tono settimana/weekend, memoria)
+- **Vedi l’outfit** → scroll alla card giornaliera
+- **Altra proposta** → rigenera l’outfit del giorno
+- **Frase AI** (on-demand) → una sola frase stylist personalizzata, cached per il giorno
+
+Locale di default; AI solo se la richiedi.
+
+---
+
+# Stylista 4.20.8 — Style Check
+
+## Novità
+Card **Style check** in Home:
+- Gallery o Camera
+- Anteprima ridimensionata (max 1024px)
+- **Analizza look** → AI vision su proporzioni, colori, occasione
+- Niente giudizi su corpo/viso/età
+- Contesto: meteo, profilo, memoria, eventuale outfit del giorno
+
+Quota solo se avvii l’analisi.
+
+---
+
+# Stylista 4.20.7 — AI su “Indossa di più”
+
+## Novità
+
+Su ogni capo in **Indossa di più**:
+- **Usa in un look** (come prima → va allo stylist)
+- **Come reinserirlo** → AI propone 3 look concreti usando solo l’armadio reale
+
+Il motore locale pre-filtra i candidati (ranking memoria + formalità).
+L’AI scrive abbinamenti e occasioni. Quota solo se premi il pulsante.
+
+---
+
+# Stylista 4.20.6 — AI dove serve
+
+## Novità
+
+L’AI entra **on-demand** nei punti ad alto valore (consuma quota solo se la usi).
+
+### Outfit del giorno
+- Pulsante **Approfondisci con AI**
+- Genera: perché funziona oggi + 2 consigli di styling + una mini-variante
+- Usa i capi già scelti dal motore locale + profilo + preferenze memoria
+
+### Capsule della settimana
+- Pulsante **Piano AI della settimana**
+- Piano Lun→Ven + idea weekend usando solo i pezzi della capsule
+
+### Principio
+1. Locale decide i capi (zero quota)
+2. AI scrive styling / piano quando la chiedi tu
+3. Se non c’è proxy/chiave, i pulsanti spiegano di configurare Impostazioni
+
+---
+
+# Stylista 4.20.5 — Contesto temporale + “Perché questo look”
+
+## Novità
+
+### Consapevolezza del giorno
+- **Outfit del giorno** (modalità Auto): Lun–Ven privilegia un filo più di formalità, weekend più rilassato
+- **Capsule della settimana**: target di formalità adattato al giorno in cui la generi
+- Nota sotto l’outfit: «tono settimana» / «tono weekend»
+
+### “Perché questo look”
+Quando la memoria ha abbastanza segnali, sotto l’outfit del giorno compare una mini-spiegazione:
+- quale pezzo è in evidenza perché tra i più usati/graditi
+- se ha incluso pezzi da riscoprire per far girare l’armadio
+
+Tutto locale, zero AI.
+
+---
+
+# Stylista 4.20.4 — Memoria visibile
+
+## Novità
+
+### Stato memoria in Home
+- Barra compatta sotto le stats: **Memoria attiva / in apprendimento / avviata**
+- Mostra quanti segnali ha raccolto e, se utile, un colore in salita
+- Si aggiorna subito dopo ogni ♥ / ✕ / Indossato
+
+### Capsule più smart
+- Cerca di includere sia un pezzo un po’ più formale sia uno più casual
+- Rationale più chiaro (“orientata sul formale/casual”)
+
+### Refresh live
+Dopo un feedback si aggiornano insieme:
+- stato memoria
+- Indossa di più
+- Capsule della settimana
+
+Tutto continua a essere 100% locale.
+
+---
+
+# Stylista 4.20.3 — Capsule della settimana
+
+## Novità
+
+### Capsule settimanale (locale)
+- Nuova card in **Home**: “Capsule della settimana”
+- Seleziona 8–10 pezzi versatili che coprono top, bottom, shoes, outerwear…
+- Tiene conto di:
+  - i tuoi gusti (Style Memory)
+  - formalità tipica
+  - meteo previsto (se disponibile)
+- **Rigenera capsule** per una variante diversa
+- **Salva come outfit** per tenerla negli outfit salvati
+
+Tutto calcolato on-device, zero chiamate AI.
+
+### Già presente
+- Indossa di più
+- Feedback ♥ / ✕ / Indossato
+- Outfit del giorno personalizzato con memoria
+
+---
+
+# Stylista 4.20.2 — Outfit del giorno con memoria
+
+## Novità
+
+### Ranking locale nell’Outfit del giorno
+Il motore di “Cosa mi metto oggi?” ora integra **StylistaMemory**:
+- I capi che ti sono piaciuti o che hai usato di più pesano di più
+- I capi sottoutilizzati ricevono un leggero boost (così l’armadio resta vivo)
+- I vincoli di meteo, formalità e dress code restano prioritari (la memoria non li spezza)
+
+Quando hai dato almeno 3 feedback, sotto l’outfit compare la nota  
+**«personalizzato sulle tue scelte»**.
+
+### Salvataggio dall’home
+Salvando l’outfit del giorno dalla home, la memoria viene aggiornata subito (come per gli outfit generati dall’AI).
+
+### Già presente (4.20.0–4.20.1)
+- Card **Indossa di più**
+- Pulsanti ♥ / ✕ / Indossato sugli outfit generati
+- Zero chiamate AI aggiuntive
+
+## Effetto pratico
+Più usi like/dislike e “Indossato”, più l’outfit del mattino diventa *tuo* — anche senza spendere quota AI.
+
+---
+
+# Stylista 4.20.1 — Style Memory + UI
+
+## Novità rispetto a 4.20.0
+
+### Interfaccia visibile
+- **Card “Indossa di più”** in Home: mostra i capi sottoutilizzati con quanti giorni/volte e un pulsante “Usa in un look”.
+- **Feedback su ogni outfit generato**:
+  - ♥ Mi piace
+  - ✕ Non fa per me
+  - “Indossato”
+- Toast di conferma leggeri.
+- Stili coerenti con il tema chiaro/scuro dell’app.
+
+### Tecnico
+- Nuovo `js/style-memory-ui.js`
+- Gli outfit-card espongono `data-item-ids` e i pezzi `data-item-id` per un feedback affidabile
+- Service Worker cache `stylista-shell-v160-4.20.1`
+
+## Come provarlo subito
+1. Aggiungi alcuni capi e salva 1-2 outfit (o genera e salva).
+2. Torna in **Oggi**: dopo un po’ di uso compare la card “Indossa di più”.
+3. Genera un outfit e usa i pulsanti ♥ / ✕ / Indossato sotto la card.
+4. In console: `StylistaMemory.getPreferences()` e `StylistaMemoryUI.refresh()`.
+
+---
+
+# Stylista 4.20.0 — Style Memory (locale)
+
+## Novità
+
+- **Style Memory** (`js/style-memory.js`): motore locale di memoria e ranking.
+  - Tiene traccia di usi, accettazioni, rifiuti e salvataggi per ogni capo.
+  - Calcola un punteggio dinamico (recency, frequenza, preferenze, sottoutilizzo).
+  - Impara preferenze implicite (colori, formalità, fit) senza chiamate AI.
+  - API: `recordOutfitSaved`, `recordFeedback`, `recordWorn`, `getItemScore`, `getUnderusedItems`, `rankItems`, `getPreferences`.
+
+- Integrazione automatica:
+  - Quando salvi un outfit generato → aggiorna la memoria.
+  - Quando importi outfit → aggiorna la memoria.
+  - All’avvio → hydrate dei capi esistenti.
+
+## Cosa abilita (prossimi passi facili)
+
+- “Indossa di più” (capi sottoutilizzati)
+- Outfit del giorno locale-first (poco o zero AI)
+- Feedback Mi piace / Non mi piace
+- Capsule settimanale
+
+## Note
+
+- Zero impatto sulle quote AI gratuite.
+- Dati in `localStorage` (`stylista_style_memory_v1`, `stylista_style_prefs_v1`).
+- Compatibile con export/import esistenti.
+- Cache service worker aggiornata a `stylista-shell-v159-4.20.0`.
