@@ -23,7 +23,7 @@
     if (isLocked() && p !== getPersona()) { var s0 = document.getElementById('personaSelect'); if (s0) s0.value = getPersona(); return; }
     try { localStorage.setItem(PERSONA_KEY, p); } catch (e) {}
     document.body.dataset.persona = p;
-    if (p === 'uomo' && document.body.dataset.screen === 'makeup' && window.WardrobeNavigation) window.WardrobeNavigation.go('fitting');
+    try { window.dispatchEvent(new Event('stylista:persona')); } catch (e) {}
     var s = api.state;
     if (s && s.profile) {
       s.profile.gender = p;

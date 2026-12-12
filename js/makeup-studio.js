@@ -53,6 +53,10 @@
       { id: 'transfer', name: 'Da foto' }, { id: 'paint', name: 'Disegno' }
     ]}
   ];
+  /* Profilo: donna = niente tagli maschili; uomo = solo Capelli e barba (tagli maschili + barba e baffi). */
+  const personaNow = () => { try { return localStorage.getItem('stylista_persona') || ''; } catch (e) { return ''; } };
+  const MALE_TABS = ['uomo', 'barba'];
+  const visibleCats = () => personaNow() === 'uomo' ? CATS.filter(c => c.id === 'hair') : CATS;
   const CAT_BY_ID = {};
   CATS.forEach(c => { CAT_BY_ID[c.id] = c; (c.subs || []).forEach(s => { CAT_BY_ID[s.id] = c; }); });
   function resolveTool(cat) {
@@ -125,6 +129,7 @@
     if (anchor) anchor.insertAdjacentElement('afterend', sec); else panel.appendChild(sec);
     wire();
     buildCatbar();
+    syncPersona();
   }
   /* ---------- Chiusura editor: dialogo interno (niente confirm() bloccante), anti doppio-tocco, integrazione con il tasto/gesto Indietro ---------- */
   function inAppConfirm(msg, okLabel, cancelLabel) {
@@ -496,8 +501,8 @@
   function buildCatbar() {
     const bar = $('mkCatbar'); bar.innerHTML = '';
     const iconOf = c => ({ pelle: 'base', viso: 'blush', occhi: 'shadow', extra: 'paint' }[c.id] || c.id);
-    CATS.forEach(c => {
-      const b = el('button', 'mk-cat', svg(iconOf(c), 22) + '<span>' + c.name + '</span>');
+    visibleCats().forEach(c => {
+      const b = el('button', 'mk-cat', svg(iconOf(c), 22) + '<span>' + (c.id === 'hair' && personaNow() === 'uomo' ? 'Capelli e barba' : c.name) + '</span>');
       b.type = 'button'; b.dataset.cat = c.id; b.setAttribute('aria-pressed', 'false');
       b.addEventListener('click', () => selectCat(c.id));
       bar.appendChild(b);
@@ -513,6 +518,24 @@
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
     if (bar) bar.scrollLeft = left; // preserve scroll position (anti-reset bug)
+  }
+  // Adegua lo Studio al profilo (donna/uomo): barra categorie, testi e stato capelli. Chiamata all'avvio, a ogni navigazione e al cambio profilo.
+  function syncPersona() {
+    const per = personaNow();
+    if (S._per === per) return;
+    S._per = per;
+    const kick = document.querySelector('#mkEmpty .ui-kicker'), h3 = document.querySelector('#mkEmpty h3');
+    if (kick) kick.textContent = per === 'uomo' ? 'Capelli e barba' : 'Trucco su foto';
+    if (h3) h3.textContent = per === 'uomo' ? 'Prova capelli e barba su una tua foto' : 'Prova il trucco su una tua foto';
+    const intro = document.querySelector('#panel-makeup .screen-intro');
+    if (intro) {
+      const t = intro.querySelector('h2'), sb = intro.querySelector('.sub');
+      if (t) t.textContent = per === 'uomo' ? 'Capelli e barba' : 'Trucco';
+      if (sb) sb.textContent = per === 'uomo' ? 'Prova tagli, barba e baffi su una tua foto: tutto sul dispositivo.' : 'Prova il trucco su una tua foto: tutto sul dispositivo.';
+    }
+    if (per === 'uomo') S.cat = 'hair';
+    if ($('mkCatbar')) buildCatbar();
+    try { renderControls(); } catch (e) {}
   }
   function selectCat(id) {
     const bar = $('mkCatbar');
@@ -716,7 +739,8 @@
   async function applyHaircutViaAI() {
     const H = S.hair || {};
     const preset = findPreset(H.selectedId);
-    if (!preset && H.mode !== 'tinta') {
+    const beard = personaNow() === 'donna' ? null : findPreset(H.beardId);
+    if (!preset && !beard && H.mode !== 'tinta') {
       status('Scegli prima un taglio o una tinta.');
       toast('Scegli un taglio prima di applicare');
       return;
@@ -747,8 +771,10 @@
     if (preset) {
       styleParts.push(preset.en || preset.name);
     }
-    let prompt = 'Edit this photo of a real person. Change ONLY the hair. ';
+    const changesHair = !!(preset || colorName || H.mode === 'tinta');
+    let prompt = 'Edit this photo of a real person. Change ONLY the ' + (beard ? (changesHair ? 'hair and the facial hair (beard and moustache)' : 'facial hair (beard and moustache)') : 'hair') + '. ';
     if (styleParts.length) prompt += 'New hairstyle: ' + styleParts.join(', ') + '. ';
+    if (beard) prompt += 'New facial hair: ' + (beard.en || beard.name) + '. Use the same color as the natural hair. ' + (changesHair ? '' : 'Keep the hair exactly as in the original photo. ');
     if (colorName) prompt += 'Hair color: ' + colorName + '. ';
     else if (preset && preset.color) {
       const cn = (HAIR_COLORS.find(x => x[1].toLowerCase() === preset.color.toLowerCase()) || ['', ''])[0];
@@ -900,6 +926,7 @@
       S.look = keepLook; S.strength = keepStrength; S.adjust = keepAdjust;
       if (S.hair) {
         S.hair.selectedId = keepHair.selectedId;
+        S.hair.beardId = keepHair.beardId;
         S.hair.tab = keepHair.tab;
         S.hair.mode = keepHair.mode;
         S.hair.color = keepHair.color;
@@ -1015,19 +1042,23 @@
     });
     box.appendChild(modeRow);
 
-    if (!H.gender) { let per2 = ''; try { per2 = localStorage.getItem('stylista_persona') || ''; } catch (e) {} H.gender = per2 === 'uomo' || H.tab === 'uomo' ? 'm' : 'f'; }
+    const per = personaNow();
+    if (per === 'uomo') H.gender = 'm'; else if (per === 'donna') H.gender = 'f';
+    else if (!H.gender) H.gender = MALE_TABS.includes(H.tab) ? 'm' : 'f';
+    { const sp = findPreset(H.selectedId); if (sp && (H.gender === 'm') !== MALE_TABS.includes(sp.tab)) H.selectedId = null; }
+    if (H.gender !== 'm') H.beardId = null;
     const genRow = el('div', 'mk-pills mk-hair-gender');
     [['f', 'Femminile'], ['m', 'Maschile']].forEach(([gid, glabel]) => {
       const gb = el('button', 'mk-pill' + (H.gender === gid ? ' on' : ''), glabel);
       gb.type = 'button'; gb.setAttribute('aria-pressed', H.gender === gid ? 'true' : 'false');
-      gb.addEventListener('click', () => { H.gender = gid; H.tab = gid === 'm' ? 'uomo' : ((HAIR_TABS.find(t => t.id !== 'uomo') || {}).id || 'lunghi'); renderControls(); });
+      gb.addEventListener('click', () => { H.gender = gid; H.tab = gid === 'm' ? 'uomo' : ((HAIR_TABS.find(t => !MALE_TABS.includes(t.id)) || {}).id || 'lunghi'); renderControls(); });
       genRow.appendChild(gb);
     });
-    box.appendChild(genRow);
-    if (H.gender === 'm' && H.tab !== 'uomo') H.tab = 'uomo';
-    if (H.gender === 'f' && H.tab === 'uomo') H.tab = (HAIR_TABS.find(t => t.id !== 'uomo') || {}).id || 'lunghi';
+    if (!per) box.appendChild(genRow); // con il profilo scelto (donna/uomo) non serve il selettore
+    if (H.gender === 'm' && !MALE_TABS.includes(H.tab)) H.tab = 'uomo';
+    if (H.gender === 'f' && MALE_TABS.includes(H.tab)) H.tab = (HAIR_TABS.find(t => !MALE_TABS.includes(t.id)) || {}).id || 'lunghi';
     const tabRow = el('div', 'mk-pills mk-hair-tabs');
-    HAIR_TABS.filter(t => H.gender === 'm' ? t.id === 'uomo' : t.id !== 'uomo').forEach(t => {
+    HAIR_TABS.filter(t => H.gender === 'm' ? MALE_TABS.includes(t.id) : !MALE_TABS.includes(t.id)).forEach(t => {
       const b = el('button', 'mk-pill' + (H.tab === t.id ? ' on' : ''), t.label);
       b.type = 'button';
       b.setAttribute('aria-pressed', H.tab === t.id ? 'true' : 'false');
@@ -1038,16 +1069,17 @@
 
     const presets = HAIR_PRESETS[H.tab] || [];
     const strip = el('div', 'mk-looks mk-hair-presets');
+    const selKey = H.tab === 'barba' ? 'beardId' : 'selectedId';
     presets.forEach(p => {
-      const on = H.selectedId === p.id;
+      const on = H[selKey] === p.id;
       const card = el('button', 'mk-look' + (on ? ' on' : ''));
       card.type = 'button';
       card.setAttribute('aria-pressed', on ? 'true' : 'false');
       card.innerHTML = (HC ? '<span class="hc-th">' + HC.thumb(p) + '</span>' : '') + (p.isNew ? '<span class="hc-new">Nuovo</span>' : '') + '<b>' + esc(p.name) + '</b><small>' + esc(p.desc) + '</small>' + (on ? '<span class="mk-hair-check" aria-hidden="true">✓</span>' : '');
       card.title = p.name + ' — ' + p.desc;
       card.addEventListener('click', () => {
-        if (S.hairState === 'preview' && H.selectedId !== p.id) hairRestore(true); // cambio taglio: la foto torna all'originale
-        H.selectedId = p.id; H.variant = 0;
+        if (S.hairState === 'preview' && H[selKey] !== p.id) hairRestore(true); // cambio taglio: la foto torna all'originale
+        H[selKey] = p.id; H.variant = 0;
         status(p.name + ' — premi Applica taglio AI');
         renderControls(); schedule();
       });
@@ -1074,10 +1106,10 @@
 
     const actions = el('div', 'mk-hair-actions');
     const preview = S.hairState === 'preview' && !!S.hairBase;
-    const ok = el('button', (preview ? 'secondary' : 'primary') + ' mk-small', preview ? 'Rigenera' : 'Applica taglio AI');
+    const ok = el('button', (preview ? 'secondary' : 'primary') + ' mk-small', preview ? 'Rigenera' : (personaNow() === 'uomo' ? 'Applica con AI' : 'Applica taglio AI'));
     ok.type = 'button';
     ok.addEventListener('click', async () => {
-      if (!H.selectedId) { status('Scegli uno stile.'); toast('Scegli uno stile'); return; }
+      if (!H.selectedId && !H.beardId) { status('Scegli uno stile.'); toast('Scegli uno stile'); return; }
       pushUndo(snap());
       try { S.look._hair = JSON.parse(JSON.stringify(H)); } catch (e) {}
       if (H.mode === 'tinta') schedule();
@@ -1091,7 +1123,7 @@
       actions.appendChild(acc); actions.appendChild(rev);
     }
     actions.appendChild(ok);
-    if (H.selectedId || H.mode === 'tinta' || preview) box.appendChild(actions);
+    if (H.selectedId || H.beardId || H.mode === 'tinta' || preview) box.appendChild(actions);
     box.appendChild(el('p', 'sub', 'Taglio reale via proxy AI. La tinta locale è solo anteprima.'));
   }
 
@@ -1416,5 +1448,7 @@
 
   build();
   document.addEventListener('wardrobe:navigate', build);
+  document.addEventListener('wardrobe:navigate', syncPersona);
+  window.addEventListener('stylista:persona', syncPersona);
   window.StylistaMakeupStudio = { state: S, openPhoto, applyLook, exportPNG };
 })();

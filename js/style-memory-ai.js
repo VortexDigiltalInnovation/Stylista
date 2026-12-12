@@ -403,7 +403,7 @@ Capi capsule: ${JSON.stringify(items.map(compactItem))}
       refreshMorningAgent();
       toast(n ? ('Ciao, ' + n) : 'Nome rimosso');
       // saluto vocale immediato
-      speakText(timeGreeting(n) + '.');
+      if (isGreetVoiceOn()) speakText(timeGreeting(n) + '.');
     });
 
     return bar;
@@ -1044,6 +1044,15 @@ Preferenze memoria: ${JSON.stringify(prefsBrief() || {})}
     return timeGreeting(getUserName()) + '.';
   }
 
+  // Interruttore «Saluto vocale» (Profilo). Vale per il benvenuto automatico e dopo il nome; il tasto 🔊 resta sempre attivo.
+  const GREET_VOICE_KEY = 'stylista_greet_voice_off';
+  function isGreetVoiceOn() { try { return localStorage.getItem(GREET_VOICE_KEY) !== '1'; } catch (e) { return true; } }
+  function setGreetVoice(on) {
+    try { if (on) localStorage.removeItem(GREET_VOICE_KEY); else localStorage.setItem(GREET_VOICE_KEY, '1'); } catch (e) {}
+    if (!on) { try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {} }
+    return !!on;
+  }
+
   function markGreetingSpoken() {
     try { localStorage.setItem('stylista_greet_spoken_' + todayKey(), '1'); } catch (e) {}
   }
@@ -1051,7 +1060,7 @@ Preferenze memoria: ${JSON.stringify(prefsBrief() || {})}
   // Usata anche dall'avvio guidato subito dopo l'inserimento del nome (c'è un tocco dell'utente, quindi l'audio parte).
   function speakWelcome() {
     try {
-      if (!window.speechSynthesis) return;
+      if (!window.speechSynthesis || !isGreetVoiceOn()) return;
       speakText(welcomeLine(), { quiet: true });
       markGreetingSpoken();
     } catch (e) {}
@@ -1064,7 +1073,7 @@ Preferenze memoria: ${JSON.stringify(prefsBrief() || {})}
       if (localStorage.getItem(key) === '1') return;
       // niente saluto vocale finché non c'è un nome (evita un «Buongiorno» a vuoto prima dell'avvio guidato)
       if (!getUserName()) return;
-      if (!window.speechSynthesis) return;
+      if (!window.speechSynthesis || !isGreetVoiceOn()) return;
       speakText(welcomeLine(), { quiet: true });
       // marca comunque dopo breve delay: se il browser blocca l'audio non si insiste
       setTimeout(markGreetingSpoken, 1200);
@@ -1137,6 +1146,8 @@ Preferenze memoria: ${JSON.stringify(prefsBrief() || {})}
     getUserName,
     setUserName,
     speakWelcome,
+    isGreetVoiceOn,
+    setGreetVoice,
     speakText,
     canUseAi
   };

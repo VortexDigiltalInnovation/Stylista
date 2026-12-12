@@ -816,3 +816,4 @@ html.onb2-open,html.onb2-open body{overflow:hidden}
 
 /* 4.20.22 nome nel Profilo */
 .pf-name-row{display:flex;gap:10px;margin-top:6px}.pf-name-row input{flex:1;min-width:0;min-height:48px;box-sizing:border-box;padding:10px 14px;font:400 1rem 'Jost',system-ui,sans-serif;color:var(--text);background:var(--surface,#fff);border:1px solid var(--hair,#d8d3ca);border-radius:10px;-webkit-appearance:none;appearance:none}.pf-name-row button{min-height:48px;min-width:44px}
+.pf-voice-row{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:8px}.pf-voice-row input{width:22px;height:22px;flex:none}

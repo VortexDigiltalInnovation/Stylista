@@ -450,7 +450,8 @@
       card = document.createElement('div'); card.className = 'card'; card.id = 'pfNameCard';
       card.innerHTML = '<label class="sub" for="pfNameInput">Il tuo nome</label>' +
         '<div class="pf-name-row"><input id="pfNameInput" type="text" maxlength="40" placeholder="Il tuo nome" autocomplete="given-name" autocapitalize="words" enterkeyhint="done">' +
-        '<button type="button" class="secondary" id="pfNameSave">Salva</button></div><p class="onb2-status" id="pfNameSt" role="status" aria-live="polite"></p>';
+        '<button type="button" class="secondary" id="pfNameSave">Salva</button></div><p class="onb2-status" id="pfNameSt" role="status" aria-live="polite"></p>' +
+        '<label class="checkbox-row pf-voice-row" for="pfGreetVoice"><input id="pfGreetVoice" type="checkbox"><span>Saluto vocale (una volta al giorno)</span></label>';
       var intro = panel.querySelector('.screen-intro');
       if (intro && intro.nextSibling) panel.insertBefore(card, intro.nextSibling); else panel.appendChild(card);
       var inp = card.querySelector('#pfNameInput'), st = card.querySelector('#pfNameSt');
@@ -462,9 +463,13 @@
         try { var M = window.StylistaMemoryAI; if (M && M.refreshMorningAgent) M.refreshMorningAgent(); } catch (e) { }
         st.textContent = 'Nome salvato: ' + n; st.className = 'onb2-status';
       };
+      var gv = card.querySelector('#pfGreetVoice');
+      gv.addEventListener('change', function () { var M = window.StylistaMemoryAI; if (M && M.setGreetVoice) M.setGreetVoice(gv.checked); });
       card.querySelector('#pfNameSave').addEventListener('click', save);
       inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); save(); } });
     }
+    var gv2 = document.getElementById('pfGreetVoice'), M2 = window.StylistaMemoryAI;
+    if (gv2 && M2 && M2.isGreetVoiceOn) gv2.checked = M2.isGreetVoiceOn();
     var i2 = document.getElementById('pfNameInput');
     if (i2 && document.activeElement !== i2) i2.value = getName();
   }

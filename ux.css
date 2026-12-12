@@ -868,7 +868,7 @@ main,
 .prova-switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin:0 0 12px;border-radius:14px;background:var(--surface-2)}
 .prova-switch a{min-height:44px;display:flex;align-items:center;justify-content:center;border-radius:11px;color:var(--text);text-decoration:none;font-weight:600}
 .prova-switch a[aria-current=page]{background:var(--surface);box-shadow:0 1px 4px #0002}
-body[data-persona=uomo] .prova-switch{display:none}
+.only-m{display:none}body[data-persona=uomo] .only-m{display:inline}body[data-persona=uomo] .only-f{display:none}
 #panel-home.active{display:flex!important;flex-direction:column}
 #panel-home>#dailyOutfitCard{order:-2}#panel-home>#homeWeatherBox{order:-1}
 .ai-wait{position:fixed;z-index:10000;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));max-width:480px;margin:auto;padding:14px 16px;border-radius:18px;background:var(--surface);color:var(--text);border:1px solid var(--border);box-shadow:0 10px 30px #0004}

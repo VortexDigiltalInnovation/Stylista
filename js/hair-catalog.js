@@ -211,6 +211,40 @@
     return { pre: pre, cap: c, post: post };
   }
 
+  /* ---------- barba e baffi (silhouette; foto in assets/hair/thumb/<id>.jpg se presenti) ---------- */
+  var MOUTH = '<ellipse cx="32" cy="44.3" rx="4.8" ry="2.2" fill="' + SKIN + '"/><path d="M28.6 43.6Q32 45.6 35.4 43.6Q32 44.4 28.6 43.6Z" fill="#c4686f"/>';
+  function bp(d, extra) { return '<path d="' + d + '" fill="' + HAIR + '"' + (extra || '') + '/>'; }
+  function full(chin, b) {
+    b = b || 0;
+    return 'M' + f1(20.4 - b) + ' 30C' + f1(20.2 - b) + ' 40 ' + f1(24 - b * 0.2) + ' ' + (chin - 3) + ' 32 ' + chin +
+      'C' + f1(40 + b * 0.2) + ' ' + (chin - 3) + ' ' + f1(43.8 + b) + ' 40 ' + f1(43.6 + b) + ' 30L42 30C41.6 35 40.5 38.5 38.6 40.5Q32 38.6 25.4 40.5C23.5 38.5 22.4 35 22 30Z';
+  }
+  var MUS = 'M25.6 41.6Q28.6 39.4 32 40.8Q35.4 39.4 38.4 41.6Q35.6 43 32 42Q28.4 43 25.6 41.6Z';
+  var GOAT = 'M28.2 44.8Q32 46.6 35.8 44.8L36.6 48.2Q34.6 52.6 32 52.8Q29.4 52.6 27.4 48.2Z';
+  var STRIP = 'M20.6 31Q20.4 44 32 51.6Q43.6 44 43.4 31L41.8 31Q41.6 42.6 32 49.2Q22.4 42.6 22.2 31Z';
+  var PENCIL = '<path d="M26.6 41.2Q32 39.6 37.4 41.2" stroke="' + HAIR + '" stroke-width="1.1" fill="none" stroke-linecap="round"/>';
+  function beard(b) {
+    switch (b) {
+      case 'stubble': return bp(full(51), ' opacity=".3"');
+      case 'short': return bp(full(51.4)) + MOUTH;
+      case 'medium': return bp(full(53.6, 0.6)) + MOUTH;
+      case 'thick': return bp(full(55.4, 1.2)) + MOUTH;
+      case 'long': return bp(full(64, 1.6)) + MOUTH;
+      case 'goatee': return bp(GOAT);
+      case 'vandyke': return bp(GOAT) + bp(MUS);
+      case 'anchor': return bp('M28.2 44.8Q32 46.6 35.8 44.8L36.4 48Q34 54 32 54.6Q30 54 27.6 48Z') + bp('M21.2 31Q21.4 44 31.2 50.4L32 50.6L32.8 50.4Q42.6 44 42.8 31L42 31Q41.8 43 32 49.6Q22.2 43 22 31Z') + PENCIL;
+      case 'chinstrap': return bp(STRIP);
+      case 'balbo': return bp('M26.6 44.4Q32 46.4 37.4 44.4L38.4 48.6Q36 53.4 32 53.6Q28 53.4 25.6 48.6Z') + bp(MUS);
+      case 'chops': return bp('M20.4 27L23.6 28Q24.8 36 25.6 41.2L22 41.4Q20.6 34 20.4 27Z') + bp('M43.6 27L40.4 28Q39.2 36 38.4 41.2L42 41.4Q43.4 34 43.6 27Z') + bp(MUS);
+      case 'mustache': return bp(MUS);
+      case 'handlebar': return bp('M23 39.2Q24.4 41.4 27 41.2Q29.5 39.8 32 41Q34.5 39.8 37 41.2Q39.6 41.4 41 39.2Q40 43.2 36.4 42.8Q34 42.4 32 42.2Q30 42.4 27.6 42.8Q24 43.2 23 39.2Z');
+      case 'pencil': return PENCIL;
+      case 'horseshoe': return bp('M26 40.6Q32 38.8 38 40.6L38.6 49.2L36.4 49.2L36 42.8Q32 42.2 28 42.8L27.6 49.2L25.4 49.2Z');
+      case 'soul': return bp('M30.8 45.6Q32 46.4 33.2 45.6Q33.6 47.6 32 49Q30.4 47.6 30.8 45.6Z');
+      default: return '';
+    }
+  }
+
   /* ---------- miniatura ---------- */
   function features() {
     return '<g class="hc-face">' +
@@ -225,7 +259,7 @@
 
   /* Miniature fotografiche (assets/hair/thumb/<id>.jpg) create dall'utente. Dove manca la foto resta la silhouette disegnata. */
   var PHOTOS = {};
-  'c1 c10 c11 c12 c13 c14 c15 c16 c17 c18 c19 c2 c20 c21 c22 c23 c3 c4 c5 c6 c7 c8 c9 f1 f2 f3 f4 f5 f6 f7 f8 l1 l10 l11 l12 l13 l14 l15 l16 l2 l3 l4 l5 l6 l7 l8 l9 m1 m10 m11 m12 m13 m14 m15 m2 m3 m4 m5 m6 m7 m8 m9 nc1 nc2 nc3 nc4 nc5 nc6 nc7 nc8 nf1 nf2 nf3 nf4 nl1 nl2 nl3 nl4 nl5 nl6 nm1 nm2 nm3 nm4 nm5 nm6 no1 nr1 nr2 nr3 nr4 nr5 nr6 nr7 nr8 o1 o10 o11 o12 o13 o14 o15 o2 o3 o4 o5 o6 o7 o8 o9 r1 r10 r11 r12 r13 r14 r15 r16 r17 r18 r2 r3 r4 r5 r6 r7 r8 r9'.split(' ').forEach(function (k) { PHOTOS[k] = 1; });
+  'c1 c10 c11 c12 c13 c14 c15 c16 c17 c18 c19 c2 c20 c21 c22 c23 c3 c4 c5 c6 c7 c8 c9 f1 f2 f3 f4 f5 f6 f7 f8 l1 l10 l11 l12 l13 l14 l15 l16 l2 l3 l4 l5 l6 l7 l8 l9 m1 m10 m11 m12 m13 m14 m15 m2 m3 m4 m5 m6 m7 m8 m9 nc1 nc2 nc3 nc4 nc5 nc6 nc7 nc8 nf1 nf2 nf3 nf4 nl1 nl2 nl3 nl4 nl5 nl6 nm1 nm2 nm3 nm4 nm5 nm6 no1 no2 no3 no4 no5 no6 nr1 nr2 nr3 nr4 nr5 nr6 nr7 nr8 nu1 nu10 nu11 nu12 nu2 nu3 nu4 nu5 nu6 nu7 nu8 nu9 o1 o10 o11 o12 o13 o14 o15 o2 o3 o4 o5 o6 o7 o8 o9 r1 r10 r11 r12 r13 r14 r15 r16 r17 r18 r2 r3 r4 r5 r6 r7 r8 r9 u1 u10 u11 u12 u13 u14 u15 u16 u17 u18 u19 u2 u20 u21 u22 u23 u24 u25 u3 u4 u5 u6 u7 u8 u9'.split(' ').forEach(function (k) { PHOTOS[k] = 1; });
   function thumb(g, presetId) {
     var s = '<svg class="hc-svg" viewBox="0 -6 64 83" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">' +
       '<defs><linearGradient id="hcSheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset=".45" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></linearGradient>' +
@@ -248,6 +282,7 @@
     s += '<path d="M28 46L28 58Q32 62 36 58L36 46Z" fill="' + SKIN + '"/><path d="M28 50L28 58Q32 62 36 58L36 50Q32 54 28 50Z" fill="#000" opacity=".1"/>';
     s += '<ellipse cx="' + CX + '" cy="35" rx="12" ry="15" fill="' + SKIN + '" stroke="' + LINE + '" stroke-width=".4"/>';
     s += features();
+    if (g.b) s += H(beard(g.b));
     if (g.m) {
       s += H(mn.cap) + H(g.len ? bm.front : '');
     } else if (g.up) {
@@ -267,7 +302,7 @@
   // [id, nome, descrizione breve, descrizione inglese per il motore AI, parametri disegno]
   var T = [
     { id: 'lunghi', label: 'Lunghi' }, { id: 'medi', label: 'Medi' }, { id: 'corti', label: 'Corti' }, { id: 'frange', label: 'Frange' },
-    { id: 'raccolti', label: 'Raccolti' }, { id: 'onde', label: 'Onde e ricci' }, { id: 'uomo', label: 'Uomo' }
+    { id: 'raccolti', label: 'Raccolti' }, { id: 'onde', label: 'Onde e ricci' }, { id: 'uomo', label: 'Uomo' }, { id: 'barba', label: 'Barba e baffi' }
   ];
   var D = {
     lunghi: [
@@ -403,6 +438,25 @@
       ['u23', 'Shaggy uomo', 'Scalato scompigliato', 'men\'s shaggy layered cut with a wispy fringe', { len: 'ear', bang: 'wispy', wave: 1, vol: 3 }],
       ['u24', 'Flat top', 'A spazzola', 'flat top: short upright hair cut flat on top, faded sides', { m: 'flat' }],
       ['u25', 'Ciuffo spettinato', 'Spiky', 'short spiky textured hair', { m: 'spiky' }]
+    ],
+    barba: [
+      ['b1', 'Senza barba', 'Rasato', 'clean-shaven face, smooth bare skin with no beard and no moustache', { m: 'classic', b: 'none' }],
+      ['b2', 'Barba di 3 giorni', 'Stubble', 'light even three-day stubble on the cheeks, jaw and chin', { m: 'classic', b: 'stubble' }],
+      ['b3', 'Barba corta', 'Curata', 'short neatly groomed full beard with a clean cheek line', { m: 'classic', b: 'short' }],
+      ['b4', 'Barba media', 'Piena', 'medium-length full beard with defined edges', { m: 'classic', b: 'medium' }],
+      ['b5', 'Barba folta', 'Voluminosa', 'thick, dense full beard', { m: 'classic', b: 'thick' }],
+      ['b6', 'Barba lunga', 'Sul petto', 'long full beard reaching the chest', { m: 'classic', b: 'long' }],
+      ['b7', 'Pizzetto', 'Solo mento', 'goatee: hair on the chin only, clean-shaven cheeks and no moustache', { m: 'classic', b: 'goatee' }],
+      ['b8', 'Van Dyke', 'Pizzetto e baffi', 'Van Dyke: goatee with a separate moustache and clean-shaven cheeks', { m: 'classic', b: 'vandyke' }],
+      ['b9', 'Barba ad ancora', 'Anchor', 'anchor beard: pointed chin beard with a thin jawline strip and a pencil moustache', { m: 'classic', b: 'anchor' }],
+      ['b10', 'Collare', 'Chinstrap', 'chinstrap beard: a thin beard along the jawline only', { m: 'classic', b: 'chinstrap' }],
+      ['b11', 'Balbo', 'Mento staccato', 'balbo beard: a detached rounded chin beard with a moustache and clean cheeks', { m: 'classic', b: 'balbo' }],
+      ['b12', 'Basette lunghe', 'Mutton chops', 'mutton chops: long thick sideburns with a moustache and a clean-shaven chin', { m: 'classic', b: 'chops' }],
+      ['b13', 'Baffi all\'inglese', 'Classici', 'classic neatly trimmed moustache above the upper lip, clean-shaven chin and cheeks', { m: 'classic', b: 'mustache' }],
+      ['b14', 'Baffi a manubrio', 'Handlebar', 'handlebar moustache with waxed upturned tips, clean-shaven chin and cheeks', { m: 'classic', b: 'handlebar' }],
+      ['b15', 'Baffi sottili', 'Pencil', 'thin pencil moustache, clean-shaven chin and cheeks', { m: 'classic', b: 'pencil' }],
+      ['b16', 'Baffi a ferro di cavallo', 'Horseshoe', 'horseshoe moustache with vertical legs down both sides of the mouth', { m: 'classic', b: 'horseshoe' }],
+      ['b17', 'Soul patch', 'Sotto il labbro', 'soul patch: a small tuft of hair under the lower lip only', { m: 'classic', b: 'soul' }]
     ]
   };
 

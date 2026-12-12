@@ -8,7 +8,6 @@
   function go(screen,update=true){
     screen=String(screen||'home').replace(/^panel-/, '');
     if(alias[screen])screen=alias[screen];
-    if(screen==='makeup'&&document.body.dataset.persona==='uomo')screen='fitting';
     if(!Object.prototype.hasOwnProperty.call(titles,screen))screen='home';
     const target=document.getElementById('panel-'+screen);if(!target)return;
     document.querySelectorAll('.panel').forEach(panel=>{const selected=panel===target;panel.classList.toggle('active',selected);panel.hidden=!selected;panel.setAttribute('aria-hidden',selected?'false':'true');});

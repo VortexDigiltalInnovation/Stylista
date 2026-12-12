@@ -1,8 +1,17 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.20.23';
+  const VERSION = '4.20.25';
   const LOG = [
+    { v: '4.20.25', date: '12 dicembre 2026', items: [
+      'Capelli: miniature fotografiche per tutti i 170 stili (uomo, onde e ricci compresi)',
+      'Profilo donna: nessun taglio maschile. Profilo uomo: tagli maschili e nuova sezione «Barba e baffi» (17 stili)',
+      'Uomo: l’Studio ora si apre come «Capelli e barba»; taglio e barba si possono applicare insieme'
+    ] },
+    { v: '4.20.24', date: '12 dicembre 2026', items: [
+      'Profilo: interruttore «Saluto vocale» (il tasto 🔊 in Home resta sempre attivo)',
+      'Nuovo test che controlla le miniature dei capelli'
+    ] },
     { v: '4.20.23', date: '12 dicembre 2026', items: [
       'Pulizia: changelog unico (CHANGELOG.md) e un solo percorso di avvio guidato'
     ] },

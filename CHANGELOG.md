@@ -5,6 +5,25 @@ Una sola cronologia, dalla versione più recente. (Prima era divisa in un file p
 
 ---
 
+# Stylista 4.20.25 — Profili donna/uomo, barba e baffi, miniature complete
+
+- **Miniature**: aggiunte le foto per 37 stili uomo e 5 onde/ricci (ora 170 su 170, badge «Nuovo» rimosso dai ritagli).
+- **Profilo donna**: nello Studio capelli non compaiono più il selettore Femminile/Maschile né le schede Uomo e Barba, nemmeno se lo stato è rimasto da un profilo precedente.
+- **Profilo uomo**: lo Studio non rimanda più a «Capi». Si apre come «Capelli e barba» (barra con la sola voce Capelli, consulente trucco e analisi viso nascosti) con le schede **Uomo** (37 tagli) e **Barba e baffi** (17 stili: barba 3 giorni, corta, media, folta, lunga, pizzetto, Van Dyke, ad ancora, collare, balbo, basette, baffi all'inglese/manubrio/sottili/ferro di cavallo, soul patch, senza barba).
+- Taglio e barba si scelgono e si applicano insieme con l'AI; con la sola barba il prompt dice all'AI di non toccare i capelli.
+- Cambio profilo dal vivo: la barra e le schede si aggiornano subito e le selezioni maschili vengono azzerate.
+- Le miniature della barba sono silhouette disegnate (nessuna foto fornita per ora).
+- **Test**: nuovo `tests/persona.py` (19 controlli); `tests/hair-thumbs.mjs` ora conta anche le barbe.
+
+---
+
+# Stylista 4.20.24
+
+- **Profilo**: interruttore «Saluto vocale (una volta al giorno)», acceso di default. Spento: niente saluto automatico né dopo il nome; il tasto 🔊 in Home continua a funzionare.
+- **Test**: `tests/hair-thumbs.mjs` controlla che ogni miniatura abbia il suo preset, sia elencata nel catalogo e non manchi il file; `tests/onboarding.py` verifica anche l'interruttore.
+
+---
+
 # Stylista 4.20.23 — Pulizia
 
 - I 19 file `CHANGELOG-4.20.x.md` sono uniti in un solo `CHANGELOG.md`.
