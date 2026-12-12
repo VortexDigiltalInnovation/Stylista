@@ -1,0 +1,111 @@
+/* Tema «couture»: nero, avorio, un solo oro. Caricato per ultimo: togliendo couture.css e js/couture.js si torna allo stile precedente. */
+:root{
+  --bg:#f5f1ea; --surface:#fffdf9; --surface-2:#ece6db; --text:#0f0d0b; --muted:#6a6155;
+  --border:#ddd4c4; --hair:#ddd4c4; --gold:#86672f; --gold-line:#c2a15f;
+  --radius:18px; --radius-btn:12px; --shadow:0 24px 50px -32px rgba(15,13,11,.45);
+  --foil:linear-gradient(105deg,#8a6a33 0%,#d9bd82 28%,#fff2cf 46%,#c2a15f 62%,#8a6a33 100%);
+  --noir:#0b0a09; --ivory:#f3ecdf; --ease:cubic-bezier(.2,.7,.15,1);
+}
+html.dark-theme,body.dark-theme{
+  --bg:#0b0a09; --surface:#141210; --surface-2:#1d1a16; --text:#f3ecdf; --muted:#a2998a;
+  --border:#302b23; --hair:#2b2620; --gold:#d9bd82; --gold-line:#b8975a;
+}
+/* Angoli arrotondati */
+.card,.settings-group,details.card,.outfit-card,.fitting-stage,#guideDock,dialog,.modal-content,.modal>div{border-radius:24px!important}
+.card,.settings-group,details.card{border-color:var(--hair);box-shadow:var(--shadow)}
+.outfit-card{border-top-width:1px}
+button.primary,.primary,button.secondary,.secondary,button.danger,.danger,.event-chip,.mk-pill,.mk-file,.status,.json-box,input,select,textarea,
+.brand-mark,.theme-toggle,.icon-settings,.mk-ic,.home-shortcut,.shortcut-symbol,.makeup-cta,#panel-fitting button,#panel-wardrobe button{border-radius:14px!important}
+.photo-tile,.item-card,.st-sw-img,.mk-look,.mk-recipe,.ui-fashion .fashion-card,.home-shortcut{border-radius:18px!important;overflow:hidden}
+.mk-look .hc-th,.hc-img,.photo-tile img,.item-card img,.piece-chip img{border-radius:12px!important}
+.badge,.pt-cat,.pt-flag{border-radius:999px!important}
+input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{border:1px solid var(--border);background:var(--surface);padding-left:14px;padding-right:14px}
+
+/* Scelta dei colori: rettangoli smussati al posto dei tondi */
+#panel-makeup .mk-sw,.mk-sw{width:46px;height:46px;min-width:46px;border-radius:15px!important;border:2px solid transparent;
+  box-shadow:0 2px 6px rgba(30,28,26,.16);background:var(--c)}
+.mk-sw[data-fin]{background:var(--c)}
+.mk-sw[data-fin="gloss"],.mk-sw[data-fin="shimmer"]{background:linear-gradient(135deg,rgba(255,255,255,.5),rgba(255,255,255,0) 45%),var(--c)}
+.mk-sw.on{border-color:var(--text)!important;outline:none;transform:scale(1.06);box-shadow:inset 0 0 0 2px #fff,0 3px 10px rgba(30,28,26,.22)!important}
+.mk-sw.on::after{content:"✓";display:grid;place-items:center;width:100%;height:100%;color:#fff;font:700 15px/1 var(--font-body);text-shadow:0 0 3px rgba(0,0,0,.8)}
+.mk-gl-dot{width:38px;height:38px;border-radius:13px!important}
+.mk-dot,.mk-look-dots i,*.mk-look-dots i{border-radius:4px!important;width:13px;height:13px}
+.mkp-sw i{border-radius:8px!important;width:24px;height:32px}
+.mk-recipe-swatches i,.st-recipe-swatches i,.insight-swatch,.st-chip-sw{border-radius:9px!important}
+
+/* Tipografia da rivista */
+h2{font-size:clamp(2.1rem,10vw,3rem);font-weight:500;letter-spacing:-.025em}
+h2::after{content:"";display:block;width:46px;height:1px;margin-top:10px;background:var(--foil)}
+h3{letter-spacing:-.015em}
+.brand-word{letter-spacing:.34em!important;text-transform:uppercase;font-size:1.25rem!important}
+header .app-version,header .brand-eyebrow{display:none}
+.brand-mark{background:var(--noir)!important;color:#d9bd82!important;border:1px solid #c2a15f!important}
+.card,.settings-group,details.card{border:1px solid var(--hair);box-shadow:var(--shadow);padding-top:1.3rem}
+
+/* Pulsanti: nero pieno, riflesso dorato che passa */
+button.primary,.primary,.fab,#panel-fitting button.primary,#mkControls button.primary{position:relative;overflow:hidden;background:var(--noir)!important;color:var(--ivory)!important;border:1px solid #c2a15f!important;letter-spacing:.22em;text-transform:uppercase}
+button.primary::after,.primary::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,233,184,.45) 50%,transparent 65%);transform:translateX(-120%);animation:co-sheen 5.5s var(--ease) infinite;pointer-events:none}
+button.secondary,.secondary{background:transparent!important;color:var(--text)!important;border:1px solid var(--border)!important}
+#panel-makeup .mk-file,#panel-fitting .mk-file{background:var(--noir)!important;color:var(--ivory)!important;border-color:#c2a15f!important}
+.event-chip,.mk-pill{background:transparent;border:1px solid var(--hair);letter-spacing:.14em}
+.event-chip.on,.event-chip.active,.event-chip[aria-pressed="true"],.mk-pill.on,.mk-cat.on,.mk-ic[aria-pressed="true"]{background:var(--noir)!important;color:#e8cf98!important;border-color:#c2a15f!important}
+.mk-cat{border-radius:14px!important}
+#mkEditor .mk-ic,#mkEditor #mkSave{background:var(--noir)!important;color:#e8cf98!important;border:1px solid rgba(194,161,95,.55)!important;box-shadow:none!important}
+.mk-look.on{border-color:var(--gold-line)!important;box-shadow:0 0 0 1.5px var(--gold-line),0 10px 22px -12px rgba(194,161,95,.9)!important}
+.home-extras-drawer{background:transparent!important;border-color:transparent!important}
+.home-more>summary,.home-extras-summary{background:var(--surface-2)!important;color:var(--text)!important;border-radius:14px!important;padding-left:16px;padding-right:16px}
+.home-extras-summary span,.home-more>summary span{color:inherit!important}
+button:not(.mk-ic):active,.tab-btn:active{transform:scale(.97)}
+button{transition:transform .18s var(--ease),background-color .3s,color .3s,border-color .3s}
+
+/* Barra in basso: sempre nera, filo d'oro */
+.tabs{background:rgba(11,10,9,.94)!important;border-top:1px solid rgba(194,161,95,.45)!important;border-radius:22px 22px 0 0!important}
+.tabs .tab-btn{color:#8f877a!important}
+.tabs .tab-btn.active{color:#e8cf98!important}
+.tabs .tab-btn::before{background:var(--foil)!important}
+
+/* Copertina nella Home */
+.co-cover{position:relative;overflow:hidden;margin:6px 0 16px;padding:34px 22px 24px;border-radius:22px!important;background:radial-gradient(120% 90% at 85% 0%,#3a2d18 0%,transparent 55%),var(--noir);color:var(--ivory);border:1px solid rgba(194,161,95,.4);box-shadow:var(--shadow);isolation:isolate}
+.co-cover::before{content:"S";position:absolute;right:-10px;bottom:-78px;font:italic 500 260px/1 var(--font-display);color:transparent;-webkit-text-stroke:1px rgba(194,161,95,.35);z-index:-1}
+.co-cover::after{content:"";position:absolute;inset:-40% -60%;background:linear-gradient(100deg,transparent 44%,rgba(255,225,165,.13) 50%,transparent 56%);animation:co-light 7s ease-in-out infinite;z-index:-1}
+.co-date{font-size:.6rem;letter-spacing:.42em;text-transform:uppercase;color:#c2a15f}
+.co-title{margin:14px 0 0;font:500 clamp(2.7rem,14vw,4rem)/.95 var(--font-display);letter-spacing:-.03em;color:var(--ivory)}
+.co-title em{display:block;font-style:italic;background:var(--foil);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:co-foil 6s ease-in-out infinite;padding-right:.1em}
+.co-rule{height:1px;width:100%;margin-top:22px;background:var(--foil);transform-origin:left;animation:co-rule 1.4s .2s var(--ease) both}
+
+/* Comparsa a cascata */
+.co-in{animation:co-in .8s var(--ease) both}
+
+/* Apertura a sipario */
+.co-intro{position:fixed;inset:0;z-index:100000;pointer-events:none;display:grid;place-items:center}
+.co-intro i{position:absolute;top:0;bottom:0;width:50.5%;background:var(--noir);animation:co-open 1s 1.15s cubic-bezier(.75,0,.2,1) both}
+.co-intro i:first-child{left:0;--to:-101%} .co-intro i:nth-child(2){right:0;--to:101%}
+.co-intro b{position:relative;font:500 clamp(1.8rem,9vw,2.8rem)/1 var(--font-display);letter-spacing:.42em;padding-left:.42em;text-transform:uppercase;color:#e8cf98;animation:co-word 1.6s var(--ease) both}
+.co-intro b::after{content:"";position:absolute;left:0;right:0;bottom:-16px;height:1px;background:var(--foil);animation:co-rule 1s .25s var(--ease) both}
+
+/* Rivelazione prima/dopo sul risultato */
+.co-reveal{position:absolute;pointer-events:none;z-index:6;animation:co-wipe 1.5s cubic-bezier(.65,0,.25,1) both}
+.co-blade{position:absolute;pointer-events:none;z-index:7;width:2px;background:var(--foil);box-shadow:0 0 18px 4px rgba(232,207,152,.75);animation:co-blade 1.5s cubic-bezier(.65,0,.25,1) both}
+
+@keyframes co-sheen{0%,70%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
+@keyframes co-light{0%,100%{transform:translateX(-30%)}55%{transform:translateX(30%)}}
+@keyframes co-foil{0%,100%{background-position:100% 0}50%{background-position:0 0}}
+@keyframes co-rule{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes co-in{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+@keyframes co-open{to{transform:translateX(var(--to))}}
+@keyframes co-word{0%{opacity:0;letter-spacing:.8em}45%,70%{opacity:1;letter-spacing:.42em}100%{opacity:0}}
+@keyframes co-wipe{from{clip-path:inset(0 0 0 0)}to{clip-path:inset(0 0 0 100%)}}
+@keyframes co-blade{from{transform:translateX(0);opacity:1}92%{opacity:1}to{transform:translateX(var(--w));opacity:0}}
+@media (prefers-reduced-motion:reduce){.co-intro,.co-reveal,.co-blade{display:none}.co-cover::after,button.primary::after,.primary::after,.co-title em,.co-in,.co-rule{animation:none!important}}
+
+/* precedenze sugli stili esistenti */
+html body #panel-home .co-cover{order:-100;flex:0 0 auto;grid-column:1/-1;min-height:250px}
+html body .co-cover p.co-title{font:500 clamp(2.9rem,15vw,4.2rem)/.95 var(--font-display)!important;margin:16px 0 0!important;color:var(--ivory)!important}
+html body .co-cover p.co-title em{display:block;font-size:1em}
+html body .tabs .tab-btn svg,html body .tabs .tab-btn svg *{stroke:currentColor!important;opacity:1!important}
+html body .tabs .tab-btn svg{color:inherit!important}
+html body header .brand-word{letter-spacing:.2em!important;font-size:1.1rem!important}
+html body header h1{min-width:0}
+html body #mkCatbar .mk-cat.on,html body #mkCatbar .mk-cat.on *{background:var(--noir)!important;color:#e8cf98!important;-webkit-text-fill-color:#e8cf98}
+html body #mkCatbar .mk-cat.on *{background:transparent!important}
+html body .co-cover p.co-title em{padding-bottom:.14em}

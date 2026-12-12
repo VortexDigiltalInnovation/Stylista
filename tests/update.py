@@ -4,7 +4,7 @@ from playwright.sync_api import sync_playwright
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 tmp = tempfile.mkdtemp(); site = os.path.join(tmp, 'site')
 ver = re.search(r'"version":"([\d.]+)"', open(os.path.join(root, 'version.json')).read()).group(1)
-a, b_, c_ = ver.split('.'); old = '%s.%s.%d' % (a, b_, int(c_) - 1)
+a, b_, c_ = ver.split('.'); old = '%s.%s.%d' % (a, b_, int(c_) - 1) if int(c_) else '%s.%d.99' % (a, int(b_) - 1)
 stamp = [time.time() - 3600]
 def deploy(v):
     shutil.rmtree(site, ignore_errors=True); shutil.copytree(root, site)

@@ -1027,6 +1027,7 @@
       let merged;
       try { merged = await keepIdentity(file, base, beard); }
       catch (e) { console.warn('ricomposizione', e); status('L\u2019immagine generata non mostra un viso riconoscibile: premi di nuovo per riprovare.'); toast('Modifica non applicata'); return; }
+      window.dispatchEvent(new Event('stylista:reveal'));
       S.src = merged; S.prev = scaledCopy(merged, base.k); S.an = E.analyze(merged, base.pts);
       S.hairBase = base; S.hairState = 'preview';
       S.look = keepLook; S.strength = keepStrength; S.adjust = keepAdjust;

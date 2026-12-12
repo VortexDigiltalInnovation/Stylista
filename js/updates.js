@@ -1,8 +1,13 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.20.31';
+  const VERSION = '4.21.0';
   const LOG = [
+    { v: '4.21.0', date: '12 dicembre 2026', items: [
+      'Nuova veste couture: nero, avorio e oro, con copertina nella Home',
+      'Apertura a sipario e comparsa animata delle schede',
+      'Nuovo taglio o barba: rivelazione prima/dopo'
+    ] },
     { v: '4.20.31', date: '12 dicembre 2026', items: [
       'Nuova grafica: sfondo avorio, schede arrotondate, accenti colorati',
       'Scelta dei colori con rettangoli smussati al posto dei tondi'
