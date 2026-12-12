@@ -436,9 +436,8 @@
   function start(opts) {
     opts = opts || {}; var per = window.StylistaPersona ? window.StylistaPersona.get() : (function () { try { return localStorage.getItem('stylista_persona') || ''; } catch (e) { return ''; } })();
     // Stesso ordine del Profilo: viso → corpo
-    var steps = ['sex', 'face', 'body', 'end'];
-    // Il nome si chiede al primo avvio e, se ancora manca, anche rifacendo l'avvio guidato dal Profilo
-    if (!getName() || !per) steps.unshift('name');
+    var steps = ['name', 'sex', 'face', 'body', 'end'];
+    // Il nome si chiede sempre; se è già salvato compare nel campo e basta toccare «Continua»
     S = { persona: per, body: null, face: null, faceUrl: null, steps: steps, i: 0, fromProfile: !!opts.fromProfile };
     run();
   }

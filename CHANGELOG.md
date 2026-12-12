@@ -5,6 +5,12 @@ Una sola cronologia, dalla versione più recente. (Prima era divisa in un file p
 
 ---
 
+# Stylista 4.21.5
+
+- Avvio guidato: chiede sempre il nome, con quello salvato già scritto.
+
+---
+
 # Stylista 4.21.4
 
 - Avvio guidato: chiede sempre Uomo o Donna, anche rifacendolo; i capi di base precedenti si possono sostituire.
