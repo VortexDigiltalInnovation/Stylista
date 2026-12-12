@@ -948,3 +948,16 @@ html body #panel-wardrobe #addFab{position:fixed;right:16px;bottom:calc(80px + e
 .add-actions>button[hidden]{display:none}
 .add-actions>button.is-empty{opacity:.45}
 .add-foot .status{margin:8px 0 0;max-height:7em;overflow-y:auto}
+
+/* 4.21.2: Salva non copre più le icone. La barra va a capo invece di scorrere sotto il tasto. */
+#mkEditor #mkTopBar.mk-top{flex-wrap:wrap!important;max-height:none!important;overflow:visible!important;row-gap:4px!important;height:auto!important;flex:0 0 auto!important;align-content:flex-start!important}
+#mkEditor #mkTopBar.mk-top .mk-ic{width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;flex:0 0 44px!important}
+#mkEditor #mkTopBar.mk-top #mkSave{position:static;height:44px!important;min-height:44px!important}
+@media (max-width:560px){
+  /* riga 1: indietro, foto, annulla, ripeti, Salva · riga 2: gli altri strumenti */
+  #mkEditor #mkTopBar .mk-grow{order:1}
+  #mkEditor #mkTopBar #mkSave{order:2}
+  #mkEditor #mkTopBar::after{content:"";order:3;flex:0 0 100%;height:0;margin:-4px 0 0}
+  #mkEditor #mkTopBar.mk-top :is(.mk-ic,#mkSave){margin:0!important}
+  #mkEditor #mkTopBar :is(#mkAdjust,#mkSplitBtn,#mkFav,#mkNotes,#mkHelp){order:4}
+}

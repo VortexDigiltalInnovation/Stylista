@@ -186,12 +186,18 @@
       i.src = src;
     });
   }
+  function starterFile(p, k, name) {
+    var slug = String(name).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    return 'assets/starter/' + (STARTER[p] ? p : 'donna') + '/' + ('0' + (k + 1)).slice(-2) + '-' + slug + '.jpg';
+  }
   async function starterList(p) {
     var out = [], rows = STARTER[p] || STARTER.donna;
     for (var k = 0; k < rows.length; k++) {
       var r = rows[k], img = '';
+      /* Foto propria del capo (assets/starter/<profilo>/): basta sovrascrivere il file. */
+      try { img = await loadRealPhoto(starterFile(p, k, r[3])); } catch (e) { img = ''; }
       var path = REAL_PHOTO[r[1]];
-      if (path) try { img = await loadRealPhoto(path); } catch (e) { img = ''; }
+      if (!img && path) try { img = await loadRealPhoto(path); } catch (e) { img = ''; }
       if (!img) img = productPng(r[1], r[2], r[3]);
       if (img) out.push({ sub_category: r[0], color: r[2], name: r[3], image: img, primary_color: r[2], category: /sneaker|heel|flat|boot|loafer/.test(r[1]) ? 'shoes' : /bag|scarf|belt/.test(r[1]) ? 'hat' : /dress/.test(r[1]) ? 'full_body' : /jeans|trousers|skirt/.test(r[1]) ? 'bottom' : /blazer|coat|jacket/.test(r[1]) ? 'outerwear' : 'top' });
     }

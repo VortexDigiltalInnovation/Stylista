@@ -5,6 +5,19 @@ Una sola cronologia, dalla versione più recente. (Prima era divisa in un file p
 
 ---
 
+# Stylista 4.21.3
+
+- Capi iniziali: foto vere dal dataset «clothing-dataset» di Alexey Grigorev (uso libero, anche commerciale). Borsa, sciarpa e cintura restano disegni.
+
+---
+
+# Stylista 4.21.2
+
+- Editor trucco: «Salva» non copre più le icone; su schermo stretto la barra va su due righe, pulsanti da 44px.
+- Capi iniziali: ogni capo ha il suo file in `assets/starter/<profilo>/` (elenco in `CAPI-INIZIALI.md`); basta sovrascriverlo con una foto vera.
+
+---
+
 # Stylista 4.20.26 — Controllo profili
 
 - Audit automatico dei testi visibili in 8 schermate (Oggi, Armadio, Prova, Studio, Profilo, Acquisti, Impostazioni, Aggiornamenti) con profilo donna e uomo: nessun contenuto maschile per lei; per lui restavano solo riferimenti al trucco nello Studio e nel tour.
