@@ -5,6 +5,12 @@ Una sola cronologia, dalla versione più recente. (Prima era divisa in un file p
 
 ---
 
+# Stylista 4.21.4
+
+- Avvio guidato: chiede sempre Uomo o Donna, anche rifacendolo; i capi di base precedenti si possono sostituire.
+
+---
+
 # Stylista 4.21.3
 
 - Capi iniziali: foto vere dal dataset «clothing-dataset» di Alexey Grigorev (uso libero, anche commerciale). Borsa, sciarpa e cintura restano disegni.

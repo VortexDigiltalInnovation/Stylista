@@ -283,15 +283,15 @@
     var icon = function (n) { return window.stylistaIcon ? window.stylistaIcon(n, 34) : ''; };
     var o = frame(stepLabel('sex'), 'Per chi è Stylista?', '<p>Adatto consigli, capi di base e strumenti alla tua scelta.</p>' +
       '<div class="onb2-sex"><button type="button" data-p="donna"><span>' + icon('woman') + '</span>Donna</button><button type="button" data-p="uomo"><span>' + icon('man') + '</span>Uomo</button></div>' +
-      '<p class="onb2-note">È una scelta definitiva: potrai cambiarla solo cancellando tutti i dati dell’app.</p>', '');
+      '<p class="onb2-note">' + (S.persona ? 'Ora è selezionato: <b>' + (S.persona === 'uomo' ? 'Uomo' : 'Donna') + '</b>. ' : '') + 'Per cambiare in futuro usa «Rifai l’avvio guidato» nel Profilo.</p>', '');
     o.querySelectorAll('[data-p]').forEach(function (b) {
       b.addEventListener('click', function () {
         var p = b.dataset.p, lab = p === 'donna' ? 'Donna' : 'Uomo';
-        var o2 = frame('Conferma', 'Confermi «' + lab + '»?', '<p>Dopo la conferma non potrai più cambiare questa scelta.</p>',
+        var o2 = frame('Conferma', 'Confermi «' + lab + '»?', '<p>Consigli e capi di base saranno per questa scelta.</p>',
           '<button type="button" class="primary" id="onbOk">Sì, conferma</button><button type="button" class="secondary" id="onbNo">Indietro</button>');
         o2.querySelector('#onbNo').addEventListener('click', stepSex);
         o2.querySelector('#onbOk').addEventListener('click', function () {
-          S.persona = p; var pe = window.StylistaPersona; if (pe) { pe.set(p); pe.lock(); } else { try { localStorage.setItem('stylista_persona', p); localStorage.setItem('stylista_persona_locked', '1'); } catch (e) { } document.body.dataset.persona = p; }
+          S.persona = p; try { localStorage.removeItem('stylista_persona_locked'); } catch (e) { } var pe = window.StylistaPersona; if (pe) { pe.set(p); pe.lock(); } else { try { localStorage.setItem('stylista_persona', p); localStorage.setItem('stylista_persona_locked', '1'); } catch (e) { } document.body.dataset.persona = p; }
           next();
         });
       });
@@ -404,15 +404,22 @@
       if (S.faceUrl && api.saveImageToIDB) { try { await api.saveImageToIDB('profile_face', S.faceUrl); window.dispatchEvent(new Event('stylista:profile-face')); } catch (e) { } }
     } catch (e) { console.warn('Profilo iniziale non salvato', e); }
     var persona = S.persona || (window.StylistaPersona && window.StylistaPersona.get()) || 'donna', has = st0 && st0.wardrobe && st0.wardrobe.length, list = await starterList(persona);
+    var old = ((st0 && st0.wardrobe) || []).filter(function (w) { return String(w.id).indexOf('item_starter_') === 0; }).map(function (w) { return w.id; });
     if (has) {
       o.querySelector('.onb2-body').innerHTML = '<p>Hai già dei capi nell’armadio. Vuoi aggiungere anche i <b>' + list.length + ' capi di base</b> (' + (persona === 'uomo' ? 'uomo' : 'donna') + ')?</p>';
       o.querySelector('.onb2-actions').innerHTML = '<button type="button" class="primary" id="onbAdd">Aggiungi i capi di base</button><button type="button" class="secondary" id="onbEnd">No, grazie</button>';
       o.querySelector('#onbEnd').addEventListener('click', close);
       o.querySelector('#onbAdd').addEventListener('click', async function () { await seed(list, persona); });
+      if (old.length) {
+        o.querySelector('.onb2-body').innerHTML = '<p>Nell’armadio ci sono <b>' + old.length + ' capi di base</b> di prima. Li sostituisco con i <b>' + list.length + ' da ' + persona + '</b>?</p><p class="onb2-note">I capi che hai aggiunto tu restano. Le modifiche fatte ai capi di base vanno perse.</p>';
+        o.querySelector('#onbAdd').textContent = 'Sostituisci i capi di base';
+      }
     } else { await seed(list, persona); }
     async function seed(l, per) {
       var body = o.querySelector('.onb2-body'); body.innerHTML = '<p class="onb2-status">Aggiungo ' + l.length + ' capi di base…</p>'; o.querySelector('.onb2-actions').innerHTML = '';
       var n = 0; try { n = await api.addStarterItems(l); } catch (e) { console.warn(e); }
+      /* i vecchi capi di base si tolgono solo se i nuovi sono entrati tutti */
+      if (n === l.length) for (var d = 0; d < old.length; d++) { try { await window.deleteItem(old[d]); } catch (e) { console.warn(e); } }
       var bits = [];
       if (S.face) bits.push('viso' + (S.face.season ? ' · armocromia ' + S.face.season : ''));
       if (S.body && S.body.body_shape) bits.push('silhouette ' + String(S.body.body_shape).replace(/_/g, ' '));
@@ -429,7 +436,7 @@
   function start(opts) {
     opts = opts || {}; var per = window.StylistaPersona ? window.StylistaPersona.get() : (function () { try { return localStorage.getItem('stylista_persona') || ''; } catch (e) { return ''; } })();
     // Stesso ordine del Profilo: viso → corpo
-    var steps = per ? ['face', 'body', 'end'] : ['sex', 'face', 'body', 'end'];
+    var steps = ['sex', 'face', 'body', 'end'];
     // Il nome si chiede al primo avvio e, se ancora manca, anche rifacendo l'avvio guidato dal Profilo
     if (!getName() || !per) steps.unshift('name');
     S = { persona: per, body: null, face: null, faceUrl: null, steps: steps, i: 0, fromProfile: !!opts.fromProfile };

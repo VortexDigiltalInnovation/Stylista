@@ -40,7 +40,7 @@
     host.innerHTML = '<label for="personaSelect">Stile</label><select id="personaSelect"><option value="">Non specificato</option><option value="uomo">Uomo</option><option value="donna">Donna</option></select>';
     var sel = document.getElementById('personaSelect');
     sel.value = getPersona();
-    if (isLocked()) { sel.disabled = true; var nt = document.createElement('p'); nt.className = 'sub'; nt.textContent = 'Scelta bloccata. Per cambiarla devi cancellare tutti i dati qui sotto e ricominciare.'; host.appendChild(nt); }
+    if (isLocked()) { sel.disabled = true; var nt = document.createElement('p'); nt.className = 'sub'; nt.textContent = 'Per cambiarla usa «Rifai l’avvio guidato».'; host.appendChild(nt); }
     sel.addEventListener('change', function () { setPersona(sel.value); });
     window.addEventListener('stylista:persona-locked', function () { sel.value = getPersona(); sel.disabled = true; });
   }

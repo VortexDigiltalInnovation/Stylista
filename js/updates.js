@@ -1,8 +1,9 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.21.3';
+  const VERSION = '4.21.4';
   const LOG = [
+    { v: '4.21.4', date: '12 dicembre 2026', items: ['Avvio guidato: scegli sempre tra Uomo e Donna'] },
     { v: '4.21.3', date: '12 dicembre 2026', items: ['Capi di base con foto vere'] },
     { v: '4.21.2', date: '12 dicembre 2026', items: ['Editor trucco: Salva non copre più le altre icone', 'Capi di base: una foto per ciascun capo'] },
     { v: '4.21.1', date: '12 dicembre 2026', items: [
