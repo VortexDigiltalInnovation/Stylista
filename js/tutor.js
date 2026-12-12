@@ -53,6 +53,8 @@
     {
       title: 'Trucco e occhiali',
       body: 'Selfie frontale, poi look pronti o personalizzati. Nella scheda Occhiali importi una foto della montatura e la adatti al viso.',
+      titleM: 'Capelli e barba',
+      bodyM: 'Carica un selfie frontale e prova tagli, barba e baffi: scegli lo stile e premi Applica con AI.',
       sel: '.tab-btn[data-tab="fitting"]',
       tab: 'makeup',
       go: true
@@ -176,8 +178,9 @@
       if (el) el.classList.add('tutor-target');
       placeHole(el);
       placeTip(el);
-      tip.querySelector('.tutor-title').textContent = s.title;
-      tip.querySelector('.tutor-body').textContent = s.body;
+      var man = false; try { man = localStorage.getItem('stylista_persona') === 'uomo'; } catch (e) { }
+      tip.querySelector('.tutor-title').textContent = man && s.titleM ? s.titleM : s.title;
+      tip.querySelector('.tutor-body').textContent = man && s.bodyM ? s.bodyM : s.body;
       tip.querySelector('.tutor-progress').textContent = (step + 1) + ' / ' + STEPS.length;
       var prev = tip.querySelector('.tutor-prev');
       var next = tip.querySelector('.tutor-next');

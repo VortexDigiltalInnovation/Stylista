@@ -1,8 +1,17 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.20.25';
+  const VERSION = '4.20.27';
   const LOG = [
+    { v: '4.20.27', date: '12 dicembre 2026', items: [
+      'Uso offline: aggiunti alla cache due file che mancavano (gesti e tutor)',
+      'Miniature dei capelli: se una foto cambia, ora si aggiorna anche sul telefono',
+      'Pulizia cache: il rilevatore del viso (circa 10 MB) non viene più cancellato senza la spunta'
+    ] },
+    { v: '4.20.26', date: '12 dicembre 2026', items: [
+      'Profilo uomo: tour guidato e testo dello Studio parlano di capelli e barba, non di trucco',
+      'Controllo di tutte le schermate per profilo donna e uomo: nessun altro contenuto fuori posto'
+    ] },
     { v: '4.20.25', date: '12 dicembre 2026', items: [
       'Capelli: miniature fotografiche per tutti i 170 stili (uomo, onde e ricci compresi)',
       'Profilo donna: nessun taglio maschile. Profilo uomo: tagli maschili e nuova sezione «Barba e baffi» (17 stili)',
@@ -278,7 +287,7 @@
   ];
   const $ = id => document.getElementById(id);
   const isOurCache = n => /^(stylista-|wardrobe-shell-)/.test(n);
-  const isVendor = n => n === 'stylista-vendor-v1';
+  const isVendor = n => n.startsWith('stylista-vendor-');
   let latest = null;
 
   function fmt(bytes) { return bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(bytes / 1024)) + ' KB'; }

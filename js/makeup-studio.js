@@ -527,6 +527,11 @@
     const kick = document.querySelector('#mkEmpty .ui-kicker'), h3 = document.querySelector('#mkEmpty h3');
     if (kick) kick.textContent = per === 'uomo' ? 'Capelli e barba' : 'Trucco su foto';
     if (h3) h3.textContent = per === 'uomo' ? 'Prova capelli e barba su una tua foto' : 'Prova il trucco su una tua foto';
+    const esub = document.querySelector('#mkEmpty > p.sub:not(.mk-status)');
+    if (esub) {
+      if (!esub.dataset.orig) esub.dataset.orig = esub.textContent;
+      esub.textContent = per === 'uomo' ? 'Carica un selfie frontale e ben illuminato, oppure scattane uno. Poi scegli taglio e barba e applicali con l’AI. La foto parte verso l’AI solo quando premi Applica e hai dato il consenso nelle Impostazioni.' : esub.dataset.orig;
+    }
     const intro = document.querySelector('#panel-makeup .screen-intro');
     if (intro) {
       const t = intro.querySelector('h2'), sb = intro.querySelector('.sub');

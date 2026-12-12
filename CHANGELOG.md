@@ -5,6 +5,15 @@ Una sola cronologia, dalla versione più recente. (Prima era divisa in un file p
 
 ---
 
+# Stylista 4.20.26 — Controllo profili
+
+- Audit automatico dei testi visibili in 8 schermate (Oggi, Armadio, Prova, Studio, Profilo, Acquisti, Impostazioni, Aggiornamenti) con profilo donna e uomo: nessun contenuto maschile per lei; per lui restavano solo riferimenti al trucco nello Studio e nel tour.
+- Profilo uomo: il passo «Trucco e occhiali» del tour diventa «Capelli e barba»; il testo iniziale dello Studio descrive taglio e barba e dice quando la foto parte verso l'AI.
+- Guardaroba iniziale, motore outfit e Acquisti erano già separati per profilo (verificato).
+- `tests/persona.py` controlla anche che nello Studio uomo non compaiano parole da trucco.
+
+---
+
 # Stylista 4.20.25 — Profili donna/uomo, barba e baffi, miniature complete
 
 - **Miniature**: aggiunte le foto per 37 stili uomo e 5 onde/ricci (ora 170 su 170, badge «Nuovo» rimosso dai ritagli).

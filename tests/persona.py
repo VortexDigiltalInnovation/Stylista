@@ -52,6 +52,8 @@ with sync_playwright() as p:
     check('uomo: schede barba con miniatura', g.evaluate("document.querySelectorAll('#mkControls .mk-hair-presets .hc-th svg').length") == 17)
     check('uomo: consulente trucco nascosto', not g.evaluate("(()=>{const e=document.querySelector('.makeup-adviser');return e&&getComputedStyle(e).display!=='none'})()"))
     check('uomo: interruttore Prova mostra «Capelli e barba»', g.evaluate("(()=>{const a=document.querySelector('#panel-makeup .prova-switch [data-route=makeup] .only-m');return !!a&&getComputedStyle(a).display!=='none'})()"))
+    txt = g.evaluate("(()=>{const p=document.getElementById('panel-makeup');return [...p.querySelectorAll('*')].filter(e=>e.children.length===0&&e.offsetParent!==null).map(e=>e.textContent.trim()).filter(Boolean).join(' | ')})()")
+    check('uomo: nessun testo su trucco/rossetto/ombretto nello Studio', not __import__('re').search(r'trucc|rossett|ombrett|mascara|blush', txt, __import__('re').I), txt[:200])
     # scelta taglio + barba insieme
     g.evaluate("[...document.querySelectorAll('#mkControls .mk-hair-presets .mk-look')].find(b=>b.textContent.startsWith('Barba corta')).click()")
     click_tab(g, 'Uomo'); g.evaluate("[...document.querySelectorAll('#mkControls .mk-hair-presets .mk-look')].find(b=>b.textContent.startsWith('Sfumato basso')).click()")
