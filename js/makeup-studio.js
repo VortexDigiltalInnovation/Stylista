@@ -374,20 +374,41 @@
     }
     x.putImageData(img, 0, 0);
   }
-  /* colore naturale: mediana dei pixel dei capelli nella foto di partenza (mai nell'anteprima AI) */
+  /* colore naturale: gruppo dominante dei pixel dei capelli nella foto di partenza (mai nell'anteprima AI) */
+  const NAT_SHADES = [['Nero', '#1c1715', 'black'], ['Castano scurissimo', '#2d1e18', 'very dark brown'], ['Castano scuro', '#432d23', 'dark brown'], ['Castano', '#5a3d2d', 'medium brown'], ['Castano chiaro', '#7a573d', 'light brown'], ['Biondo scuro', '#977551', 'dark blonde'], ['Biondo', '#ba9764', 'blonde'], ['Biondo chiaro', '#dac08e', 'light blonde'], ['Ramato', '#8d4529', 'auburn copper'], ['Rosso', '#7b2a22', 'red'], ['Grigio', '#8d8a87', 'gray'], ['Bianco', '#d8d5d0', 'white']];
+  const rgbGap = (a, b) => { const r = (a[0] + b[0]) / 2, x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2]; return (2 + r / 256) * x * x + 4 * y * y + (2 + (255 - r) / 256) * z * z; };
+  const natShade = hex => NAT_SHADES.reduce((best, n) => rgbGap(hexRGB(hex), hexRGB(n[1])) < rgbGap(hexRGB(hex), hexRGB(best[1])) ? n : best);
   function naturalHair() {
     const base = S.hairBase || S, src = base.src, pts = base.pts;
     if (!src || !pts || !pts[10] || !pts[33]) return '';
+    if (src._natPick) return src._natPick;
     if (src._nat != null) return src._nat;
     const m = hairMask(src, pts, src.width, src.height); if (!m) return '';
-    const k = Math.min(1, 240 / src.width), w = Math.round(src.width * k), h = Math.round(src.height * k);
+    const k = Math.min(1, 320 / src.width), w = Math.round(src.width * k), h = Math.round(src.height * k);
     const read = img => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, w, h); return x.getImageData(0, 0, w, h).data; };
-    const a = read(m), d = read(src), ch = [[], [], []], yMax = Math.min(h, Math.round(pts[33].y * k));
+    const a = read(m), d = read(src);
+    // pelle di riferimento (fronte e guance): i pixel simili non contano
+    const skin = [pts[151], pts[205], pts[425]].filter(Boolean).map(p => { const i = (Math.round(p.y * k) * w + Math.round(p.x * k)) * 4; return [d[i], d[i + 1], d[i + 2]]; });
+    const yMax = Math.min(h, Math.round((pts[33].y + (pts[33].y - pts[10].y) * 0.5) * k));
+    let px = [];
     for (let i = 0; i < yMax * w * 4; i += 4) {
-      if (a[i + 3] < 180 || Math.max(d[i], d[i + 1], d[i + 2]) < 18) continue; // fuori maschera o sfondo nero
-      ch[0].push(d[i]); ch[1].push(d[i + 1]); ch[2].push(d[i + 2]);
+      const c = [d[i], d[i + 1], d[i + 2]];
+      if (a[i + 3] < 180 || Math.max(c[0], c[1], c[2]) < 14 || skin.some(q => rgbGap(c, q) < 2500)) continue;
+      px.push(c);
     }
-    src._nat = ch[0].length < 120 ? '' : '#' + ch.map(v => v.sort((p, q) => p - q)[v.length >> 1].toString(16).padStart(2, '0')).join('');
+    if (px.length < 150) return (src._nat = '');
+    // via le ombre più nere e i riflessi
+    const lum = c => c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722;
+    px.sort((p, q) => lum(p) - lum(q));
+    px = px.slice(Math.floor(px.length * 0.1), Math.ceil(px.length * 0.85));
+    let mid = [0.2, 0.5, 0.8].map(f => px[Math.floor(px.length * f)]), groups = [];
+    for (let it = 0; it < 6; it++) {
+      groups = mid.map(() => []);
+      px.forEach(c => { let g = 0; for (let j = 1; j < mid.length; j++) if (rgbGap(c, mid[j]) < rgbGap(c, mid[g])) g = j; groups[g].push(c); });
+      mid = groups.map((g, j) => g.length ? [0, 1, 2].map(n => g.reduce((t, c) => t + c[n], 0) / g.length) : mid[j]);
+    }
+    const main = mid[groups.reduce((best, g, j) => g.length > groups[best].length ? j : best, 0)];
+    src._nat = '#' + main.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
     return src._nat;
   }
   function applyHairTint(c, pts, W, H, srcCanvas) {
@@ -1034,7 +1055,7 @@
     if (colorName) prompt += 'Hair color: ' + colorName + ', exactly ' + H.color + ' (RGB ' + hexRGB(H.color).join(', ') + '), ' + hairColorDesc(H.color) + ' Apply it ONLY to hair strands and scalp, never to skin. Do not shift its hue or make it lighter or more saturated. ';
     else if (!beard && naturalHair()) {
       const nat = naturalHair();
-      prompt += 'Keep the natural hair color of the original photo, about ' + nat + ' (RGB ' + hexRGB(nat).join(', ') + '). Do not dye, lighten or darken it. ';
+      prompt += 'Keep the natural hair color of the original photo: ' + natShade(nat)[2] + ', about ' + nat + ' (RGB ' + hexRGB(nat).join(', ') + '). Do not dye, lighten or darken it. ';
     }
     else if (preset && preset.color) {
       const cn = (HAIR_COLORS.find(x => x[1].toLowerCase() === preset.color.toLowerCase()) || ['', ''])[0];
@@ -1318,9 +1339,19 @@
     box.appendChild(modeRow);
     const nat = H.mode === 'mine' ? naturalHair() : '';
     if (nat) {
-      const line = el('p', 'mk-nat', 'Colore rilevato: ' + hexName(nat));
+      const base = (S.hairBase || S).src, shade = natShade(nat);
+      const line = el('p', 'mk-nat', (base._natPick ? 'Colore scelto: ' : 'Colore rilevato: ') + shade[0]);
       const dot = el('i', ''); dot.style.background = nat; line.prepend(dot);
       box.appendChild(line);
+      const fix = el('div', 'mk-natfix');
+      NAT_SHADES.forEach(n => {
+        const b = el('button', 'mk-sw' + (n === shade ? ' on' : ''), ''); b.type = 'button'; b.style.background = n[1]; b.title = n[0];
+        b.setAttribute('aria-label', 'Il mio colore è ' + n[0]); b.setAttribute('aria-pressed', n === shade ? 'true' : 'false');
+        b.addEventListener('click', () => { base._natPick = n[1]; renderControls(); });
+        fix.appendChild(b);
+      });
+      box.appendChild(el('p', 'sub', 'Non è il tuo? Tocca quello giusto.'));
+      box.appendChild(fix);
     }
 
     const per = personaNow();

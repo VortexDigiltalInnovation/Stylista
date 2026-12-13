@@ -828,3 +828,7 @@ html.onb2-open,html.onb2-open body{overflow:hidden}
 .install-invitation[hidden]{display:none}
 .install-invitation p{margin:4px 0 0}
 .install-invitation button{min-height:44px}
+
+.mk-natfix{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 10px}
+.mk-natfix .mk-sw{flex:0 0 44px;width:44px;height:44px;min-height:44px}
+.mk-natfix .mk-sw.on{outline:2px solid var(--gold-line);outline-offset:1px}

@@ -5,6 +5,12 @@ Una sola cronologia, dalla versione più recente. (Prima era divisa in un file p
 
 ---
 
+# Stylista 4.22.16
+
+- Colore di partenza: gruppo dominante senza pelle, ombre e riflessi; nome naturale e correzione manuale.
+
+---
+
 # Stylista 4.22.15
 
 - Home: pulsante «Installa l’app» in alto quando l’app non è installata, con istruzioni se manca la conferma automatica.
