@@ -865,10 +865,13 @@
     const box = (arr, r) => { const o = new Float32Array(arr.length); for (let i = 0; i < arr.length; i++) { let s = 0, n = 0; for (let j = Math.max(0, i - r); j <= Math.min(arr.length - 1, i + r); j++) { s += arr[j]; n++; } o[i] = s / n; } return o; };
     const rm = Math.max(2, Math.round(fw * 0.03));
     const hO = medf(scan(dO), rm), hA = medf(scan(dA), rm);
-    const tol = fw * 0.012, cap = fw * 0.35;
+    const tol = fw * 0.012, cap = fw * 0.22;
     const gap = new Float32Array(w);
-    for (let xx = 0; xx < w; xx++) gap[xx] = hA[xx] < 2 ? 0 : clamp(hO[xx] - hA[xx] - tol, 0, cap);
+    for (let xx = 0; xx < w; xx++) { const g0 = hO[xx] - hA[xx]; gap[xx] = (hA[xx] < 2 || g0 <= tol || g0 > cap) ? 0 : g0; } // differenze oltre il limite = taglio che scopre la fronte per scelta
     const gS = box(gap, Math.max(2, Math.round(fw * 0.02)));
+    // l'AI alza l'attaccatura su tutta la fronte; se la differenza è solo in zone isolate (frangia tolta, taglio che scopre i lati) è voluta: non si tocca
+    let wide = 0; for (let xx = 0; xx < w; xx++) if (gS[xx] >= 1) wide++;
+    if (wide < w * 0.5) return;
     const ax = ai.getContext('2d', { willReadFrequently: true }), raw = ax.getImageData(xL, yTop, w, h), rd = raw.data;
     const out = new ImageData(w, h), od = out.data, fade = Math.max(2, fw * 0.03);
     let any = false;
@@ -884,7 +887,7 @@
     const pc = newCanvas(w, h); pc.getContext('2d').putImageData(out, 0, 0);
     ax.save(); try { ax.filter = 'blur(0.8px)'; } catch (e) {} ax.globalCompositeOperation = 'source-over'; ax.globalAlpha = 1; ax.drawImage(pc, xL, yTop); ax.restore();
   }
-  async function keepIdentity(file, base, beardPreset) {
+  async function keepIdentity(file, base, beardPreset, keepCut) {
     const ai = await fileToCanvas(file, MAX_BIG);
     const det = await E.detect(ai, status), aiPts = E.toPixels(det.landmarks, ai.width, ai.height);
     const P = base.pts, W = base.src.width, H = base.src.height, T = fitAffine(aiPts, P);
@@ -892,7 +895,8 @@
     wx.drawImage(base.src, 0, 0); // eventuali bordi scoperti restano quelli originali
     wx.setTransform(T[0][0], T[1][0], T[0][1], T[1][1], T[0][2], T[1][2]); wx.drawImage(ai, 0, 0); wx.setTransform(1, 0, 0, 1, 0, 0);
     const fw = Math.hypot(P[454].x - P[234].x, P[454].y - P[234].y), cx = (P[454].x + P[234].x) / 2;
-    if (!beardPreset) { try { lowerHairline(warped, base.src, P, fw); } catch (e) { console.warn('attaccatura', e); } }
+    // tagli corti (rasato, pixie, sfumature) scoprono la fronte per scelta: l'attaccatura originale non vale
+    if (!beardPreset && !keepCut) { try { lowerHairline(warped, base.src, P, fw); } catch (e) { console.warn('attaccatura', e); } }
     const out = newCanvas(W, H), o = out.getContext('2d'); o.drawImage(base.src, 0, 0);
     if (beardPreset) {
       // zona barba: sotto il naso, guance basse, mandibola e collo (di più per la barba lunga)
@@ -1111,7 +1115,7 @@
       const base = hairSnapshot(), keepLook = S.look, keepStrength = S.strength, keepAdjust = S.adjust;
       status('Ricompongo sulla tua foto…');
       let merged;
-      try { merged = await keepIdentity(file, base, beard); }
+      try { merged = await keepIdentity(file, base, beard, !!(preset && preset.g && (preset.g.m || preset.g.len === 'ear'))); }
       catch (e) { console.warn('ricomposizione', e); status('L\u2019immagine generata non mostra un viso riconoscibile: premi di nuovo per riprovare.'); toast('Modifica non applicata'); return; }
       window.dispatchEvent(new Event('stylista:reveal'));
       S.src = merged; S.prev = scaledCopy(merged, base.k); S.an = E.analyze(merged, base.pts);

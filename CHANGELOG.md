@@ -5,12 +5,12 @@ Una sola cronologia, dalla versione più recente. (Prima era divisa in un file p
 
 ---
 
-# Stylista 4.22.2
+# Stylista 4.22.3
 
 **Correzioni · Capelli**
 - Tinta: il colore scelto veniva mandato all'AI solo come nome («Rosso mogano» usciva viola/magenta). Ora l'AI riceve il valore esatto e, dopo il taglio, la tinta viene riapplicata in locale con il colore dello swatch, con luminosità allineata.
 - Con «Mio colore» l'AI non riceve più un colore: restano i capelli originali.
-- Attaccatura: l'AI alzava l'attaccatura scoprendo più fronte. Ora si confronta l'attaccatura originale con quella generata e la fronte in più viene ricoperta con i capelli.
+- Attaccatura: l'AI alzava l'attaccatura scoprendo più fronte. Ora si confronta l'attaccatura originale con quella generata e la fronte in più viene ricoperta con i capelli, solo per rialzi moderati su tutta la fronte. Con tagli corti (rasato, pixie, sfumature) o frangia tolta la fronte scoperta è voluta e non si tocca (prima comparivano macchie scure sulla fronte).
 
 ---
 
