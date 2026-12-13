@@ -5,7 +5,14 @@ Una sola cronologia, dalla versione più recente. (Prima era divisa in un file p
 
 ---
 
-# Stylista 4.22.3
+# Stylista 4.22.4
+
+**Musica di sottofondo**
+- Prima era un solo accordo fisso tenuto all'infinito. Ora è musica generativa: accordi che cambiano (Do maj7 · La m7 · Fa maj7 · Sol 6, con una variante ogni 8 battute), arpeggi morbidi, una melodia a campana ogni tanto, riverbero ed eco. Sempre generata dal telefono, nessun file audio.
+
+---
+
+# Stylista 4.22.4
 
 **Correzioni · Capelli**
 - Tinta: il colore scelto veniva mandato all'AI solo come nome («Rosso mogano» usciva viola/magenta). Ora l'AI riceve il valore esatto e, dopo il taglio, la tinta viene riapplicata in locale con il colore dello swatch, con luminosità allineata.
