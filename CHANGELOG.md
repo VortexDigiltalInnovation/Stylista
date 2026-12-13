@@ -5,6 +5,19 @@ Una sola cronologia, dalla versione più recente. (Prima era divisa in un file p
 
 ---
 
+# Stylista 4.22.15
+
+- Home: pulsante «Installa l’app» in alto quando l’app non è installata, con istruzioni se manca la conferma automatica.
+
+---
+
+# Stylista 4.22.14
+
+- «Mio colore»: rileva il colore di partenza, lo mostra e lo indica all’AI.
+- Riquadro «Prima» più piccolo, nell’angolo in alto a sinistra.
+
+---
+
 # Stylista 4.22.13
 
 - Colori chiari: niente tinta locale né ritocco attaccatura sopra il risultato AI (bordo giallo su fronte e tempie).

@@ -374,6 +374,22 @@
     }
     x.putImageData(img, 0, 0);
   }
+  /* colore naturale: mediana dei pixel dei capelli nella foto di partenza (mai nell'anteprima AI) */
+  function naturalHair() {
+    const base = S.hairBase || S, src = base.src, pts = base.pts;
+    if (!src || !pts || !pts[10] || !pts[33]) return '';
+    if (src._nat != null) return src._nat;
+    const m = hairMask(src, pts, src.width, src.height); if (!m) return '';
+    const k = Math.min(1, 240 / src.width), w = Math.round(src.width * k), h = Math.round(src.height * k);
+    const read = img => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, w, h); return x.getImageData(0, 0, w, h).data; };
+    const a = read(m), d = read(src), ch = [[], [], []], yMax = Math.min(h, Math.round(pts[33].y * k));
+    for (let i = 0; i < yMax * w * 4; i += 4) {
+      if (a[i + 3] < 180 || Math.max(d[i], d[i + 1], d[i + 2]) < 18) continue; // fuori maschera o sfondo nero
+      ch[0].push(d[i]); ch[1].push(d[i + 1]); ch[2].push(d[i + 2]);
+    }
+    src._nat = ch[0].length < 120 ? '' : '#' + ch.map(v => v.sort((p, q) => p - q)[v.length >> 1].toString(16).padStart(2, '0')).join('');
+    return src._nat;
+  }
   function applyHairTint(c, pts, W, H, srcCanvas) {
     const Hs = S.hair;
     // solo con «Tinta» attiva e un colore scelto; se l'AI ha già applicato il colore non si sovrappone nulla
@@ -1016,6 +1032,10 @@
     const amtPct = Math.round(H.amt || 60);
     if (colorName && amtPct < 60) prompt += 'Apply the hair color as a SUBTLE tint: about ' + amtPct + '% of the way from the natural hair color to the target, so the natural color still shows through. ';
     if (colorName) prompt += 'Hair color: ' + colorName + ', exactly ' + H.color + ' (RGB ' + hexRGB(H.color).join(', ') + '), ' + hairColorDesc(H.color) + ' Apply it ONLY to hair strands and scalp, never to skin. Do not shift its hue or make it lighter or more saturated. ';
+    else if (!beard && naturalHair()) {
+      const nat = naturalHair();
+      prompt += 'Keep the natural hair color of the original photo, about ' + nat + ' (RGB ' + hexRGB(nat).join(', ') + '). Do not dye, lighten or darken it. ';
+    }
     else if (preset && preset.color) {
       const cn = (HAIR_COLORS.find(x => x[1].toLowerCase() === preset.color.toLowerCase()) || ['', ''])[0];
       if (cn) prompt += 'Hair color: ' + cn + '. ';
@@ -1296,6 +1316,12 @@
       modeRow.appendChild(b);
     });
     box.appendChild(modeRow);
+    const nat = H.mode === 'mine' ? naturalHair() : '';
+    if (nat) {
+      const line = el('p', 'mk-nat', 'Colore rilevato: ' + hexName(nat));
+      const dot = el('i', ''); dot.style.background = nat; line.prepend(dot);
+      box.appendChild(line);
+    }
 
     const per = personaNow();
     if (per === 'uomo') H.gender = 'm'; else if (per === 'donna') H.gender = 'f';
