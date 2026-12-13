@@ -5,6 +5,12 @@ Una sola cronologia, dalla versione più recente. (Prima era divisa in un file p
 
 ---
 
+# Stylista 4.22.12
+
+- Tinta locale: non colora più la fronte (macchia piatta nei biondi quando la fronte è alta).
+
+---
+
 # Stylista 4.22.11
 
 - Prompt capelli più compatto; frangia e ciuffo non sono più vietati dalla regola sulla fronte.

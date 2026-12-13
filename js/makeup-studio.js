@@ -276,11 +276,17 @@
     };
     const gather = (list, r) => { const R = [], G = [], B = []; list.forEach(([px, py]) => { const s = sample(px, py, r); R.push(...s[0]); G.push(...s[1]); B.push(...s[2]); }); return [R, G, B]; };
     const hs = gather([[cx, top.y - fw * 0.16], [cx - fw * 0.22, top.y - fw * 0.14], [cx + fw * 0.22, top.y - fw * 0.14], [cx - fw * 0.42, top.y + fw * 0.02], [cx + fw * 0.42, top.y + fw * 0.02]], Math.max(2, Math.round(fw * 0.02)));
-    const hair = [med(hs[0].slice()), med(hs[1].slice()), med(hs[2].slice())];
     const cheekL = pts[205] || pts[50] || Lc, cheekR = pts[425] || pts[280] || Rc, brow = pts[9] || top;
     const ss = gather([[cheekL.x, cheekL.y], [cheekR.x, cheekR.y], [brow.x, brow.y]], 3);
     const skin = [med(ss[0].slice()), med(ss[1].slice()), med(ss[2].slice())];
     const dist = (r, g, b, ref) => { const dr = r - ref[0], dg = g - ref[1], db = b - ref[2]; return Math.sqrt(2 * dr * dr + 4 * dg * dg + 3 * db * db); };
+    // con la fronte alta i campioni sopra il punto 10 cadono sulla pelle: si scartano, altrimenti la fronte diventa «capelli»
+    const fp = pts[151] || top, fs = gather([[fp.x, fp.y], [fp.x - fw * 0.08, fp.y], [fp.x + fw * 0.08, fp.y]], 3);
+    const fore = [med(fs[0].slice()), med(fs[1].slice()), med(fs[2].slice())];
+    const real = [[], [], []];
+    for (let i = 0; i < hs[0].length; i++) if (dist(hs[0][i], hs[1][i], hs[2][i], fore) > 45) { real[0].push(hs[0][i]); real[1].push(hs[1][i]); real[2].push(hs[2][i]); }
+    if (real[0].length > 12) { hs[0] = real[0]; hs[1] = real[1]; hs[2] = real[2]; }
+    const hair = [med(hs[0].slice()), med(hs[1].slice()), med(hs[2].slice())];
     // dispersione del campione → tolleranza
     let spread = 0; for (let i = 0; i < hs[0].length; i++) spread += dist(hs[0][i], hs[1][i], hs[2][i], hair); spread /= Math.max(1, hs[0].length);
     const T = clamp(55 + spread * 1.6, 65, 105);
@@ -300,6 +306,15 @@
         let a = 1 - clamp((dh - T * 0.5) / (T * 0.5), 0, 1);
         if (ds < dh) a *= 0.12;
         A[yy * w + xx] = a * env * fade;
+      }
+    }
+    // fronte: salendo dall'ovale, finché il pixel è pelle non si colora (l'attaccatura vera sta sopra il punto 10)
+    const fx0 = Math.max(0, Math.round(cx - fw * 0.34 - x0)), fx1 = Math.min(w - 1, Math.round(cx + fw * 0.34 - x0));
+    const ys = Math.min(h - 1, Math.round(top.y - y0 + fw * 0.04)), yMin = Math.max(0, Math.round(top.y - y0 - fw * 0.34));
+    for (let xx = fx0; xx <= fx1; xx++) {
+      for (let yy = ys, run = 0; yy >= yMin && run < 4; yy--) {
+        const k = (yy * w + xx) * 4;
+        if (dist(d[k], d[k + 1], d[k + 2], fore) < 55) { A[yy * w + xx] = 0; run = 0; } else run++;
       }
     }
     // tieni solo la regione collegata ai punti campione (scarta sfondo scuro isolato)
