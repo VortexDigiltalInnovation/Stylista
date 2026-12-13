@@ -378,6 +378,7 @@
 
     document.getElementById('resetAllBtn').addEventListener('click', async () => {
       if (!confirm('Cancellare profilo, capi, outfit e immagini salvati su questo dispositivo?')) return;
+      try{window.StylistaExperience&&StylistaExperience.haptic('confirm');}catch(e){}
       Object.values(LS_KEYS).forEach(k => localStorage.removeItem(k));
       localStorage.removeItem('wardrobe_mvp_wardrobe');
       localStorage.removeItem('stylista_studio_history');
@@ -1377,8 +1378,10 @@ Non includere scatole, grucce vuote o sfondi generici se non contengono un capo 
           `Outfit salvato "${saved.title}" caricato con avviso: ${formatMissingItemsNotice(missingIds)}`,
           'err'
         );
+        try{window.StylistaExperience&&StylistaExperience.haptic('error');}catch(e){}
       } else {
         setStatus(statusEl, `Outfit salvato "${saved.title}" applicato a Oggi.`, 'ok');
+        try{window.StylistaExperience&&StylistaExperience.haptic('success');}catch(e){}
       }
     };
 
@@ -1713,6 +1716,7 @@ ${window.stylistaShoppingPrompt ? window.stylistaShoppingPrompt(occasion) : ''}
         renderWardrobe(); renderSavedOutfits(); form.reset(); fillManualSub();
         try { window.stylistaOnItemAdded && window.stylistaOnItemAdded(item); } catch (e) {}
         setStatus(status, 'Capo salvato localmente, senza invio ai servizi AI.', 'ok');
+        try{window.StylistaExperience&&StylistaExperience.haptic('save');}catch(e){}
       } catch (err) {
         if (imageId) { try { await deleteImageFromIDB(imageId); } catch {} }
         setStatus(status, err.message, 'err');
@@ -2457,7 +2461,7 @@ ${window.stylistaShoppingPrompt ? window.stylistaShoppingPrompt(occasion) : ''}
           await saveImageToIDB(imageId,v.src);
           S.history.unshift({id,imageId,created:Date.now(),label:v.label,ids:(v.meta&&v.meta.ids)||[],material:(v.meta&&v.meta.material)||'',zone:(v.meta&&v.meta.zone)||'top'});
           while(S.history.length>30){const old=S.history.pop();try{await deleteImageFromIDB(old.imageId);}catch(e){}}
-          saveHistory();v.saved=true;v.historyId=id;render();status('Prova confermata e salvata nella cronologia.','ok');
+          saveHistory();v.saved=true;v.historyId=id;render();status('Prova confermata e salvata nella cronologia.','ok');try{window.StylistaExperience&&StylistaExperience.haptic('save');}catch(e){}
         }catch(e){status('Salvataggio non riuscito: '+(e&&e.message||'spazio insufficiente')+'.','err');}
       });
       $('stDiscard').addEventListener('click',()=>{
