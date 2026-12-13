@@ -5,6 +5,30 @@ Una sola cronologia, dalla versione più recente. (Prima era divisa in un file p
 
 ---
 
+# Stylista 4.22.0
+
+Motore outfit rivisto e potenziato (regole verificate su guide di stile e ricerca sulla compatibilità degli outfit).
+
+**Correzioni**
+- L'abito completo ora si abbina a camicia/maglia fine (e cravatta nei codici formali); sopra accetta solo un cappotto o trench, mai una seconda giacca (prima poteva uscire «abito + blazer» senza camicia).
+- Il gilet in maglia non viene più scartato sotto i 12 °C; canotta e crop si valutano come strato, non più come capo escluso.
+- Pigiama, vestaglia, accappatoio e costume non compaiono più fuori contesto; «Sport» esclude jeans, camicie e scarpe eleganti.
+- «Pantalone chino» e «Pantalone cargo» non finiscono più nel pantalone sartoriale (formalità 5): i nomi generici non battono più il capo specifico.
+- Blazer + jeans + sneakers (smart casual) non è più penalizzato; pantalone elegante + sneakers sì.
+- Registro di rotazione senza duplicati quando la schermata si ridisegna.
+
+**Novità**
+- Colori: tavolozza più ricca (petrolio, bottiglia, mattone, oro…), regola dei tre colori, accento su base neutra, denim come neutro; nero+marrone e navy+nero pesano solo nei codici formali.
+- Fantasie (righe, quadri, pois, floreali…): una sola protagonista, scale diverse, mai due della stessa famiglia.
+- Proporzioni dalla vestibilità (oversize su oversize penalizzato, volumi in contrasto premiati).
+- Meteo asimmetrico (sotto-vestiti pesa più che sopra-vestiti), tessuti fuori stagione, strati rimovibili con forte escursione termica.
+- Extra scelti per armonia: cintura in tinta con le scarpe (nessuna se stonerebbe), cravatta/papillon nei codici formali, sciarpa e guanti col freddo.
+- Personalizzazione: il motore usa la memoria di stile (capi accettati/rifiutati, colori amati, capi poco usati) e gli outfit salvati/preferiti.
+- Alternative più diverse tra loro (peso maggiore ai capi principali) e spiegazione chiara quando non esce nessun outfit.
+- Nuova suite `tests/outfit-engine.mjs` (26 prove).
+
+---
+
 # Stylista 4.21.5
 
 - Avvio guidato: chiede sempre il nome, con quello salvato già scritto.

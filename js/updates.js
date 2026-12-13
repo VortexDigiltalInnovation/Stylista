@@ -1,8 +1,9 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.21.5';
+  const VERSION = '4.22.0';
   const LOG = [
+    { v: '4.22.0', date: '13 dicembre 2026', items: ['Motore outfit rivisto: abito completo con camicia e cravatta, colori e fantasie più intelligenti, cintura in tinta con le scarpe', 'Il motore impara dai tuoi gusti e dagli outfit salvati', 'Corretti gilet, pantaloni chino/cargo e capi da casa proposti fuori contesto'] },
     { v: '4.21.5', date: '12 dicembre 2026', items: ['Avvio guidato: chiede sempre il nome'] },
     { v: '4.21.4', date: '12 dicembre 2026', items: ['Avvio guidato: scegli sempre tra Uomo e Donna'] },
     { v: '4.21.3', date: '12 dicembre 2026', items: ['Capi di base con foto vere'] },

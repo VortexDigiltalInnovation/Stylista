@@ -48,7 +48,7 @@ knit|Felpe|Felpa girocollo (crewneck)|top|2|3|m|mi|felpa,crewneck,felpa girocoll
 knit|Felpe|Felpa con cappuccio (hoodie)|top|1|3|m|mi|hoodie,felpa con cappuccio,felpa cappuccio
 knit|Felpe|Felpa con zip integrale|top|1|3|m|mi|felpa zip,felpa con zip
 knit|Felpe|Pile (fleece) tecnico o casual|top|1|4|m|st|pile,fleece
-bottom|Pantaloni lunghi|Chino|bottom|3|2|s|ne|chino,chinos
+bottom|Pantaloni lunghi|Chino|bottom|3|2|s|ne|chino,chinos,pantalone in lino,pantaloni in lino,pantalone di lino
 bottom|Pantaloni lunghi|Pantalone sartoriale / elegante (con o senza pinces)|bottom|5|3|s|ni|sartoriale,pantalone elegante,pinces,pantalone classico,pantalone formale,pantalone da abito,pantalone
 bottom|Pantaloni lunghi|Cargo|bottom|2|3|s|mi|cargo
 bottom|Pantaloni lunghi|Pantalone cinque tasche|bottom|2|3|s|mi|cinque tasche,5 tasche
@@ -163,18 +163,27 @@ acc|Trasporto|Borsone palestra|accessories|1|1|s|st|borsone`;
   const byLabel = new Map(LEAVES.map(l => [norm(l.label), l]));
 
   // Corrispondenza testo → sottocategoria: vince il sinonimo più lungo trovato come parola intera.
+  // Tre livelli: sinonimi specifici > nomi generici (pantalone, giacca, camicia…) > materiali (lino, velluto, flanella…).
+  // Senza questa gerarchia «Pantalone chino» e «Pantalone cargo» finivano nel pantalone sartoriale (formalità 5),
+  // perché «pantalone» è più lungo di «chino» e «cargo».
+  const GENERIC = new Set(['pantalone', 'maglia', 'giacca', 'abito', 'vestito', 'camicia', 'gonna', 'cintura', 'borsa', 'cappello', 'completo', 'tuta', 'calze', 'berretto']);
+  const MATERIAL = new Set(['lino', 'tela', 'velluto', 'coste', 'flanella', 'popeline', 'twill']);
   function match(text) {
     const t = ' ' + norm(text) + ' ';
     if (t.trim() === '') return null;
     const exact = byLabel.get(t.trim());
     if (exact) return exact;
-    let best = null, bestLen = 0;
+    const tier = [null, null, null], len = [0, 0, 0]; // 0 specifico · 1 generico · 2 materiale
     for (const leaf of LEAVES) {
       for (const a of leaf.aliases) {
-        if (a.length > bestLen && t.includes(' ' + a + ' ')) { best = leaf; bestLen = a.length; }
+        if (!t.includes(' ' + a + ' ')) continue;
+        const k = MATERIAL.has(a) ? 2 : GENERIC.has(a) ? 1 : 0;
+        if (a.length > len[k]) { tier[k] = leaf; len[k] = a.length; }
       }
     }
-    return best;
+    if (tier[0]) return tier[0];
+    if (tier[1]) return tier[2] && tier[2].macro === tier[1].macro ? tier[2] : tier[1]; // «camicia in flanella», «pantalone in velluto»
+    return tier[2];
   }
   const macroOf = key => MACROS.find(m => m.key === key) || null;
   const categoryFromMacro = m => ({ top: 'top', knit: 'top', bottom: 'bottom', outer: 'outerwear', sets: 'full_body', shoes: 'shoes', base: 'intimo', acc: 'accessories' })[m] || 'top';
