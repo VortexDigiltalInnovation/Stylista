@@ -1,8 +1,9 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.22.1';
+  const VERSION = '4.22.2';
   const LOG = [
+    { v: '4.22.2', date: '13 dicembre 2026', items: ['Capelli: la tinta scelta ora corrisponde al colore dello swatch', 'Capelli: l\'attaccatura non viene più alzata dall\'AI'] },
     { v: '4.22.1', date: '13 dicembre 2026', items: ['Sera + Casual ora dà un outfit casual serale', 'Col gelo niente più vestitini leggeri né camicia sotto l\'abito', 'Smoking riconosciuto meglio, colori in italiano e pallini «E se fosse…» visibili'] },
     { v: '4.22.0', date: '13 dicembre 2026', items: ['Motore outfit rivisto: abito completo con camicia e cravatta, colori e fantasie più intelligenti, cintura in tinta con le scarpe', 'Il motore impara dai tuoi gusti e dagli outfit salvati', 'Corretti gilet, pantaloni chino/cargo e capi da casa proposti fuori contesto'] },
     { v: '4.21.5', date: '12 dicembre 2026', items: ['Avvio guidato: chiede sempre il nome'] },

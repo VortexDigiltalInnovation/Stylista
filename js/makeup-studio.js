@@ -325,12 +325,21 @@
     _hairMaskCache = { key: key, canvas: full };
     return full;
   }
+  function meanHairLum(mask, src, W, H) {
+    const n = 48, a = document.createElement('canvas'), b = document.createElement('canvas'); a.width = a.height = b.width = b.height = n;
+    const ax = a.getContext('2d', { willReadFrequently: true }), bx = b.getContext('2d', { willReadFrequently: true });
+    ax.drawImage(mask, 0, 0, W, H, 0, 0, n, n); bx.drawImage(src, 0, 0, W, H, 0, 0, n, n);
+    const m = ax.getImageData(0, 0, n, n).data, d = bx.getImageData(0, 0, n, n).data; let s = 0, k = 0;
+    for (let i = 0; i < m.length; i += 4) if (m[i + 3] > 128) { s += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255; k++; }
+    return k ? s / k : 0.3;
+  }
   function applyHairTint(c, pts, W, H, srcCanvas) {
     const Hs = S.hair;
     // solo con «Tinta» attiva e un colore scelto; se l'AI ha già applicato il colore non si sovrappone nulla
     if (!Hs || Hs.mode !== 'tinta' || !Hs.color || Hs.baked || !pts || !pts[10]) return;
     const mask = hairMask(srcCanvas || c, pts, W, H); if (!mask) return;
-    const amt = clamp((Hs.amt || 60) / 100, 0.15, 0.95);
+    const post = !!Hs.post; // tinta esatta applicata sopra il taglio generato dall'AI (l'AI sbaglia le tonalità)
+    const amt = post ? 0.92 : clamp((Hs.amt || 60) / 100, 0.15, 0.95);
     const [r, g, b] = (function (h) { h = String(h || '#4a2f20').replace('#', ''); if (h.length === 3) h = h.split('').map(ch => ch + ch).join(''); const n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; })(Hs.color);
     const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255, isLight = lum > 0.45, isVeryLight = lum > 0.62;
     const x = c.getContext('2d');
@@ -352,8 +361,15 @@
       paint(amt * 0.22, 'overlay', flat);
     } else {
       paint(amt * 0.9, 'color', flat);
-      paint(amt * 0.28, 'multiply', flat);
-      paint(amt * 0.2, 'soft-light', flat);
+      if (post) { // la tinta «color» tiene la luminosità dei capelli generati: la si porta a quella del colore scelto
+        const diff = lum - meanHairLum(mask, srcCanvas || c, W, H);
+        if (diff < -0.04) paint(amt * Math.min(0.6, 0.25 - diff * 3), 'multiply', flat);
+        else if (diff > 0.04) paint(Math.min(0.5, diff * 2.5), 'screen', flat);
+        paint(amt * 0.15, 'soft-light', flat);
+      } else {
+        paint(amt * 0.28, 'multiply', flat);
+        paint(amt * 0.2, 'soft-light', flat);
+      }
     }
     x.restore();
   }
@@ -729,7 +745,7 @@
     if (!S.hairBase) return;
     const keepLook = S.look, keepStrength = S.strength, keepAdjust = S.adjust;
     Object.assign(S, S.hairBase); S.hairBase = null; S.hairState = null;
-    if (S.hair) S.hair.baked = false;
+    if (S.hair) { S.hair.baked = false; S.hair.post = false; }
     S.look = keepLook; S.strength = keepStrength; S.adjust = keepAdjust;
     try { layoutStage(); drawBefore(); renderOrigOverlay(); renderAnalysis(); refreshTop(); renderControls(); renderPreview(); schedule(); } catch (e) {}
     if (!silent) { status('Foto originale ripristinata.'); toast('Foto originale ripristinata'); }
@@ -801,6 +817,73 @@
     ax.putImageData(id, 0, 0);
     return area;
   }
+  const hexRGB = h => { h = String(h || '#000000').replace('#', ''); if (h.length === 3) h = h.split('').map(ch => ch + ch).join(''); const n = parseInt(h, 16) || 0; return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+  // descrizione a parole del colore (tonalità, luminosità) da dare all'AI insieme al valore esadecimale
+  function hairColorDesc(hex) {
+    const [r, g, b] = hexRGB(hex).map(v => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+    let hh = 0; if (d) { hh = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; hh *= 60; }
+    const s = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
+    const lw = l < 0.15 ? 'very dark' : l < 0.32 ? 'dark' : l < 0.55 ? 'medium' : l < 0.78 ? 'light' : 'very light';
+    if (s < 0.12) return 'a ' + lw + ' neutral grey/white shade.';
+    const hue = hh < 15 || hh >= 345 ? 'red' : hh < 38 ? 'copper-orange' : hh < 62 ? 'golden' : hh < 160 ? 'green' : hh < 200 ? 'teal' : hh < 255 ? 'blue' : hh < 290 ? 'violet' : hh < 330 ? 'magenta-pink' : 'pink-red';
+    const warm = (hh < 38 || hh >= 345) ? ' It must read as a warm ' + (l < 0.4 ? 'brown-red' : 'red') + ' with NO purple, pink or magenta cast.' : '';
+    return 'a ' + lw + ' ' + hue + ' shade.' + warm;
+  }
+  // Attaccatura: l'AI tende ad alzarla e a scoprire più fronte. Colonna per colonna si confronta dove iniziano i capelli nella foto
+  // originale e in quella AI; dove l'AI li ha alzati, la fronte in più viene ricoperta con i capelli AI (specchiati dall'alto).
+  function lowerHairline(ai, orig, P, fw) {
+    const W = orig.width, H = orig.height;
+    const xL = Math.max(0, Math.round(P[21].x + fw * 0.03)), xR = Math.min(W, Math.round(P[251].x - fw * 0.03));
+    const browTop = Math.min(P[9].y - fw * 0.05, ...[105, 334, 66, 296, 107, 336, 70, 300].map(i => P[i].y - fw * 0.04));
+    const yS = Math.min(H - 1, Math.round(browTop)), yTop = Math.max(0, Math.round(P[10].y - fw * 0.55));
+    const w = xR - xL, h = yS - yTop;
+    if (!(w > 20 && h > 10)) return;
+    const region = c => { const t = newCanvas(w, h), x = t.getContext('2d', { willReadFrequently: true }); try { x.filter = 'blur(1.5px)'; } catch (e) {} x.drawImage(c, xL, yTop, w, h, 0, 0, w, h); return x.getImageData(0, 0, w, h).data; };
+    const dO = region(orig), dA = region(ai);
+    const med = a => { a.sort((p, q) => p - q); return a[a.length >> 1] || 0; };
+    const dist = (r, g, b, ref) => { const dr = r - ref[0], dg = g - ref[1], db = b - ref[2]; return Math.sqrt(2 * dr * dr + 4 * dg * dg + 3 * db * db); };
+    const patch = (c, cx, cy, rr) => { const x = c.getContext('2d', { willReadFrequently: true }), s = 2 * rr + 1, d = x.getImageData(Math.max(0, Math.round(cx) - rr), Math.max(0, Math.round(cy) - rr), s, s).data, R = [], G = [], B = []; for (let i = 0; i < d.length; i += 4) { R.push(d[i]); G.push(d[i + 1]); B.push(d[i + 2]); } return [R, G, B]; };
+    // pelle di riferimento: guance (affidabili anche con frangia) + fronte se è davvero pelle
+    const cl = patch(orig, (P[205] || P[50]).x, (P[205] || P[50]).y, 4), cr = patch(orig, (P[425] || P[280]).x, (P[425] || P[280]).y, 4);
+    const cheek = [0, 1, 2].map(j => med(cl[j].concat(cr[j])));
+    const fr = [[], [], []];
+    [0.3, 0.5, 0.7].forEach(f => { const sx = Math.round(w * f); for (let yy = Math.max(0, h - 8); yy < h - 2; yy++) for (let xx = Math.max(0, sx - 3); xx <= Math.min(w - 1, sx + 3); xx++) { const k = (yy * w + xx) * 4; fr[0].push(dO[k]); fr[1].push(dO[k + 1]); fr[2].push(dO[k + 2]); } });
+    const fore = [med(fr[0].slice()), med(fr[1].slice()), med(fr[2].slice())];
+    const skin = dist(fore[0], fore[1], fore[2], cheek) > 70 ? cheek : [0, 1, 2].map(j => (fore[j] + cheek[j]) / 2);
+    let spread = 0; for (let i = 0; i < fr[0].length; i++) spread += dist(fr[0][i], fr[1][i], fr[2][i], skin); spread /= Math.max(1, fr[0].length);
+    const Ts = clamp(48 + spread * 1.5, 55, 90);
+    const scan = d => { // riga più bassa dei capelli, salendo dalla fronte (0 = nessun capello nella finestra)
+      const hl = new Float32Array(w);
+      for (let xx = 0; xx < w; xx++) {
+        let run = 0, found = 0;
+        for (let yy = h - 1; yy >= 0; yy--) { const k = (yy * w + xx) * 4; if (dist(d[k], d[k + 1], d[k + 2], skin) > Ts) { if (++run >= 4) { found = yy + 3; break; } } else run = 0; }
+        hl[xx] = found;
+      }
+      return hl;
+    };
+    const medf = (arr, r) => { const o = new Float32Array(arr.length); for (let i = 0; i < arr.length; i++) { const win = []; for (let j = Math.max(0, i - r); j <= Math.min(arr.length - 1, i + r); j++) win.push(arr[j]); win.sort((p, q) => p - q); o[i] = win[win.length >> 1]; } return o; };
+    const box = (arr, r) => { const o = new Float32Array(arr.length); for (let i = 0; i < arr.length; i++) { let s = 0, n = 0; for (let j = Math.max(0, i - r); j <= Math.min(arr.length - 1, i + r); j++) { s += arr[j]; n++; } o[i] = s / n; } return o; };
+    const rm = Math.max(2, Math.round(fw * 0.03));
+    const hO = medf(scan(dO), rm), hA = medf(scan(dA), rm);
+    const tol = fw * 0.012, cap = fw * 0.35;
+    const gap = new Float32Array(w);
+    for (let xx = 0; xx < w; xx++) gap[xx] = hA[xx] < 2 ? 0 : clamp(hO[xx] - hA[xx] - tol, 0, cap);
+    const gS = box(gap, Math.max(2, Math.round(fw * 0.02)));
+    const ax = ai.getContext('2d', { willReadFrequently: true }), raw = ax.getImageData(xL, yTop, w, h), rd = raw.data;
+    const out = new ImageData(w, h), od = out.data, fade = Math.max(2, fw * 0.03);
+    let any = false;
+    for (let xx = 0; xx < w; xx++) {
+      const g = gS[xx]; if (g < 1) continue;
+      const yo = Math.round(hO[xx]), ya = Math.max(0, yo - Math.round(g));
+      for (let y = ya; y < yo; y++) {
+        const ys = clamp(ya - 1 - (y - ya), 0, h - 1), k = (y * w + xx) * 4, ks = (ys * w + xx) * 4;
+        od[k] = rd[ks]; od[k + 1] = rd[ks + 1]; od[k + 2] = rd[ks + 2]; od[k + 3] = Math.round(clamp((yo - y) / fade, 0, 1) * clamp(g / 3, 0, 1) * 255); any = true;
+      }
+    }
+    if (!any) return;
+    const pc = newCanvas(w, h); pc.getContext('2d').putImageData(out, 0, 0);
+    ax.save(); try { ax.filter = 'blur(0.8px)'; } catch (e) {} ax.globalCompositeOperation = 'source-over'; ax.globalAlpha = 1; ax.drawImage(pc, xL, yTop); ax.restore();
+  }
   async function keepIdentity(file, base, beardPreset) {
     const ai = await fileToCanvas(file, MAX_BIG);
     const det = await E.detect(ai, status), aiPts = E.toPixels(det.landmarks, ai.width, ai.height);
@@ -809,6 +892,7 @@
     wx.drawImage(base.src, 0, 0); // eventuali bordi scoperti restano quelli originali
     wx.setTransform(T[0][0], T[1][0], T[0][1], T[1][1], T[0][2], T[1][2]); wx.drawImage(ai, 0, 0); wx.setTransform(1, 0, 0, 1, 0, 0);
     const fw = Math.hypot(P[454].x - P[234].x, P[454].y - P[234].y), cx = (P[454].x + P[234].x) / 2;
+    if (!beardPreset) { try { lowerHairline(warped, base.src, P, fw); } catch (e) { console.warn('attaccatura', e); } }
     const out = newCanvas(W, H), o = out.getContext('2d'); o.drawImage(base.src, 0, 0);
     if (beardPreset) {
       // zona barba: sotto il naso, guance basse, mandibola e collo (di più per la barba lunga)
@@ -868,7 +952,9 @@
       return;
     }
 
-    const colorName = onBeard ? '' : (HAIR_COLORS.find(x => x[1].toLowerCase() === (H.color || '').toLowerCase()) || ['', ''])[0];
+    // il colore si manda all'AI solo con «Tinta» attiva (con «Mio colore» restano i capelli originali)
+    const useTint = !onBeard && H.mode === 'tinta' && !!H.color;
+    const colorName = useTint ? ((HAIR_COLORS.find(x => x[1].toLowerCase() === H.color.toLowerCase()) || [''])[0] || hexName(H.color)) : '';
     const styleParts = [];
     if (preset) {
       styleParts.push(preset.en || preset.name);
@@ -877,7 +963,7 @@
     if (styleParts.length) prompt += 'New hairstyle: ' + styleParts.join(', ') + '. ';
     if (beard) prompt += 'New facial hair: ' + (beard.en || beard.name) + '. Use the same color as the natural hair. Keep the hair exactly as in the original photo. ';
     else prompt += 'Do not add, remove or change any beard or moustache. ';
-    if (colorName) prompt += 'Hair color: ' + colorName + '. ';
+    if (colorName) prompt += 'Hair color: ' + colorName + ', exactly ' + H.color + ' (RGB ' + hexRGB(H.color).join(', ') + '), ' + hairColorDesc(H.color) + ' Render the hair in this precise color: do not shift its hue, do not make it brighter or more saturated. ';
     else if (preset && preset.color) {
       const cn = (HAIR_COLORS.find(x => x[1].toLowerCase() === preset.color.toLowerCase()) || ['', ''])[0];
       if (cn) prompt += 'Hair color: ' + cn + '. ';
@@ -1038,7 +1124,9 @@
         S.hair.mode = keepHair.mode;
         S.hair.color = keepHair.color;
         S.hair.amt = keepHair.amt;
-        S.hair.baked = true; // il colore è già nell'immagine generata: niente tinta locale sopra
+        // con «Tinta» il colore esatto si riapplica in locale sopra il taglio dell'AI (che sbaglia le tonalità); altrimenti è già nell'immagine
+        S.hair.post = !!(colorName && !beard);
+        S.hair.baked = !S.hair.post;
       }
       status('Anteprima' + (preset || beard ? ': ' + (preset || beard).name : '') + (colorName ? ' · ' + colorName : '') + '. Accetta il taglio o torna alla foto originale.');
       toast('Anteprima taglio pronta');
