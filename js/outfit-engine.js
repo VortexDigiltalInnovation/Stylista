@@ -272,6 +272,9 @@
     if (typed) { const x = d.detect(typed); if (x.known) return x; }
     const keys = Array.isArray(chips) ? chips : String(chips || '').split('+').filter(Boolean);
     if (keys.includes('cerimonia')) return d.detect(keys.includes('sera') ? 'cerimonia di sera' : 'cerimonia di giorno');
+    // Chip combinati: «sera + casual» è una serata INFORMALE, non un cocktail (prima vinceva il primo chip noto e «casual» veniva ignorato)
+    if (keys.includes('sport')) return d.detect('sport');
+    if (keys.includes('casual')) return d.detect(keys.includes('sera') ? 'casual serata' : 'casual');
     for (const k of keys) if (CHIP_CODE[k]) return d.detect(CHIP_CODE[k] + (k === 'sera' ? ' serata' : ''));
     return d.detect(typed || 'casual', { fallback: 'casual' });
   }
@@ -511,9 +514,10 @@
       if (diff < -.35) notes.push('Un po\' leggero per il freddo: aggiungi uno strato');
       if (diff > .45) notes.push('Un po\' pesante per la temperatura: meglio tessuti leggeri');
       if (wx.cold && items.some(i => i._e.bare) && !items.some(i => ['knit', 'outer'].includes(i._e.slot))) { thermal *= .6; notes.push('Canotta/crop senza altri strati col freddo'); }
-      const off = core.filter(i => (i.fiber === 'naturale_estiva' && wx.feels <= 6) || (i.fiber === 'naturale_invernale' && wx.feels >= 24));
+      const off = core.filter(i => (i.fiber === 'naturale_estiva' && wx.feels <= 6 && (i.warmth_level <= 1 || /lino|seersucker|bermuda|estiv/.test(norm(i.sub_category)))) || (i.fiber === 'naturale_invernale' && wx.feels >= 24 && i.warmth_level >= 4));
       if (off.length) { thermal *= .95; notes.push('Tessuto fuori stagione: ' + off.map(i => i.sub_category).slice(0, 2).join(', ')); }
     }
+    if (wx.feels != null && wx.feels <= 3 && items.some(i => i._e.slot === 'full' && i._e.fullKind === 'dress')) { thermal *= .75; notes.push('Abito con questo gelo: servono collant/calze pesanti e un capospalla caldo'); }
     if (wx.rain) {
       const wo = items.some(i => i._e.slot === 'outer' && i._e.water);
       weather = wo ? 1 : hasOuter ? .6 : .35;
@@ -710,6 +714,10 @@
       const r = D().check(list.map(i => i), det);
       (r.issues || []).forEach(i => (i.level === 'hard' ? (relaxed ? soft : hard) : soft).push(i.text));
     } catch (e) { /* check opzionale */ }
+    // «più formale del necessario» di un solo gradino non è un problema (meglio curati che trasandati): non lo mostro
+    list.forEach(it => { if (it.formality - (det.ceiling || det.target) <= 1 || (it._e.coat && wx.feels != null && wx.feels <= 10)) for (let k = soft.length - 1; k >= 0; k--) if (soft[k].indexOf(it.sub_category) === 0 && /più formale del necessario/.test(soft[k])) soft.splice(k, 1); });
+    // Gelo: sotto i 5°C un outfit molto più leggero del necessario non si propone (es. vestitino + camicia a -1°C)
+    if (!relaxed && wx.feels != null && wx.feels <= 5 && list.length && totalClo(list) < targetClo(wx.feels) - .62) hard.push('Troppo leggero per ' + Math.round(wx.feels) + '°C: serve almeno una maglia pesante o un capospalla caldo in più.');
     if (wx.feels != null || list.length) { const tw = thermalAndWeather(list, ctx); tw.notes.forEach(n => soft.push(n.charAt(0).toUpperCase() + n.slice(1) + '.')); }
     const pat = patternScore(list, det); if (pat.note && pat.v < .8) soft.push(pat.note.charAt(0).toUpperCase() + pat.note.slice(1) + '.');
     return { hard: [...new Set(hard)], soft: [...new Set(soft)] };

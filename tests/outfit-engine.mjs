@@ -289,3 +289,43 @@ test('determinismo: stessi dati, stesso risultato', () => {
   const a = gen(E, W, { occasion: 'cena' }), b = gen(E, W, { occasion: 'cena' });
   assert.deepEqual(a.outfits.map(o => o.item_ids), b.outfits.map(o => o.item_ids));
 });
+
+/* ------------------------------------------------------------------ sera + casual a -1 °C (segnalazione utente) */
+test('chip «sera + casual» = serata informale, non cocktail', () => {
+  const { E } = load();
+  assert.equal(E.detFor('', ['sera', 'casual']).id, 'casual');
+  assert.equal(E.detFor('', ['casual', 'sera']).id, 'casual');
+  assert.equal(E.detFor('', ['sera']).id, 'cocktail');
+  assert.equal(E.detFor('', ['sport', 'casual']).id, 'sport');
+  assert.equal(E.detFor('', ['cerimonia', 'casual']).id, 'formal');
+});
+test('un vestitino scambiato per «Abito spezzato» torna vestito (mai camicia sotto)', () => {
+  const { S, g } = load();
+  const out = S.enrich({ sub_category: 'Abito spezzato', category: 'full_body', primary_color: 'black' }, { sub_category: 'Abito spezzato', suitability_note: 'Vestito corto aderente in velluto con schiena scoperta' });
+  assert.equal(out.sub_category, 'Abito da sera');
+  assert.equal(out.primary_color, 'nero');
+  const ok = S.enrich({ sub_category: 'Abito spezzato', category: 'full_body', primary_color: 'grigio' }, { sub_category: 'Abito spezzato', suitability_note: 'Giacca e pantaloni in tessuti diversi' });
+  assert.equal(ok.sub_category, 'Abito spezzato');
+});
+test('lo smoking letto come blazer torna smoking; colori inglesi in italiano', () => {
+  const { S } = load();
+  const a = S.enrich({ sub_category: 'Blazer (strutturato o destrutturato)', category: 'outerwear', primary_color: 'black' }, { sub_category: 'Blazer (strutturato o destrutturato)', suitability_note: 'Smoking nero con papillon' });
+  assert.equal(a.sub_category, 'Smoking / tight'); assert.equal(a.category, 'full_body'); assert.equal(a.formality, 5);
+  const b = S.enrich({ sub_category: 'Blazer (strutturato o destrutturato)', category: 'outerwear', primary_color: 'navy blue' }, { suitability_note: 'Non è uno smoking, giacca da giorno' });
+  assert.equal(b.sub_category, 'Blazer (strutturato o destrutturato)'); assert.equal(b.primary_color, 'blu navy');
+  assert.equal(S.enrich({ sub_category: 'Chino', category: 'bottom', primary_color: 'dark grey' }, {}).primary_color, 'grigio scuro');
+});
+test('-1 °C, sera casual: mai un vestitino leggero; esce un outfit caldo', () => {
+  const { E, mk } = load({ persona: 'donna' });
+  const dress = mk('Tubino', 'nero'), shirt = mk(OXF, 'azzurro'), coat = mk('Cappotto monopetto o doppiopetto', 'grigio scuro'), boots = mk('Chelsea boots', 'nero');
+  const knit = mk('Maglione girocollo', 'grigio', { warmth_level: 4 }), jeans = mk('Jeans slim', 'denim');
+  const W = [dress, shirt, coat, boots, knit, jeans];
+  const r = E.generate({ wardrobe: W, profile: { gender: 'donna' }, chips: ['sera', 'casual'], wx: { avgFeels: -1 }, n: 3, log: [] });
+  assert.ok(r.outfits.length >= 1, r.diagnostics.join('|'));
+  assert.equal(r.ctx.det, 'casual');
+  r.outfits.forEach(o => { const n = names(o, W); assert.ok(n.includes('Cappotto monopetto o doppiopetto'), n.join()); assert.ok(!(n.includes('Tubino') && n.some(x => /Camicia/.test(x))), 'camicia sotto il vestito: ' + n); });
+  assert.ok(!names(r.outfits[0], W).includes('Tubino'), 'il primo outfit a -1 non deve essere un vestitino: ' + names(r.outfits[0], W));
+  r.outfits.forEach(o => { assert.ok(!/fuori stagione/.test(o.layering_and_shift_note), o.layering_and_shift_note); assert.ok(!/Cappotto[^.]*più formale/.test(o.layering_and_shift_note), o.layering_and_shift_note); });
+  const only = E.generate({ wardrobe: [dress, shirt, coat, boots], profile: { gender: 'donna' }, chips: ['sera', 'casual'], wx: { avgFeels: -1 }, n: 3, log: [] });
+  only.outfits.forEach(o => { const n = names(o, [dress, shirt, coat, boots]); assert.ok(!(n.includes('Tubino') && n.some(x => /Camicia/.test(x))), n.join()); });
+});

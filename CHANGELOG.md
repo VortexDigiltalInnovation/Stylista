@@ -5,6 +5,17 @@ Una sola cronologia, dalla versione più recente. (Prima era divisa in un file p
 
 ---
 
+# Stylista 4.22.1
+
+**Correzioni**
+- «Sera» + «Casual» insieme ora producono un outfit casual serale (prima vinceva «sera» e usciva un cocktail).
+- Sotto i 5 °C un outfit troppo leggero viene scartato; un abito con questo gelo è penalizzato e segnalato. Niente più camicia sotto un vestito.
+- Note più pulite: «Tessuto fuori stagione» solo per lino/capi davvero estivi; niente «più formale del necessario» per i cappotti col freddo.
+- Smoking letto come blazer e vestitini chiamati «Abito spezzato»: riclassificati quando il testo dell'analisi li descrive; colori dell'analisi sempre in italiano; prompt di analisi migliorato.
+- «E se fosse…»: i 10 colori ora si vedono (pallini 40 px) e l'anteprima non occupa più un blocco vuoto.
+
+---
+
 # Stylista 4.22.0
 
 Motore outfit rivisto e potenziato (regole verificate su guide di stile e ricerca sulla compatibilità degli outfit).

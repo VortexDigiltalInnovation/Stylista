@@ -290,7 +290,8 @@
       b.title = c.label;
       b.dataset.hex = c.hex;
       b.dataset.label = c.label;
-      b.style.background = c.hex;
+      b.style.setProperty('background', c.hex, 'important'); // le regole globali dei pulsanti usano !important e coprivano il colore
+      b.setAttribute('aria-label', 'Anteprima in ' + c.label);
       b.addEventListener('click', () => applyWhatIfColor(c));
       sw.appendChild(b);
     });

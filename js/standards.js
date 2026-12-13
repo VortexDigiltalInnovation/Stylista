@@ -202,12 +202,53 @@ acc|Trasporto|Borsone palestra|accessories|1|1|s|st|borsone`;
   const LAYER = { base: 'Base (a contatto pelle)', mid_layer: 'Mid-layer (isolamento termico)', outer_layer: 'Outer-layer (protezione esterna)', stand_alone: 'Stand-alone (pezzo unico)' };
   const clamp = (v, lo, hi, d) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 
+  // I modelli di visione scrivono spesso i colori in inglese («black», «navy blue»): nell'app sono sempre in italiano.
+  const COLOR_EN_LIST = [['black', 'nero'], ['white', 'bianco'], ['off-white', 'bianco'], ['navy blue', 'blu navy'], ['navy', 'blu navy'], ['light blue', 'azzurro'], ['sky blue', 'azzurro'], ['dark blue', 'blu scuro'], ['blue', 'blu'], ['red', 'rosso'], ['dark green', 'verde scuro'], ['olive', 'oliva'], ['green', 'verde'], ['charcoal', 'antracite'], ['light gray', 'grigio chiaro'], ['light grey', 'grigio chiaro'], ['dark gray', 'grigio scuro'], ['dark grey', 'grigio scuro'], ['gray', 'grigio'], ['grey', 'grigio'], ['brown', 'marrone'], ['tan', 'cammello'], ['camel', 'cammello'], ['beige', 'beige'], ['cream', 'crema'], ['ivory', 'avorio'], ['pink', 'rosa'], ['yellow', 'giallo'], ['mustard', 'senape'], ['orange', 'arancione'], ['purple', 'viola'], ['burgundy', 'bordeaux'], ['maroon', 'bordeaux'], ['khaki', 'kaki'], ['silver', 'argento'], ['gold', 'oro'], ['teal', 'petrolio'], ['turquoise', 'turchese'], ['denim', 'denim']];
+  function italianColor(c) {
+    let t = String(c == null ? '' : c).trim();
+    if (!t) return t;
+    const low = t.toLowerCase();
+    for (const [en, it] of COLOR_EN_LIST) {
+      const re = new RegExp('(^|[^a-zà-ú])' + en.replace('-', '[- ]') + '(?![a-zà-ú])', 'g');
+      if (re.test(low)) return low.replace(re, (m, pre) => pre + it);
+    }
+    return t;
+  }
+  const SMOKING_RE = /\b(smoking|tuxedo|dinner jacket|papillon|bow ?tie|black tie)\b/;
+  const SUIT_NAME_RE = /\b(completo|abito completo|abito da uomo|suit|due pezzi|tre pezzi|giacca e pantaloni)\b/;
+  const JACKET_LEAF_RE = /^(Blazer|Giacca|Sahariana)/;
+  /* Se il modello ha scelto una giacca ma il testo (nome, famiglia, nota) parla di smoking o di completo, è un capo intero */
+  const DRESS_HINT_RE = /\b(vestito|vestitino|tubino|mini ?abito|abito corto|abito aderente|abito svasato|abito da (sera|cocktail)|halter|schiena scoperta|dress)\b/;
+  function fullBodyOverride(leaf, raw, item) {
+    // «Abito spezzato» è giacca+pantalone di tessuti diversi: un vestito da donna scambiato per tale va riportato a vestito
+    if (leaf && /^Abito (spezzato|completo)/.test(leaf.label)) {
+      const txt = norm([raw.sub_category, raw.sub_family, raw.label, raw.name, raw.suitability_note, raw.description, raw.notes].filter(Boolean).join(' '));
+      if (DRESS_HINT_RE.test(txt) && !/\b(giacca|blazer|pantalon|gonna e)\b/.test(txt)) {
+        const to = /sera|cocktail|elegant|velluto|raso|seta|gala/.test(txt) ? 'Abito da sera' : /corto|mini|tubino|aderente/.test(txt) ? 'Tubino' : 'Abito casual';
+        return byLabel.get(norm(to)) || null;
+      }
+    }
+    const isJacket = !leaf || JACKET_LEAF_RE.test(leaf.label) || leaf.macro === 'outer';
+    if (!isJacket) return null;
+    const names = norm([raw.sub_category, raw.sub_family, raw.label, raw.name].filter(Boolean).join(' '));
+    const notes = norm([raw.suitability_note, raw.description, raw.notes].filter(Boolean).join(' '));
+    const negated = /\bnon\b[^.;]{0,20}\b(smoking|tuxedo|completo)\b/.test(names + ' ' + notes);
+    if (negated) return null;
+    if (SMOKING_RE.test(names) || SMOKING_RE.test(notes)) return byLabel.get(norm('Smoking / tight')) || null;
+    if (leaf && SUIT_NAME_RE.test(names) && !/\bblazer\b/.test(norm(raw.sub_category))) return byLabel.get(norm('Abito completo (2 o 3 pezzi)')) || null;
+    return null;
+  }
+
   // Completa e allinea un capo allo standard senza sovrascrivere valori già validi.
   function enrich(item, raw) {
     if (!item) return item;
     raw = raw || item;
     const text = [item.sub_category, raw.sub_category, raw.sub_family, raw.category].filter(Boolean).join(' ; ');
     let leaf = byLabel.get(norm(item.sub_category)) || match(item.sub_category) || match(text);
+    // Lo smoking (o il completo) fotografato indossato viene spesso letto come «Blazer»: lo riporto a capo intero
+    const forced = fullBodyOverride(leaf, raw, item);
+    if (forced) leaf = forced;
+    if (item.primary_color) item.primary_color = italianColor(item.primary_color);
     if (leaf && /^(Camicia|Gonna)$/.test(leaf.label)) {
       // Voce generica: la sposto sulla sottocategoria ufficiale più vicina per formalità
       const f = Number(raw.formality || item.formality) || leaf.formality;
@@ -231,6 +272,7 @@ acc|Trasporto|Borsone palestra|accessories|1|1|s|st|borsone`;
       if (given) item.category = categoryFromMacro(given.key);
       item.sub_family = raw.sub_family || item.sub_family || '';
     }
+    if (forced && /Smoking/.test(forced.label)) item.formality = 5;
     item.warmth_level = clamp(item.warmth_level, 1, 5, 3);
     item.formality = clamp(item.formality, 1, 5, 3);
     if (!FIT[item.fit_cut]) item.fit_cut = /relax|loose|oversize/.test(String(item.fit_cut || '').toLowerCase()) ? 'oversize' : 'regular';
@@ -250,6 +292,9 @@ acc|Trasporto|Borsone palestra|accessories|1|1|s|st|borsone`;
     MACROS.forEach(m => {
       lines.push('  [' + m.n + '] ' + LEAVES.filter(l => l.macro === m.key && !/^(Camicia|Gonna)$/.test(l.label)).map(l => l.label).join(' · '));
     });
+    lines.push('- REGOLA smoking/completo: se la foto mostra uno smoking (revers in raso o seta, papillon, banda laterale ai pantaloni) o un completo giacca+pantaloni coordinati, è UN solo capo full_body: scegli "Smoking / tight" oppure "Abito completo (2 o 3 pezzi)", MAI "Blazer". "Blazer" è solo una giacca singola abbinabile ad altri pantaloni.');
+    lines.push('- "Abito spezzato" significa SOLO giacca e pantaloni/gonna di tessuti diversi (da uomo o tailleur). Un vestito da donna (corto, aderente, tubino, lungo, in velluto, con schiena scoperta) è "Tubino", "Abito casual" o "Abito da sera", MAI "Abito spezzato".');
+    lines.push('- primary_color: scrivilo SEMPRE in italiano (nero, bianco, blu navy, grigio, bordeaux, beige…), mai in inglese.');
     return lines.join('\n');
   }
   const attributesBlock = () => [
