@@ -367,7 +367,7 @@
     const post = !!Hs.post; // tinta esatta applicata sopra il taglio generato dall'AI (l'AI sbaglia le tonalità)
     const amt = post ? 0.92 : clamp((Hs.amt || 60) / 100, 0.15, 0.95);
     const [r, g, b] = (function (h) { h = String(h || '#4a2f20').replace('#', ''); if (h.length === 3) h = h.split('').map(ch => ch + ch).join(''); const n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; })(Hs.color);
-    if (post) { postTint(c, mask, W, H, r, g, b); return; }
+    if (post) { if ((Hs.amt || 60) >= 60) postTint(c, mask, W, H, r, g, b); return; } // con intensità bassa il colore resta quello dell'AI
     const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255, isLight = lum > 0.45, isVeryLight = lum > 0.62;
     const x = c.getContext('2d');
     if (!_hairLayer) _hairLayer = document.createElement('canvas');
@@ -851,6 +851,8 @@
   }
   // Attaccatura: l'AI tende ad alzarla e a scoprire più fronte. Colonna per colonna si confronta dove iniziano i capelli nella foto
   // originale e in quella AI; dove l'AI li ha alzati, la fronte in più viene ricoperta con i capelli AI (specchiati dall'alto).
+  // DISATTIVATO (4.22.7): sui test reali lasciava un blocco di capelli dal bordo netto sulla fronte. Si lascia solo l'istruzione nel prompt.
+  const HAIRLINE_FIX = false;
   function lowerHairline(ai, orig, P, fw) {
     const W = orig.width, H = orig.height;
     const xL = Math.max(0, Math.round(P[21].x + fw * 0.03)), xR = Math.min(W, Math.round(P[251].x - fw * 0.03));
@@ -916,7 +918,7 @@
     wx.setTransform(T[0][0], T[1][0], T[0][1], T[1][1], T[0][2], T[1][2]); wx.drawImage(ai, 0, 0); wx.setTransform(1, 0, 0, 1, 0, 0);
     const fw = Math.hypot(P[454].x - P[234].x, P[454].y - P[234].y), cx = (P[454].x + P[234].x) / 2;
     // tagli corti (rasato, pixie, sfumature) scoprono la fronte per scelta: l'attaccatura originale non vale
-    if (!beardPreset && !keepCut) { try { lowerHairline(warped, base.src, P, fw); } catch (e) { console.warn('attaccatura', e); } }
+    if (HAIRLINE_FIX && !beardPreset && !keepCut) { try { lowerHairline(warped, base.src, P, fw); } catch (e) { console.warn('attaccatura', e); } }
     const out = newCanvas(W, H), o = out.getContext('2d'); o.drawImage(base.src, 0, 0);
     if (beardPreset) {
       // zona barba: sotto il naso, guance basse, mandibola e collo (di più per la barba lunga)
@@ -987,6 +989,8 @@
     if (styleParts.length) prompt += 'New hairstyle: ' + styleParts.join(', ') + '. ';
     if (beard) prompt += 'New facial hair: ' + (beard.en || beard.name) + '. Use the same color as the natural hair. Keep the hair exactly as in the original photo. ';
     else prompt += 'Do not add, remove or change any beard or moustache. ';
+    const amtPct = Math.round(H.amt || 60);
+    if (colorName && amtPct < 60) prompt += 'Apply the hair color as a SUBTLE tint: about ' + amtPct + '% of the way from the natural hair color to the target, so the natural color still shows through. ';
     if (colorName) prompt += 'Hair color: ' + colorName + ', exactly ' + H.color + ' (RGB ' + hexRGB(H.color).join(', ') + '), ' + hairColorDesc(H.color) + ' Render the hair in this precise color: do not shift its hue, do not make it brighter or more saturated. ';
     else if (preset && preset.color) {
       const cn = (HAIR_COLORS.find(x => x[1].toLowerCase() === preset.color.toLowerCase()) || ['', ''])[0];
@@ -996,7 +1000,7 @@
       + 'Keep the natural hairline exactly where it is: do NOT raise it, do NOT make the forehead taller or expose more forehead than in the original photo; for pulled-back, braided or tied styles the hair must still start at the same hairline position. Natural photorealistic hair, realistic volume and texture. No text, no logos, no extra people, no face morphing. '
       + 'Return one edited photorealistic image.';
 
-    status('Applico il taglio con AI… fino a un minuto.');
+    status('Applico «' + ((preset || beard || {}).name || 'solo colore') + '»' + (colorName ? ' · ' + colorName + ' ' + amtPct + '%' : '') + ' con AI… fino a un minuto.');
     toast('Generazione taglio in corso…');
     S.busy = true;
     try {
@@ -1306,6 +1310,13 @@
     });
     box.appendChild(strip);
 
+    const sumEl = el('p', 'mk-colorname mk-hair-sum', '');
+    const updSum = () => {
+      const sp = H.tab === 'barba' ? findPreset(H.beardId) : findPreset(H.selectedId);
+      const hc = HAIR_COLORS.find(x => x[1].toLowerCase() === (H.color || '').toLowerCase());
+      sumEl.innerHTML = 'Si applica: <b>' + esc(sp ? sp.name : 'nessun taglio') + '</b> · ' + (H.mode === 'tinta' ? '<b>' + esc(hc ? hc[0] : hexName(H.color || '#000000')) + ' ' + (H.amt || 60) + '%</b>' : 'colore originale');
+    };
+    updSum();
     if (H.mode === 'tinta') {
       if (!H.fam) { const cf = HAIR_FAMILIES.find(f => f.colors.some(c => c[1].toLowerCase() === (H.color || '').toLowerCase())); H.fam = cf ? cf.id : 'neri'; }
       box.appendChild(pills(HAIR_FAMILIES.map(f => [f.id, f.label]), H.fam, id => { H.fam = id; renderControls(); }, 'mk-pills mk-hair-fam'));
@@ -1319,10 +1330,11 @@
       const w = el('label', 'mk-range', '<span>Intensità</span>');
       const i = el('input'); i.type = 'range'; i.min = 20; i.max = 90; i.value = H.amt || 60;
       const v = el('b', '', (H.amt || 60) + '%');
-      i.addEventListener('input', () => { H.amt = +i.value; v.textContent = H.amt + '%'; schedule(); });
+      i.addEventListener('input', () => { H.amt = +i.value; v.textContent = H.amt + '%'; updSum(); schedule(); });
       w.appendChild(i); w.appendChild(v); box.appendChild(w);
     }
 
+    box.appendChild(sumEl);
     const actions = el('div', 'mk-hair-actions');
     const preview = S.hairState === 'preview' && !!S.hairBase;
     const ok = el('button', (preview ? 'secondary' : 'primary') + ' mk-small', preview ? 'Rigenera' : (personaNow() === 'uomo' ? 'Applica con AI' : 'Applica taglio AI'));
