@@ -1,4 +1,4 @@
-const CACHE = 'stylista-shell-v201-4.22.4';
+const CACHE = 'stylista-shell-v203-4.22.6';
 // Il nome cambia solo se cambiano le miniature (lo calcola tools/set-version.mjs).
 const THUMBS = 'stylista-hair-thumbs-6a2a2226c0';
 const CDN_CACHE = 'stylista-cdn-v1';

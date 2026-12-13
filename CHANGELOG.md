@@ -5,14 +5,29 @@ Una sola cronologia, dalla versione più recente. (Prima era divisa in un file p
 
 ---
 
-# Stylista 4.22.4
+# Stylista 4.22.6
+
+**Capelli · tinta**
+- Il colore lo applica l'AI (che riceve il valore esatto dello swatch). L'app misura il colore medio uscito sui capelli e lo confronta con lo swatch: se è vicino non tocca nulla, se è lontano corregge in modo graduale fino al rimappaggio completo (soglie ΔE 10 → 28).
+
+---
+
+# Stylista 4.22.6
+
+**Capelli · tinta**
+- La tinta esatta sopra il taglio dell'AI bruciava i colori chiari (lilla quasi bianco, righe nette) e sporcava spalla e collo. Ora ogni pixel dei capelli prende il colore dello swatch mantenendo la sua luce (riflessi e ombre restano): la media coincide con il colore scelto, lo sfondo nero e le ombre profonde non vengono toccati.
+- La maschera dei capelli scarta con più decisione i pixel più vicini alla pelle che ai capelli.
+
+---
+
+# Stylista 4.22.6
 
 **Musica di sottofondo**
 - Prima era un solo accordo fisso tenuto all'infinito. Ora è musica generativa: accordi che cambiano (Do maj7 · La m7 · Fa maj7 · Sol 6, con una variante ogni 8 battute), arpeggi morbidi, una melodia a campana ogni tanto, riverbero ed eco. Sempre generata dal telefono, nessun file audio.
 
 ---
 
-# Stylista 4.22.4
+# Stylista 4.22.6
 
 **Correzioni · Capelli**
 - Tinta: il colore scelto veniva mandato all'AI solo come nome («Rosso mogano» usciva viola/magenta). Ora l'AI riceve il valore esatto e, dopo il taglio, la tinta viene riapplicata in locale con il colore dello swatch, con luminosità allineata.

@@ -298,7 +298,7 @@
         const env = rr < 0.82 ? 1 : 1 - (rr - 0.82) / 0.18;
         const dh = dist(d[k], d[k + 1], d[k + 2], hair), ds = dist(d[k], d[k + 1], d[k + 2], skin);
         let a = 1 - clamp((dh - T * 0.5) / (T * 0.5), 0, 1);
-        if (ds < dh * 0.8) a *= 0.15;
+        if (ds < dh) a *= 0.12;
         A[yy * w + xx] = a * env * fade;
       }
     }
@@ -325,13 +325,39 @@
     _hairMaskCache = { key: key, canvas: full };
     return full;
   }
-  function meanHairLum(mask, src, W, H) {
-    const n = 48, a = document.createElement('canvas'), b = document.createElement('canvas'); a.width = a.height = b.width = b.height = n;
-    const ax = a.getContext('2d', { willReadFrequently: true }), bx = b.getContext('2d', { willReadFrequently: true });
-    ax.drawImage(mask, 0, 0, W, H, 0, 0, n, n); bx.drawImage(src, 0, 0, W, H, 0, 0, n, n);
-    const m = ax.getImageData(0, 0, n, n).data, d = bx.getImageData(0, 0, n, n).data; let s = 0, k = 0;
-    for (let i = 0; i < m.length; i += 4) if (m[i + 3] > 128) { s += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255; k++; }
-    return k ? s / k : 0.3;
+  /* Il colore lo applica l'AI. Qui si misura il colore medio uscito sui capelli e lo si confronta con lo swatch (distanza in Lab):
+     vicino → non si tocca nulla (resta il risultato naturale dell'AI); lontano → si corregge in modo graduale, fino al rimappaggio completo.
+     Il rimappaggio dà a ogni pixel il colore scelto tenendo la sua luce relativa (riflessi e ombre restano). */
+  const HAIR_DE_OK = 10, HAIR_DE_FULL = 28;
+  function rgbLab(r, g, b) {
+    const f = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    const R = f(r), G = f(g), B = f(b);
+    const X = (0.4124 * R + 0.3576 * G + 0.1805 * B) / 0.95047, Y = 0.2126 * R + 0.7152 * G + 0.0722 * B, Z = (0.0193 * R + 0.1192 * G + 0.9505 * B) / 1.08883;
+    const t = v => v > 0.008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116;
+    return [116 * t(Y) - 16, 500 * (t(X) - t(Y)), 200 * (t(Y) - t(Z))];
+  }
+  function postTint(c, mask, W, H, tr, tg, tb) {
+    const x = c.getContext('2d', { willReadFrequently: true });
+    const mc = document.createElement('canvas'); mc.width = W; mc.height = H;
+    const mx = mc.getContext('2d', { willReadFrequently: true }); mx.drawImage(mask, 0, 0);
+    const m = mx.getImageData(0, 0, W, H).data, img = x.getImageData(0, 0, W, H), d = img.data;
+    const L = (i) => (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255;
+    let sl = 0, sw = 0, sr = 0, sg = 0, sb = 0;
+    for (let i = 0; i < d.length; i += 4) { if (m[i + 3] < 128) continue; const l = L(i); if (l < 0.07) continue; sl += l; sr += d[i]; sg += d[i + 1]; sb += d[i + 2]; sw++; }
+    if (sw < 50) return;
+    const mean = sl / sw, A = rgbLab(sr / sw, sg / sw, sb / sw), T = rgbLab(tr, tg, tb);
+    const dE = Math.hypot(A[0] - T[0], A[1] - T[1], A[2] - T[2]);
+    S.hairDE = Math.round(dE); // diagnostica: distanza tra il colore uscito dall'AI e lo swatch
+    if (dE <= HAIR_DE_OK) return; // l'AI ha rispettato il colore: niente da correggere
+    const strength = Math.min(1, (dE - HAIR_DE_OK) / (HAIR_DE_FULL - HAIR_DE_OK));
+    for (let i = 0; i < d.length; i += 4) {
+      const a = m[i + 3]; if (!a) continue;
+      const l = L(i), gate = Math.min(1, Math.max(0, (l - 0.03) / 0.09)); // ombre profonde e sfondo nero restano com'erano
+      const w = (a / 255) * gate * 0.96 * strength; if (w <= 0) continue;
+      const k = Math.min(1.5, Math.max(0.55, l / mean));
+      d[i] += (Math.min(255, tr * k) - d[i]) * w; d[i + 1] += (Math.min(255, tg * k) - d[i + 1]) * w; d[i + 2] += (Math.min(255, tb * k) - d[i + 2]) * w;
+    }
+    x.putImageData(img, 0, 0);
   }
   function applyHairTint(c, pts, W, H, srcCanvas) {
     const Hs = S.hair;
@@ -341,6 +367,7 @@
     const post = !!Hs.post; // tinta esatta applicata sopra il taglio generato dall'AI (l'AI sbaglia le tonalità)
     const amt = post ? 0.92 : clamp((Hs.amt || 60) / 100, 0.15, 0.95);
     const [r, g, b] = (function (h) { h = String(h || '#4a2f20').replace('#', ''); if (h.length === 3) h = h.split('').map(ch => ch + ch).join(''); const n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; })(Hs.color);
+    if (post) { postTint(c, mask, W, H, r, g, b); return; }
     const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255, isLight = lum > 0.45, isVeryLight = lum > 0.62;
     const x = c.getContext('2d');
     if (!_hairLayer) _hairLayer = document.createElement('canvas');
@@ -361,15 +388,8 @@
       paint(amt * 0.22, 'overlay', flat);
     } else {
       paint(amt * 0.9, 'color', flat);
-      if (post) { // la tinta «color» tiene la luminosità dei capelli generati: la si porta a quella del colore scelto
-        const diff = lum - meanHairLum(mask, srcCanvas || c, W, H);
-        if (diff < -0.04) paint(amt * Math.min(0.6, 0.25 - diff * 3), 'multiply', flat);
-        else if (diff > 0.04) paint(Math.min(0.5, diff * 2.5), 'screen', flat);
-        paint(amt * 0.15, 'soft-light', flat);
-      } else {
-        paint(amt * 0.28, 'multiply', flat);
-        paint(amt * 0.2, 'soft-light', flat);
-      }
+      paint(amt * 0.28, 'multiply', flat);
+      paint(amt * 0.2, 'soft-light', flat);
     }
     x.restore();
   }
