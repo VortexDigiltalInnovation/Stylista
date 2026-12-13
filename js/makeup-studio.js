@@ -1168,8 +1168,10 @@
       const keepHair = JSON.parse(JSON.stringify(H));
       const base = hairSnapshot(), keepLook = S.look, keepStrength = S.strength, keepAdjust = S.adjust;
       status('Ricompongo sulla tua foto…');
+      // sui colori chiari (simili alla pelle) i ritocchi locali lasciano un bordo giallo su fronte e tempie: si tiene il risultato dell'AI
+      const lightTint = !!colorName && !beard && (hexRGB(H.color)[0] * 0.2126 + hexRGB(H.color)[1] * 0.7152 + hexRGB(H.color)[2] * 0.0722) / 255 > 0.45;
       let merged;
-      try { merged = await keepIdentity(file, base, beard, !!(preset && preset.g && (preset.g.m || preset.g.len === 'ear'))); }
+      try { merged = await keepIdentity(file, base, beard, lightTint || !!(preset && preset.g && (preset.g.m || preset.g.len === 'ear'))); }
       catch (e) { console.warn('ricomposizione', e); status('L\u2019immagine generata non mostra un viso riconoscibile: premi di nuovo per riprovare.'); toast('Modifica non applicata'); return; }
       window.dispatchEvent(new Event('stylista:reveal'));
       S.src = merged; S.prev = scaledCopy(merged, base.k); S.an = E.analyze(merged, base.pts);
@@ -1183,7 +1185,7 @@
         S.hair.color = keepHair.color;
         S.hair.amt = keepHair.amt;
         // con «Tinta» il colore esatto si riapplica in locale sopra il taglio dell'AI (che sbaglia le tonalità); altrimenti è già nell'immagine
-        S.hair.post = !!(colorName && !beard);
+        S.hair.post = !!(colorName && !beard) && !lightTint;
         S.hair.baked = !S.hair.post;
       }
       status('Anteprima' + (preset || beard ? ': ' + (preset || beard).name : '') + (colorName ? ' · ' + colorName : '') + '. Accetta il taglio o torna alla foto originale.');
