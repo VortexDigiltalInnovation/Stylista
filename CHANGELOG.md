@@ -5,6 +5,15 @@ Una sola cronologia, dalla versione più recente. (Prima era divisa in un file p
 
 ---
 
+# Stylista 4.22.9
+
+**Capelli · descrizioni AI**
+- Tutte le descrizioni inglesi di ogni taglio (lunghi, medi, corti, frange, raccolti, onde, uomo, barba) riscritte in modo minuzioso e vincolante per i modelli immagine.
+- Treccia laterale, coda laterale e spina di pesce: lato esplicitamente allineato alle miniature (spalla sinistra del soggetto → treccia a destra nella foto).
+- Ogni prompt ora specifica attaccatura pulita, assenza di colore sulla fronte, texture realistica e dettagli di forma/volume/partitura.
+
+---
+
 # Stylista 4.22.8
 
 **Capelli · prompt AI**
