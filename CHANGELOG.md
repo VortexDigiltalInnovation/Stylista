@@ -5,6 +5,15 @@ Una sola cronologia, dalla versione più recente. (Prima era divisa in un file p
 
 ---
 
+# Stylista 4.22.8
+
+**Capelli · prompt AI**
+- Descrizioni inglesi dei tagli raccolti (soprattutto trecce, code e chignon) rese molto più dettagliate e vincolanti per i modelli immagine: specificano attaccatura pulita, direzione della treccia, texture realistica e assenza di ciocche sulla fronte.
+- Prompt di generazione rafforzato: divieto esplicito di colorare fronte/tempie/pelle, regola critica sull'attaccatura invariata, colore applicato solo sui capelli già presenti.
+- Obiettivo: eliminare il blob di colore sulla fronte e le trecce/acconciature “inventate” o scomposte (es. treccia laterale + rosso mogano).
+
+---
+
 # Stylista 4.22.7
 
 **Capelli**

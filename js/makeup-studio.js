@@ -991,13 +991,14 @@
     else prompt += 'Do not add, remove or change any beard or moustache. ';
     const amtPct = Math.round(H.amt || 60);
     if (colorName && amtPct < 60) prompt += 'Apply the hair color as a SUBTLE tint: about ' + amtPct + '% of the way from the natural hair color to the target, so the natural color still shows through. ';
-    if (colorName) prompt += 'Hair color: ' + colorName + ', exactly ' + H.color + ' (RGB ' + hexRGB(H.color).join(', ') + '), ' + hairColorDesc(H.color) + ' Render the hair in this precise color: do not shift its hue, do not make it brighter or more saturated. ';
+    if (colorName) prompt += 'Hair color: ' + colorName + ', exactly ' + H.color + ' (RGB ' + hexRGB(H.color).join(', ') + '), ' + hairColorDesc(H.color) + ' Apply this precise color ONLY to the hair strands and scalp area that already has hair; never on skin, forehead, face or neck. Do not shift its hue, do not make it brighter, lighter or more saturated than the target. ';
     else if (preset && preset.color) {
       const cn = (HAIR_COLORS.find(x => x[1].toLowerCase() === preset.color.toLowerCase()) || ['', ''])[0];
       if (cn) prompt += 'Hair color: ' + cn + '. ';
     }
     prompt += 'Keep the exact same face, identity, skin tone, eyes, expression, makeup, body, clothing, pose, background and lighting. '
-      + 'Keep the natural hairline exactly where it is: do NOT raise it, do NOT make the forehead taller or expose more forehead than in the original photo; for pulled-back, braided or tied styles the hair must still start at the same hairline position. Natural photorealistic hair, realistic volume and texture. No text, no logos, no extra people, no face morphing. '
+      + 'CRITICAL hairline rule: keep the natural hairline EXACTLY where it is in the original photo. Do NOT raise it, do NOT lower it, do NOT make the forehead taller or shorter, do NOT paint any hair color or strands onto the forehead or temples skin. For pulled-back, braided, tied or updo styles the hair must still begin at the same hairline position as the original; the forehead skin must remain completely free of hair color. '
+      + 'Natural photorealistic hair with realistic volume, strand texture and braid weave (if any). No text, no logos, no extra people, no face morphing, no beauty filter. '
       + 'Return one edited photorealistic image.';
 
     status('Applico «' + ((preset || beard || {}).name || 'solo colore') + '»' + (colorName ? ' · ' + colorName + ' ' + amtPct + '%' : '') + ' con AI… fino a un minuto.');
