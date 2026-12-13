@@ -14,43 +14,70 @@
   let hapticEnabled = true;
   let audioCtx = null;
   let masterGain = null;
-  let oscillators = [];
+  let nodes = [];
   let isPlaying = false;
-  let startedOnce = false;
 
-  // ---------- Audio (Web Audio ambient pad) ----------
+  // ---------- Audio (Web Audio ambient pad più udibile) ----------
   function ensureAudio() {
-    if (audioCtx) return;
+    if (audioCtx) return true;
     const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
+    if (!AC) {
+      console.warn('[Stylista] Web Audio non supportato');
+      return false;
+    }
     audioCtx = new AC();
     masterGain = audioCtx.createGain();
     masterGain.gain.value = 0;
     masterGain.connect(audioCtx.destination);
 
-    // Soft ambient pad: due oscillatori sinusoidali a intervallo di quinta + un po' di filtro
-    const freqs = [110, 164.81]; // A2 + E3
-    freqs.forEach((freq, i) => {
+    // Pad ambient più ricco e udibile:
+    // - note più alte (meno "sub" inudibile su speaker telefono)
+    // - leggero detune per calore
+    // - mix sine + triangle
+    const voices = [
+      { freq: 196.00, type: 'sine',    gain: 0.11, detune: 0 },    // G3
+      { freq: 246.94, type: 'sine',    gain: 0.08, detune: -6 },   // B3
+      { freq: 293.66, type: 'triangle',gain: 0.05, detune: 4 },    // D4
+      { freq: 392.00, type: 'sine',    gain: 0.04, detune: -3 }    // G4
+    ];
+
+    voices.forEach(function (v) {
       const osc = audioCtx.createOscillator();
       const gain = audioCtx.createGain();
       const filter = audioCtx.createBiquadFilter();
 
-      osc.type = 'sine';
-      osc.frequency.value = freq;
+      osc.type = v.type;
+      osc.frequency.value = v.freq;
+      osc.detune.value = v.detune;
 
       filter.type = 'lowpass';
-      filter.frequency.value = 480;
-      filter.Q.value = 0.7;
+      filter.frequency.value = 1200;
+      filter.Q.value = 0.6;
 
-      gain.gain.value = i === 0 ? 0.045 : 0.028;
+      gain.gain.value = v.gain;
 
       osc.connect(filter);
       filter.connect(gain);
       gain.connect(masterGain);
 
       osc.start();
-      oscillators.push({ osc, gain, filter });
+      nodes.push({ osc: osc, gain: gain, filter: filter });
     });
+
+    // Lieve modulazione di volume (respirazione) per non essere statico
+    try {
+      const lfo = audioCtx.createOscillator();
+      const lfoGain = audioCtx.createGain();
+      lfo.type = 'sine';
+      lfo.frequency.value = 0.08; // molto lento
+      lfoGain.gain.value = 0.12;
+      lfo.connect(lfoGain);
+      lfoGain.connect(masterGain.gain);
+      lfo.start();
+      nodes.push({ osc: lfo, gain: lfoGain });
+    } catch (e) {}
+
+    return true;
   }
 
   function fadeTo(value, duration) {
@@ -58,46 +85,31 @@
     const now = audioCtx.currentTime;
     masterGain.gain.cancelScheduledValues(now);
     masterGain.gain.setValueAtTime(masterGain.gain.value, now);
-    masterGain.gain.linearRampToValueAtTime(value, now + duration);
+    masterGain.gain.linearRampToValueAtTime(value, now + Math.max(0.05, duration));
   }
 
   function startMusic() {
     if (!musicEnabled) return;
-    ensureAudio();
-    if (!audioCtx) return;
+    if (!ensureAudio()) return;
 
-    const resume = () => {
-      if (audioCtx.state === 'suspended') {
-        audioCtx.resume().then(() => {
-          fadeTo(0.55, 1.4);
-          isPlaying = true;
-        }).catch(() => {});
-      } else {
-        fadeTo(0.55, 1.4);
-        isPlaying = true;
-      }
-    };
+    function doPlay() {
+      // Volume udibile ma non invadente
+      fadeTo(0.72, 0.9);
+      isPlaying = true;
+    }
 
-    // Autoplay policy: richiede interazione utente
-    if (!startedOnce) {
-      const kick = () => {
-        startedOnce = true;
-        document.removeEventListener('pointerdown', kick, true);
-        document.removeEventListener('keydown', kick, true);
-        resume();
-      };
-      document.addEventListener('pointerdown', kick, true);
-      document.addEventListener('keydown', kick, true);
-      // Se l'utente ha appena attivato il toggle, prova subito
-      resume();
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume().then(doPlay).catch(function (err) {
+        console.warn('[Stylista] AudioContext resume fallito', err);
+      });
     } else {
-      resume();
+      doPlay();
     }
   }
 
   function stopMusic() {
     if (!masterGain) return;
-    fadeTo(0, 0.8);
+    fadeTo(0, 0.6);
     isPlaying = false;
   }
 
@@ -107,17 +119,21 @@
     const toggle = document.getElementById('bgMusicToggle');
     if (toggle) toggle.checked = musicEnabled;
 
-    if (musicEnabled) startMusic();
-    else stopMusic();
+    if (musicEnabled) {
+      // Il cambio del toggle è un'interazione utente → basta per sbloccare autoplay
+      startMusic();
+    } else {
+      stopMusic();
+    }
   }
 
   // Ferma / riprendi con visibility
-  document.addEventListener('visibilitychange', () => {
+  document.addEventListener('visibilitychange', function () {
     if (!musicEnabled || !audioCtx) return;
     if (document.hidden) {
-      fadeTo(0, 0.4);
+      fadeTo(0, 0.35);
       isPlaying = false;
-    } else if (startedOnce) {
+    } else {
       startMusic();
     }
   });
@@ -132,12 +148,7 @@
 
   /**
    * Pattern leggeri:
-   *   tap     → 10ms
-   *   light   → 6ms
-   *   confirm → 22ms
-   *   save    → 12-35-12
-   *   success → 15-40-15
-   *   error   → 35-25-35
+   *   tap | light | confirm | save | success | error
    */
   function haptic(type) {
     if (!hapticEnabled) return;
@@ -162,14 +173,14 @@
 
     if (musicToggle) {
       musicToggle.checked = musicEnabled;
-      musicToggle.addEventListener('change', () => {
+      musicToggle.addEventListener('change', function () {
         setMusic(musicToggle.checked);
         if (musicToggle.checked) haptic('light');
       });
     }
     if (hapticToggle) {
       hapticToggle.checked = hapticEnabled;
-      hapticToggle.addEventListener('change', () => {
+      hapticToggle.addEventListener('change', function () {
         setHaptic(hapticToggle.checked);
         if (hapticToggle.checked) haptic('confirm');
       });
@@ -186,8 +197,15 @@
   function init() {
     loadPrefs();
     bindToggles();
-    // Non avviare la musica automaticamente: solo se l'utente l'ha lasciata ON
-    // e c'è già stata un'interazione precedente (startedOnce resta false al primo load)
+    // Se era già attiva da una sessione precedente:
+    // mostriamo il toggle acceso e avviamo al primo tap ovunque.
+    if (musicEnabled) {
+      const kick = function () {
+        document.removeEventListener('pointerdown', kick, true);
+        startMusic();
+      };
+      document.addEventListener('pointerdown', kick, true);
+    }
   }
 
   // API pubblica
@@ -195,7 +213,9 @@
     haptic: haptic,
     setMusic: setMusic,
     setHaptic: setHaptic,
-    init: init
+    init: init,
+    _isPlaying: function () { return isPlaying; },
+    _ctxState: function () { return audioCtx ? audioCtx.state : 'none'; }
   };
 
   if (document.readyState === 'loading') {
