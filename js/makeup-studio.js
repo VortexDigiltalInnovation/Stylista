@@ -617,20 +617,29 @@
       if (el.scrollWidth > el.clientWidth + 4) out[i + ':' + (el.className || '')] = el.scrollLeft;
     });
     S._ctlScroll = out;
+    // Preserve vertical scroll of the studio dock (selecting a cut/tint must not jump to top)
+    const dock = document.querySelector('#mkEditor .mk-dock-scroll') || document.querySelector('.mk-dock-scroll');
+    if (dock) S._dockScrollTop = dock.scrollTop;
   }
   function restoreControlScrolls() {
     const saved = S._ctlScroll || {};
-    requestAnimationFrame(() => {
+    const dockTop = typeof S._dockScrollTop === 'number' ? S._dockScrollTop : null;
+    const apply = () => {
       document.querySelectorAll('#mkControls .mk-looks, #mkControls .mk-sw-row, #mkControls .mk-hair-presets, #mkControls .mk-pills').forEach((el, i) => {
         const key = i + ':' + (el.className || '');
         if (typeof saved[key] === 'number') el.scrollLeft = saved[key];
-        // Also center the selected item if present
+        // Also center the selected item if present (horizontal strips only)
         const on = el.querySelector('.on, .mk-look.on, .mk-sw.on, .mk-pill.on');
         if (on && on.scrollIntoView && el.scrollWidth > el.clientWidth + 4) {
           try { on.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' }); } catch (e) {}
         }
       });
-    });
+      if (dockTop != null) {
+        const dock = document.querySelector('#mkEditor .mk-dock-scroll') || document.querySelector('.mk-dock-scroll');
+        if (dock) dock.scrollTop = dockTop;
+      }
+    };
+    requestAnimationFrame(() => { apply(); requestAnimationFrame(apply); });
   }
 
   function appendBuy(box, cat) {
@@ -991,14 +1000,19 @@
     else prompt += 'Do not add, remove or change any beard or moustache. ';
     const amtPct = Math.round(H.amt || 60);
     if (colorName && amtPct < 60) prompt += 'Apply the hair color as a SUBTLE tint: about ' + amtPct + '% of the way from the natural hair color to the target, so the natural color still shows through. ';
-    if (colorName) prompt += 'Hair color: ' + colorName + ', exactly ' + H.color + ' (RGB ' + hexRGB(H.color).join(', ') + '), ' + hairColorDesc(H.color) + ' Apply this precise color ONLY to the hair strands and scalp area that already has hair; never on skin, forehead, face or neck. Do not shift its hue, do not make it brighter, lighter or more saturated than the target. ';
+    if (colorName) prompt += 'Hair color: ' + colorName + ', exactly ' + H.color + ' (RGB ' + hexRGB(H.color).join(', ') + '), ' + hairColorDesc(H.color) + ' Apply it ONLY to hair strands and scalp, never to skin. Do not shift its hue or make it lighter or more saturated. ';
     else if (preset && preset.color) {
       const cn = (HAIR_COLORS.find(x => x[1].toLowerCase() === preset.color.toLowerCase()) || ['', ''])[0];
       if (cn) prompt += 'Hair color: ' + cn + '. ';
     }
+    // la frangia copre la fronte per scelta: il divieto assoluto la contraddirebbe
+    const en = beard ? '' : String((preset && preset.en) || '').replace(/\bno (fringe|bangs)\b/gi, '');
+    const fringe = /fringe|bangs|across the forehead/i.test(en);
     prompt += 'Keep the exact same face, identity, skin tone, eyes, expression, makeup, body, clothing, pose, background and lighting. '
-      + 'CRITICAL hairline rule: keep the natural hairline EXACTLY where it is in the original photo. Do NOT raise it, do NOT lower it, do NOT make the forehead taller or shorter, do NOT paint any hair color or strands onto the forehead or temples skin. For pulled-back, braided, tied or updo styles the hair must still begin at the same hairline position as the original; the forehead skin must remain completely free of hair color. '
-      + 'Natural photorealistic hair with realistic volume, strand texture and braid weave (if any). No text, no logos, no extra people, no face morphing, no beauty filter. '
+      + 'CRITICAL: keep the natural hairline exactly where it is; never raise or lower it. '
+      + (fringe ? 'Only the fringe described above may fall over the forehead; never tint the skin. '
+                : 'Keep the forehead and temple skin free of hair and color. ')
+      + 'Photorealistic hair with visible strand texture. No text, logos, extra people, face morphing or beauty filter. '
       + 'Return one edited photorealistic image.';
 
     status('Applico «' + ((preset || beard || {}).name || 'solo colore') + '»' + (colorName ? ' · ' + colorName + ' ' + amtPct + '%' : '') + ' con AI… fino a un minuto.');

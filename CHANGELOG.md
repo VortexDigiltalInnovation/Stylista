@@ -5,6 +5,22 @@ Una sola cronologia, dalla versione più recente. (Prima era divisa in un file p
 
 ---
 
+# Stylista 4.22.11
+
+- Prompt capelli più compatto; frangia e ciuffo non sono più vietati dalla regola sulla fronte.
+- Trecce: aggiunti divieti mirati (r11–r16).
+- Cache del service worker riallineata alla versione (era ferma alla 4.22.7).
+
+---
+
+# Stylista 4.22.10
+
+**Capelli · UX + treccia laterale**
+- Selezionando un taglio o una tinta il pannello non salta più in alto: viene preservato lo scroll verticale del dock (`.mk-dock-scroll`).
+- Descrizione della treccia laterale raffinata: cima della testa liscia e non intrecciata; la treccia parte solo dietro l’orecchio all’altezza della tempia (come nella miniatura), non dalla corona.
+
+---
+
 # Stylista 4.22.9
 
 **Capelli · descrizioni AI**
