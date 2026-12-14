@@ -30,7 +30,8 @@
     eyeColor: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M12 4v2M12 18v2M4 12h2M18 12h2"/>', transfer: '<path d="M5 19L16 8"/><path d="M15 5l.8 1.7 1.7.8-1.7.8L15 10l-.8-1.7-1.7-.8 1.7-.8z"/><path d="M19 12l.5 1 1 .5-1 .5-.5 1-.5-1-1-.5 1-.5z"/>',
     paint: '<path d="M15 4l5 5-8 8-5-5z"/><path d="M7 12c-3 1-3 5-4 7 3 0 6-1 7-4"/>', camera: '<path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
     upload: '<path d="M12 16V5M7 9l5-5 5 5"/><path d="M5 19h14"/>', chev: '<path d="M14 6l-6 6 6 6"/>',
-    hair: '<path d="M12 3c-3 0-6 2.5-6 7 0 2 .8 3.5 2 4.5V20h8v-5.5c1.2-1 2-2.5 2-4.5 0-4.5-3-7-6-7z"/><path d="M9 20h6"/>'
+    hair: '<path d="M12 3c-3 0-6 2.5-6 7 0 2 .8 3.5 2 4.5V20h8v-5.5c1.2-1 2-2.5 2-4.5 0-4.5-3-7-6-7z"/><path d="M9 20h6"/>',
+    more: '<circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/>'
   };
   const svg = (n, s) => '<svg viewBox="0 0 24 24" width="' + (s || 20) + '" height="' + (s || 20) + '" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[n] || '') + '</svg>';
 
@@ -107,19 +108,26 @@
       '<div class="mk-top" id="mkTopBar">' +
       '<button type="button" class="mk-ic" id="mkBack" aria-label="Chiudi l\u2019editor">' + svg('back') + '</button>' +
       '<label class="mk-ic" aria-label="Cambia foto" title="Cambia foto">' + svg('person') + '<input type="file" accept="image/*" id="mkChangeInput" hidden></label>' +
-      '<button type="button" class="mk-before" id="mkBeforeBtn" aria-label="Prima: tocca per vedere l\u2019originale, tieni premuto per confrontare"><canvas id="mkBefore" width="120" height="120"></canvas><span>Prima</span></button><button type="button" class="mk-ic" id="mkUndo" aria-label="Annulla">' + svg('undo') + '</button>' +
+      '<button type="button" class="mk-ic" id="mkUndo" aria-label="Annulla">' + svg('undo') + '</button>' +
       '<button type="button" class="mk-ic" id="mkRedo" aria-label="Ripeti">' + svg('redo') + '</button>' +
-      '<button type="button" class="mk-ic" id="mkAdjust" aria-pressed="false" aria-label="Ritocca i punti del viso" title="Ritocca i punti">' + svg('adjust') + '</button>' +
-      '<button type="button" class="mk-ic" id="mkSplitBtn" aria-pressed="false" aria-label="Confronto diviso" title="Confronto">' + svg('split') + '</button>' +
-      '<button type="button" class="mk-ic" id="mkFav" aria-pressed="false" aria-label="Preferiti" title="Preferiti">' + svg('heart') + '</button>' +
-      '<button type="button" class="mk-ic" id="mkNotes" aria-label="Riepilogo" title="Riepilogo">' + svg('notes') + '</button>' +
-      '<button type="button" class="mk-ic" id="mkHelp" aria-label="Aiuto" title="Aiuto">' + svg('help') + '</button>' +
       '<span class="mk-grow"></span>' +
+      '<div class="mk-more-wrap" id="mkMoreWrap">' +
+      '<button type="button" class="mk-ic" id="mkMoreBtn" aria-label="Altre azioni" aria-expanded="false" aria-haspopup="true" title="Altro">' + svg('more') + '</button>' +
+      '<div class="mk-more-menu" id="mkMoreMenu" hidden role="menu">' +
+      '<button type="button" class="mk-more-item" id="mkAdjust" role="menuitem" aria-pressed="false">' + svg('adjust', 18) + '<span>Ritocca punti</span></button>' +
+      '<button type="button" class="mk-more-item" id="mkSplitBtn" role="menuitem" aria-pressed="false">' + svg('split', 18) + '<span>Confronto diviso</span></button>' +
+      '<button type="button" class="mk-more-item" id="mkFav" role="menuitem" aria-pressed="false">' + svg('heart', 18) + '<span>Preferiti</span></button>' +
+      '<button type="button" class="mk-more-item" id="mkNotes" role="menuitem">' + svg('notes', 18) + '<span>Riepilogo</span></button>' +
+      '<button type="button" class="mk-more-item" id="mkHelp" role="menuitem">' + svg('help', 18) + '<span>Aiuto</span></button>' +
+      '</div></div>' +
       '<button type="button" class="primary mk-save" id="mkSave">Salva</button></div>' +
+      '<div class="mk-stagebox" id="mkStageBox">' +
       '<div class="mk-stage" id="mkStage"><canvas id="mkCanvas" aria-label="Foto con il trucco applicato"></canvas><canvas id="mkOrigOverlay" aria-hidden="true"></canvas>' +
       '<div class="mk-split" id="mkSplit" hidden><span></span></div><div class="mk-handles" id="mkHandles" hidden></div>' +
-      '' +
       '<div class="mk-vs" id="mkVs" role="slider" tabindex="0" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-label="Intensità"><div class="mk-vs-track"><div class="mk-vs-fill"></div><div class="mk-vs-knob"><b id="mkVsVal">50</b></div></div></div></div>' +
+      '<button type="button" class="mk-before" id="mkBeforeBtn" aria-label="Prima: tocca per vedere l\u2019originale, tieni premuto per confrontare"><canvas id="mkBefore" width="120" height="120"></canvas><span>Prima</span></button>' +
+      '<div class="mk-orig-badge" id="mkOrigBadge" hidden>ORIGINALE</div>' +
+      '</div>' +
       '<p class="mk-status" id="mkStatus" role="status" aria-live="polite"></p><div class="mk-controls" id="mkControls"></div>' +
       '<div class="mk-catwrap"><button type="button" class="mk-collapse" id="mkCollapse" aria-label="Chiudi o apri il pannello" aria-expanded="true">' + svg('chev', 18) + '</button><nav class="mk-catbar" id="mkCatbar" aria-label="Categorie"></nav></div>' +
       '<div class="mk-sheet" id="mkSheet" hidden></div>' +
@@ -783,7 +791,23 @@
 
   /* --- LOOK --- */
   function lookDots(l) { return [l.lips.color, l.shadow.color, l.blush.color].map(c => '<i style="background:' + c + '"></i>').join(''); }
-  function applyLook(look, strength) { change(() => { S.look = U.clone(look); S.look.paint = S.look.paint || { strokes: [] }; S.look.paint.strokes = (S.look.paint.strokes || []); if (strength != null) S.strength = strength; }); renderControls(); }
+  function applyLook(look, strength) {
+    change(() => {
+      S.look = U.clone(look);
+      S.look.paint = S.look.paint || { strokes: [] };
+      S.look.paint.strokes = (S.look.paint.strokes || []);
+      if (strength != null) S.strength = strength;
+    });
+    renderControls();
+    // effetto wow: breve flash dorato sullo stage
+    const box = $('mkStageBox');
+    if (box) {
+      box.classList.remove('mk-look-flash');
+      void box.offsetWidth;
+      box.classList.add('mk-look-flash');
+      setTimeout(() => box.classList.remove('mk-look-flash'), 520);
+    }
+  }
   function currentCode() {
     const D = window.StylistaDressCode; const txt = ($('makeupEvent') && $('makeupEvent').value) || '';
     const det = D ? D.detect(txt || 'smart casual') : { id: 'smart_casual', flags: {} };
@@ -1682,12 +1706,46 @@
     $('mkHelp').addEventListener('click', () => sheet(HELP_HTML)); $('mkNotes').addEventListener('click', () => sheet(summaryHtml()));
     $('mkSplitBtn').addEventListener('click', () => { S.split = !S.split; applySplit(); });
     $('mkAdjust').addEventListener('click', () => { S.adjusting = !S.adjusting; $('mkHandles').hidden = !S.adjusting; if (S.adjusting) placeHandles(); renderControls(); refreshTop(); });
-    $('mkCollapse').addEventListener('click', () => { S.collapsed = !S.collapsed; $('mkControls').hidden = S.collapsed; $('mkCollapse').setAttribute('aria-expanded', S.collapsed ? 'false' : 'true'); $('mkCollapse').classList.toggle('flip', S.collapsed); });
+    $('mkCollapse').addEventListener('click', () => { S.collapsed = !S.collapsed; $('mkControls').hidden = S.collapsed; $('mkCollapse').setAttribute('aria-expanded', S.collapsed ? 'false' : 'true'); $('mkCollapse').classList.toggle('flip', S.collapsed); $('mkEditor').classList.toggle('mk-collapsed', S.collapsed); });
+    // Menu "Altro" (⋯)
+    (function () {
+      const btn = $('mkMoreBtn'), menu = $('mkMoreMenu'), wrap = $('mkMoreWrap');
+      if (!btn || !menu) return;
+      const close = () => { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
+      const open = () => { menu.hidden = false; btn.setAttribute('aria-expanded', 'true'); };
+      btn.addEventListener('click', e => { e.stopPropagation(); menu.hidden ? open() : close(); });
+      menu.addEventListener('click', e => { if (e.target.closest('.mk-more-item')) close(); });
+      document.addEventListener('click', e => { if (wrap && !wrap.contains(e.target)) close(); });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+    })();
     // Prima: tocco = inverte; pressione prolungata = mostra l'originale finché tieni premuto
     const bb = $('mkBeforeBtn'); let ht = 0;
-    bb.addEventListener('pointerdown', ev => { ev.preventDefault(); ht = setTimeout(() => { S.hold = true; renderPreview(); }, 260); });
-    const rel = () => { clearTimeout(ht); if (S.hold) { S.hold = false; renderPreview(); } else if (ht) { S.showOrig = !S.showOrig; bb.classList.toggle('on', S.showOrig); renderPreview(); } ht = 0; };
-    bb.addEventListener('pointerup', rel); bb.addEventListener('pointercancel', () => { clearTimeout(ht); ht = 0; if (S.hold) { S.hold = false; renderPreview(); } });
+    const syncOrigUI = () => {
+      const on = !!(S.showOrig || S.hold);
+      bb.classList.toggle('on', !!S.showOrig);
+      const badge = $('mkOrigBadge');
+      if (badge) badge.hidden = !on;
+      const box = $('mkStageBox');
+      if (box) box.classList.toggle('mk-showing-orig', on);
+    };
+    bb.addEventListener('pointerdown', ev => {
+      ev.preventDefault();
+      ht = setTimeout(() => { S.hold = true; syncOrigUI(); renderPreview(); }, 220);
+    });
+    const rel = () => {
+      clearTimeout(ht);
+      if (S.hold) {
+        S.hold = false; syncOrigUI(); renderPreview();
+      } else if (ht) {
+        S.showOrig = !S.showOrig; syncOrigUI(); renderPreview();
+      }
+      ht = 0;
+    };
+    bb.addEventListener('pointerup', rel);
+    bb.addEventListener('pointercancel', () => {
+      clearTimeout(ht); ht = 0;
+      if (S.hold) { S.hold = false; syncOrigUI(); renderPreview(); }
+    });
     // divisore del confronto
     const sp = $('mkSplit'); let drag = false; const mv = ev => { const r = $('mkStage').getBoundingClientRect(); S.splitPos = clamp((ev.clientX - r.left) / r.width, 0.03, 0.97); applySplit(); };
     sp.addEventListener('pointerdown', ev => { drag = true; sp.setPointerCapture(ev.pointerId); ev.preventDefault(); }); sp.addEventListener('pointermove', ev => { if (drag) mv(ev); }); sp.addEventListener('pointerup', () => { drag = false; }); sp.addEventListener('pointercancel', () => { drag = false; });

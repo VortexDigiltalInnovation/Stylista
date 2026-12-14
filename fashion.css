@@ -276,16 +276,37 @@ html[data-shopping="on"] .shopping-toggle{border-top-color:var(--gold-line)}
 .mk-ic[aria-pressed="true"]{background:var(--text);color:var(--bg);border-color:var(--text)}
 .mk-ic:disabled{opacity:.3}
 .mk-save{min-height:42px!important;padding:0 1.4rem!important}
+.mk-stagebox{position:relative;flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center;background:#0c0b0a;overflow:hidden}
 .mk-stage{position:relative;margin:0 auto;background:#0c0b0a;overflow:hidden;touch-action:none;border:1px solid var(--hair)}
 .mk-stage canvas#mkCanvas,.mk-stage canvas#mkOrigOverlay{position:absolute;inset:0;width:100%;height:100%;display:block;will-change:transform}
 .mk-stage.painting canvas#mkCanvas,.mk-handles{touch-action:none}
 .mk-stage.painting canvas#mkCanvas{cursor:crosshair}
 .mk-stage.zoomed{cursor:grab}
 .mk-stage.zoomed:active{cursor:grabbing}
-.mk-before{position:absolute;left:12px;bottom:12px;width:66px;height:66px;padding:0!important;min-height:0!important;border:2px solid #fff;background:#000;overflow:hidden;cursor:pointer;touch-action:none;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+/* Miniatura "Prima" nelle bande nere laterali (affianco all'immagine) */
+.mk-stagebox > .mk-before{
+  position:absolute;
+  left:8px;
+  top:50%;
+  transform:translateY(-50%);
+  z-index:6;
+  width:52px;
+  height:52px;
+  padding:0!important;
+  min-height:0!important;
+  border:2px solid #fff;
+  background:#000;
+  overflow:hidden;
+  cursor:pointer;
+  touch-action:none;
+  box-shadow:0 4px 14px rgba(0,0,0,.55);
+  border-radius:50%;
+}
 .mk-before canvas{width:100%;height:100%;display:block}
-.mk-before span{position:absolute;left:0;right:0;bottom:0;font-size:.5rem;letter-spacing:.2em;text-transform:uppercase;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.7));padding:8px 0 3px;text-align:center}
-.mk-before.on{border-color:var(--gold-line);box-shadow:0 0 0 2px var(--gold-line),0 6px 18px rgba(0,0,0,.5)}
+.mk-before span{position:absolute;left:0;right:0;bottom:0;font-size:.48rem;letter-spacing:.14em;text-transform:uppercase;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.75));padding:6px 0 3px;text-align:center}
+.mk-before.on{border-color:var(--gold-line);box-shadow:0 0 0 2px var(--gold-line),0 4px 14px rgba(0,0,0,.55)}
+/* fallback se non c'è stagebox */
+.mk-stage > .mk-before{position:absolute;left:8px;top:8px;bottom:auto;width:48px;height:48px}
 .mk-vs{position:absolute;right:6px;top:10%;bottom:24%;width:46px;display:flex;justify-content:center;touch-action:none;cursor:ns-resize;z-index:3}
 .mk-vs[hidden]{display:none}
 .mk-vs-track{position:relative;width:2px;height:100%;background:rgba(255,255,255,.4)}
@@ -819,8 +840,7 @@ html.onb2-open,html.onb2-open body{overflow:hidden}
 .pf-voice-row{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:8px}.pf-voice-row input{width:22px;height:22px;flex:none}
 
 /* «Prima» nell'angolo alto: non copre l'acconciatura */
-.mk-studio .mk-stage .mk-before,.mk-stage .mk-before{left:6px;top:6px;bottom:auto;width:48px;height:48px}
-.mk-stage .mk-before span{font-size:.45rem;letter-spacing:.08em;padding:4px 0 2px}
+/* legacy override rimosso: la miniatura "Prima" sta ora nelle bande laterali dello stagebox */
 .mk-nat{display:flex;align-items:center;gap:8px;margin:6px 0}
 .mk-nat i{width:22px;height:22px;border-radius:50%;border:1px solid var(--hair);flex:none}
 
@@ -842,9 +862,8 @@ html.onb2-open,html.onb2-open body{overflow:hidden}
 body[data-persona="uomo"] .look-hero,body[data-persona="uomo"] .tab-look{display:none!important}
 #mkEditor .mk-top{flex-wrap:nowrap!important;overflow-x:auto!important}
 #mkEditor .mk-top>*{flex:0 0 auto}
-#mkEditor .mk-top .mk-ic{width:44px!important;height:44px!important;min-height:44px!important}
+#mkEditor .mk-top .mk-ic{width:34px!important;height:34px!important;min-height:34px!important}
 #mkEditor .mk-top .mk-save{position:sticky;right:0;z-index:2}
-#mkEditor .mk-top .mk-before{position:static;width:44px;height:44px;min-height:44px;padding:0;border-width:2px}
 #panel-home>.co-cover{order:-30!important}
 #panel-home>.install-invitation{order:-29!important}
 #panel-home>.look-hero{order:-28!important}

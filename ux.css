@@ -52,7 +52,7 @@
   #mkEditor:not([hidden]){position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;background:var(--surface);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
   #mkEditor .mk-top,#mkEditor .mk-tools{flex:0 0 auto;margin:0;padding:5px 10px;gap:6px}
   #mkEditor .mk-tools{padding-top:0;padding-bottom:5px;overflow-x:auto}
-  #mkEditor .mk-stagebox{flex:1 1 0;min-height:0;max-height:48dvh;container-type:size;display:flex;align-items:center;justify-content:center;background:#0c0b0a;overflow:hidden}
+  #mkEditor .mk-stagebox{flex:1 1 0;min-height:0;max-height:54dvh;container-type:size;display:flex;align-items:center;justify-content:center;background:#0c0b0a;overflow:hidden}
   #mkEditor .mk-stage{position:relative!important;top:auto!important;width:min(100cqw,calc(100cqh * var(--r,.75)))!important;height:auto!important;max-height:100%!important;aspect-ratio:var(--r,.75)!important;flex:0 0 auto;border:0}
   #mkEditor .mk-dock{flex:0 0 auto;display:flex;flex-direction:column;max-height:52dvh;min-height:0;background:var(--surface);border-top:1px solid var(--border);box-shadow:0 -8px 24px -16px rgba(0,0,0,.4)}
   #mkEditor .mk-dock-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:4px 12px 0;touch-action:pan-y}
@@ -141,12 +141,12 @@ h2,h3,.mk-ctl-head b{font-family:var(--font-display),'Bodoni Moda',serif;font-we
 
 /* --- Trucco: barra superiore compatta → più spazio sotto --- */
 @media (max-width:759px){
-  #mkEditor .mk-top{padding:2px 8px!important;gap:4px!important;min-height:0}
-  #mkEditor .mk-top .mk-ic{width:36px!important;height:36px!important;min-height:36px!important;border-radius:10px!important}
+  #mkEditor .mk-top{padding:2px 6px!important;gap:3px!important;min-height:0}
+  #mkEditor .mk-top .mk-ic{width:34px!important;height:34px!important;min-height:34px!important;border-radius:9px!important}
   #mkEditor .mk-tools{padding:0 8px 4px!important;gap:4px!important}
   #mkEditor .mk-tools .mk-pill,
   #mkEditor .mk-tools button{min-height:32px!important;padding:4px 10px!important;font-size:var(--type-label)!important}
-  #mkEditor .mk-dock{max-height:48dvh!important}
+  #mkEditor .mk-dock{max-height:46dvh!important}
   #mkEditor .mk-dock-scroll{padding:6px 12px 8px!important}
   #mkEditor .mk-catwrap{padding:4px 0!important}
   #mkEditor .mk-status{margin:.2rem 0 0!important;font-size:var(--type-label)!important}
@@ -679,7 +679,7 @@ html.tutor-open{overflow:hidden}
   #mkEditor .mk-stagebox{
     flex:1 1 0!important;
     min-height:0!important;
-    max-height:48dvh!important;
+    max-height:54dvh!important;
     display:flex!important;
     align-items:center!important;
     justify-content:center!important;
@@ -949,18 +949,112 @@ html body #panel-wardrobe #addFab{position:fixed;right:16px;bottom:calc(80px + e
 .add-actions>button.is-empty{opacity:.45}
 .add-foot .status{margin:8px 0 0;max-height:7em;overflow-y:auto}
 
-/* 4.21.2: Salva non copre più le icone. La barra va a capo invece di scorrere sotto il tasto. */
-#mkEditor #mkTopBar.mk-top{flex-wrap:wrap!important;max-height:none!important;overflow:visible!important;row-gap:4px!important;height:auto!important;flex:0 0 auto!important;align-content:flex-start!important}
-#mkEditor #mkTopBar.mk-top .mk-ic{width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;flex:0 0 44px!important}
-#mkEditor #mkTopBar.mk-top #mkSave{position:static;height:44px!important;min-height:44px!important}
-@media (max-width:560px){
-  /* riga 1: indietro, foto, annulla, ripeti, Salva · riga 2: gli altri strumenti */
-  #mkEditor #mkTopBar .mk-grow{order:1}
-  #mkEditor #mkTopBar #mkSave{order:2}
-  #mkEditor #mkTopBar::after{content:"";order:3;flex:0 0 100%;height:0;margin:-4px 0 0}
-  #mkEditor #mkTopBar.mk-top :is(.mk-ic,#mkSave){margin:0!important}
-  #mkEditor #mkTopBar :is(#mkAdjust,#mkSplitBtn,#mkFav,#mkNotes,#mkHelp){order:4}
+/* 4.22.x: Barra superiore a UNA sola riga per dare più spazio verticale all'immagine.
+   Icone compatte, Salva sticky a destra, scroll orizzontale se serve. */
+#mkEditor #mkTopBar.mk-top,
+#mkEditor #mkTopBar{
+  display:flex!important;
+  flex-wrap:nowrap!important;
+  align-items:center!important;
+  gap:3px!important;
+  padding:3px 6px!important;
+  margin:0!important;
+  min-height:40px!important;
+  max-height:42px!important;
+  height:42px!important;
+  overflow-x:auto!important;
+  overflow-y:hidden!important;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:none;
+  flex:0 0 auto!important;
 }
+#mkEditor #mkTopBar.mk-top::-webkit-scrollbar{display:none}
+#mkEditor #mkTopBar.mk-top .mk-ic,
+#mkEditor #mkTopBar .mk-ic{
+  width:34px!important;
+  height:34px!important;
+  min-width:34px!important;
+  min-height:34px!important;
+  flex:0 0 34px!important;
+  padding:0!important;
+  border-radius:9px!important;
+  margin:0!important;
+}
+#mkEditor #mkTopBar.mk-top #mkSave,
+#mkEditor #mkTopBar #mkSave{
+  position:sticky;
+  right:0;
+  z-index:2;
+  height:34px!important;
+  min-height:34px!important;
+  padding:0 10px!important;
+  font-size:.72rem!important;
+  letter-spacing:.04em!important;
+  margin:0 0 0 2px!important;
+  border-radius:9px!important;
+  flex:0 0 auto!important;
+  background:var(--noir,#1a1612)!important;
+  color:#e8cf98!important;
+  box-shadow:-8px 0 12px -4px rgba(0,0,0,.35);
+}
+/* Miniatura "Prima" nelle bande nere laterali dello stagebox */
+#mkEditor .mk-stagebox{
+  position:relative!important;
+  flex:1 1 0!important;
+  min-height:0!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  background:#0c0b0a!important;
+  overflow:hidden!important;
+}
+#mkEditor .mk-stagebox > .mk-before{
+  position:absolute!important;
+  left:6px!important;
+  top:50%!important;
+  bottom:auto!important;
+  right:auto!important;
+  transform:translateY(-50%)!important;
+  z-index:6!important;
+  width:48px!important;
+  height:48px!important;
+  min-width:48px!important;
+  min-height:48px!important;
+  padding:0!important;
+  border:2px solid #fff!important;
+  border-radius:50%!important;
+  background:#000!important;
+  box-shadow:0 4px 14px rgba(0,0,0,.55)!important;
+  overflow:hidden!important;
+}
+#mkEditor .mk-stagebox > .mk-before span{
+  display:block!important;
+  font-size:.45rem!important;
+  letter-spacing:.12em!important;
+  padding:5px 0 2px!important;
+}
+#mkEditor .mk-stagebox > .mk-before.on{
+  border-color:var(--gold-line,#c2a15f)!important;
+  box-shadow:0 0 0 2px var(--gold-line,#c2a15f),0 4px 14px rgba(0,0,0,.55)!important;
+}
+/* Su schermi stretti (bande laterali quasi assenti) posiziona in alto a sinistra sull'immagine */
+@media (max-width:400px){
+  #mkEditor .mk-stagebox > .mk-before{
+    left:8px!important;
+    top:8px!important;
+    transform:none!important;
+    width:44px!important;
+    height:44px!important;
+  }
+}
+#mkEditor #mkTopBar .mk-grow{
+  flex:1 1 auto!important;
+  min-width:2px!important;
+  order:unset!important;
+}
+/* annulla eventuali order/::after della vecchia disposizione a due righe */
+#mkEditor #mkTopBar::after{display:none!important;content:none!important}
+#mkEditor #mkTopBar :is(#mkAdjust,#mkSplitBtn,#mkFav,#mkNotes,#mkHelp,#mkSave,.mk-grow){order:unset!important}
 
 /* «E se fosse…» nel modale capo: riquadri colore e anteprima (prima non avevano stili e i pulsanti globali li svuotavano) */
 .whatif-box{margin-top:18px;padding-top:16px;border-top:1px solid var(--hair,rgba(0,0,0,.12))}
@@ -969,3 +1063,201 @@ html body #panel-wardrobe #addFab{position:fixed;right:16px;bottom:calc(80px + e
 .whatif-box button.whatif-swatch:active,.whatif-box button.whatif-swatch.active{outline:2px solid var(--gold,#b8975a);outline-offset:2px}
 .whatif-box canvas.whatif-canvas{display:block;width:100%;max-width:320px;height:auto;aspect-ratio:1/1;margin:8px auto 4px;border-radius:16px;background:transparent}
 .whatif-box canvas.whatif-canvas[hidden],.whatif-box [hidden]{display:none!important}
+
+/* ===== Menu Altro (⋯) nella top bar ===== */
+#mkEditor .mk-more-wrap{
+  position:relative;
+  flex:0 0 auto;
+}
+#mkEditor .mk-more-menu{
+  position:absolute;
+  top:calc(100% + 6px);
+  right:0;
+  z-index:40;
+  min-width:180px;
+  padding:6px;
+  background:var(--surface,#1a1612);
+  border:1px solid rgba(194,161,95,.45);
+  border-radius:12px;
+  box-shadow:0 12px 32px -8px rgba(0,0,0,.55);
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+}
+#mkEditor .mk-more-menu[hidden]{display:none!important}
+#mkEditor .mk-more-item{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  width:100%;
+  min-height:40px;
+  padding:8px 12px!important;
+  margin:0!important;
+  border:0!important;
+  border-radius:9px!important;
+  background:transparent!important;
+  color:#e8cf98!important;
+  font-size:.84rem!important;
+  font-weight:500!important;
+  text-align:left;
+  cursor:pointer;
+  box-shadow:none!important;
+}
+#mkEditor .mk-more-item svg{stroke:#e8cf98!important;flex:0 0 auto}
+#mkEditor .mk-more-item:hover,
+#mkEditor .mk-more-item:active{
+  background:rgba(194,161,95,.18)!important;
+}
+#mkEditor .mk-more-item[aria-pressed="true"]{
+  background:rgba(194,161,95,.28)!important;
+  color:#f6f2ea!important;
+}
+
+/* ===== Dock collassato: più spazio all'immagine ===== */
+#mkEditor.mk-collapsed .mk-stagebox{
+  max-height:72dvh!important;
+}
+#mkEditor.mk-collapsed .mk-controls{display:none!important}
+#mkEditor.mk-collapsed .mk-catwrap{
+  opacity:.85;
+}
+#mkEditor.mk-collapsed .mk-dock,
+#mkEditor.mk-collapsed .mk-dock-scroll{
+  max-height:none!important;
+}
+
+/* ===== Miniatura Prima: feedback e bande ===== */
+#mkEditor .mk-stagebox > .mk-before{
+  transition:transform .15s ease, box-shadow .15s ease, border-color .15s ease;
+}
+#mkEditor .mk-stagebox > .mk-before:active,
+#mkEditor .mk-stagebox > .mk-before.on{
+  transform:translateY(-50%) scale(1.08)!important;
+}
+@media (max-width:400px){
+  #mkEditor .mk-stagebox > .mk-before:active,
+  #mkEditor .mk-stagebox > .mk-before.on{
+    transform:scale(1.08)!important;
+  }
+}
+
+/* ===== EFFETTI WOW ===== */
+
+/* Badge ORIGINALE al centro quando si confronta */
+#mkEditor .mk-orig-badge{
+  position:absolute;
+  left:50%;
+  top:50%;
+  transform:translate(-50%,-50%) scale(.92);
+  z-index:8;
+  padding:8px 16px;
+  border-radius:999px;
+  background:rgba(12,11,10,.72);
+  border:1px solid rgba(232,207,152,.55);
+  color:#f6f2ea;
+  font:600 .72rem/1 var(--font-body,system-ui,sans-serif);
+  letter-spacing:.22em;
+  text-transform:uppercase;
+  pointer-events:none;
+  opacity:0;
+  transition:opacity .22s ease, transform .22s ease;
+  backdrop-filter:blur(6px);
+  -webkit-backdrop-filter:blur(6px);
+  box-shadow:0 8px 24px -6px rgba(0,0,0,.5);
+}
+#mkEditor .mk-stagebox.mk-showing-orig .mk-orig-badge{
+  opacity:1;
+  transform:translate(-50%,-50%) scale(1);
+}
+#mkEditor .mk-orig-badge[hidden]{display:none!important}
+
+/* Dissolvenza soft quando si mostra l'originale */
+#mkEditor .mk-stagebox.mk-showing-orig .mk-stage{
+  filter:saturate(.92) brightness(1.03);
+  transition:filter .28s ease;
+}
+#mkEditor .mk-stagebox .mk-stage{
+  transition:filter .28s ease;
+}
+
+/* Flash dorato quando si applica un look */
+#mkEditor .mk-stagebox.mk-look-flash::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:7;
+  pointer-events:none;
+  background:radial-gradient(ellipse at center, rgba(232,207,152,.28) 0%, transparent 70%);
+  animation:mkLookFlash .5s ease-out forwards;
+}
+@keyframes mkLookFlash{
+  0%{opacity:0}
+  25%{opacity:1}
+  100%{opacity:0}
+}
+
+/* Menu Altro: apertura elegante */
+#mkEditor .mk-more-menu{
+  transform-origin:top right;
+  animation:mkMoreIn .18s ease-out;
+}
+@keyframes mkMoreIn{
+  from{opacity:0;transform:scale(.92) translateY(-4px)}
+  to{opacity:1;transform:scale(1) translateY(0)}
+}
+
+/* Press feedback icone top */
+#mkEditor .mk-top .mk-ic:active{
+  transform:scale(.92);
+  transition:transform .1s ease;
+}
+#mkEditor .mk-top .mk-ic{
+  transition:transform .12s ease, background .15s ease, border-color .15s ease;
+}
+
+/* Miniatura Prima: alone dorato quando attiva */
+#mkEditor .mk-stagebox > .mk-before.on{
+  border-color:#e8cf98!important;
+  box-shadow:0 0 0 2px #e8cf98, 0 0 18px -2px rgba(232,207,152,.65), 0 4px 14px rgba(0,0,0,.55)!important;
+}
+#mkEditor .mk-stagebox > .mk-before{
+  transition:transform .18s cubic-bezier(.2,.8,.2,1), box-shadow .2s ease, border-color .2s ease;
+}
+
+/* Salva: leggero glow al hover/active */
+#mkEditor #mkSave{
+  transition:transform .12s ease, box-shadow .2s ease, background .2s ease!important;
+}
+#mkEditor #mkSave:active{
+  transform:scale(.96);
+}
+
+/* Dock collapse più fluido */
+#mkEditor .mk-stagebox,
+#mkEditor .mk-controls,
+#mkEditor .mk-catwrap{
+  transition:max-height .35s cubic-bezier(.2,.8,.2,1), opacity .25s ease;
+}
+#mkEditor.mk-collapsed .mk-stagebox{
+  max-height:74dvh!important;
+}
+
+/* Slider intensità: knob più vivo */
+#mkEditor .mk-vs-knob{
+  transition:transform .12s ease, box-shadow .15s ease;
+}
+#mkEditor .mk-vs.on .mk-vs-knob{
+  transform:translate(-50%,50%) scale(1.15);
+  box-shadow:0 0 0 4px rgba(232,207,152,.25), 0 2px 8px rgba(0,0,0,.5);
+}
+
+/* Look cards: press + selezione premium */
+#mkEditor .mk-look{
+  transition:transform .15s ease, border-color .2s ease, box-shadow .2s ease!important;
+}
+#mkEditor .mk-look:active{
+  transform:scale(.96);
+}
+#mkEditor .mk-look.on{
+  box-shadow:0 0 0 2px var(--gold-line,#c2a15f), 0 8px 20px -8px rgba(0,0,0,.35)!important;
+}
