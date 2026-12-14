@@ -863,3 +863,11 @@ body[data-persona="uomo"] .look-hero,body[data-persona="uomo"] .tab-look{display
 .mk-source button[hidden]{display:none}
 .keep-face{display:flex;align-items:center;gap:10px;min-height:44px;margin:6px 0}
 .keep-face input{width:22px;height:22px;flex:none}
+
+.mk-advice{margin:0 0 12px;padding:12px;border:1px solid var(--gold-line,#b39a58);border-radius:18px}
+.mk-advice-list{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.mk-advice-card{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px;min-height:44px;border:1px solid var(--hair);border-radius:12px;background:none;color:inherit;font-size:.8rem}
+.mk-advice-card.on{outline:2px solid var(--gold-line,#b39a58)}
+.mk-advice-card img,.mk-advice-card svg{width:100%;height:auto;border-radius:8px}
+.mk-advice summary{min-height:44px;display:flex;align-items:center}
+.mk-advice .mk-pills{flex-wrap:wrap}

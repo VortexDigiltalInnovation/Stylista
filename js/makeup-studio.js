@@ -1325,11 +1325,48 @@
     sw('Lenti', G.TINTS, 'tint', it => it[3] === 'grad' ? 'linear-gradient(#333,#ddd)' : it[3] === 'mirror' ? 'linear-gradient(135deg,#96c8eb,#c8aadc)' : (it[2] || '#e6eef5'));
     box.appendChild(dt);
   }
+  /* consiglio per tutti i giorni: forma del viso stimata dai punti, un taglio corto, uno medio e uno lungo */
+  const DAILY = {
+    ovale: ['proporzioni equilibrate: puoi tenere linee morbide senza correggere nulla', ['c19', 'm10', 'l12']],
+    tondo: ['serve slanciare: ciocche davanti più lunghe del mento o riga laterale', ['c20', 'm15', 'l14']],
+    allungato: ['serve accorciare otticamente: frangia e volume ai lati', ['c21', 'm10', 'l13']],
+    quadrato: ['mascella decisa: scalature e ciuffo la ammorbidiscono', ['c19', 'm11', 'l13']],
+    cuore: ['fronte più ampia del mento: volume all’altezza della mascella', ['c12', 'm10', 'l14']]
+  };
+  function faceForm(pts) {
+    const gap = (a, b) => Math.hypot(pts[a].x - pts[b].x, pts[a].y - pts[b].y);
+    const cheek = Math.max(1, gap(234, 454)), len = gap(10, 152) / cheek, jaw = gap(172, 397) / cheek, fore = gap(54, 284) / cheek;
+    if (len > 1.32) return 'allungato';
+    if (jaw > 0.86 && len < 1.22) return len < 1.1 && jaw < 0.9 ? 'tondo' : 'quadrato';
+    if (jaw < 0.77 && fore / jaw > 1.12) return 'cuore';
+    return len < 1.1 ? 'tondo' : 'ovale';
+  }
+  function renderAdvice(box, H) {
+    const pts = (S.hairBase || S).pts, src = (S.hairBase || S).src, cat = window.StylistaHairCatalog;
+    if (!pts || !src || !cat || personaNow() === 'uomo') return;
+    const form = src._formPick || faceForm(pts), tip = DAILY[form];
+    const d = el('section', 'mk-advice');
+    d.appendChild(el('b', '', 'Per tutti i giorni ti consiglio'));
+    d.appendChild(el('p', 'sub', 'Viso ' + form + ' (stima): ' + tip[0] + '.'));
+    const list = el('div', 'mk-advice-list');
+    tip[1].forEach((id, i) => {
+      const pr = cat.byId[id]; if (!pr) return;
+      const b = el('button', 'mk-advice-card' + (H.selectedId === id ? ' on' : ''), cat.thumb(pr) + '<span>' + esc(pr.name || pr.it || id) + '</span><small>' + ['Corto', 'Medio', 'Lungo'][i] + '</small>');
+      b.type = 'button'; b.addEventListener('click', () => { H.selectedId = id; renderControls(); });
+      list.appendChild(b);
+    });
+    d.appendChild(list);
+    const alt = el('details', '', '<summary>Il mio viso ha un’altra forma</summary>');
+    const chips = el('div', 'mk-pills');
+    Object.keys(DAILY).forEach(k => { const b = el('button', 'mk-pill' + (k === form ? ' on' : ''), k); b.type = 'button'; b.addEventListener('click', () => { src._formPick = k; renderControls(); }); chips.appendChild(b); });
+    alt.appendChild(chips); d.appendChild(alt); box.appendChild(d);
+  }
   function renderHair(box) {
     const H = S.hair || (S.hair = { mode: 'mine', tab: 'stili', selectedId: null, color: '#4a2f20', amt: 60, variant: 0 });
     if (!HAIR_PRESETS[H.tab]) { let per = ''; try { per = localStorage.getItem('stylista_persona') || ''; } catch (e) {} H.tab = per === 'uomo' ? 'uomo' : (HAIR_TABS[0] && HAIR_TABS[0].id) || 'stili'; }
     box.appendChild(row('mk-ctl-head', el('b', '', 'Capelli'), el('span', 'sub', 'Taglio → colore (opzionale) → Applica AI')));
 
+    renderAdvice(box, H);
     const modeRow = el('div', 'mk-pills mk-hair-mode');
     [['mine', 'Mio colore'], ['tinta', 'Tinta']].forEach(([id, label]) => {
       const b = el('button', 'mk-pill' + (H.mode === id ? ' on' : ''), label);

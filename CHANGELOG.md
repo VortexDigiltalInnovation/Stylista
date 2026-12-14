@@ -5,6 +5,12 @@ Una sola cronologia, dalla versione più recente. (Prima era divisa in un file p
 
 ---
 
+# Stylista 4.22.22
+
+- Capelli: consiglio per il quotidiano in base alla forma del viso (corto, medio, lungo).
+
+---
+
 # Stylista 4.22.21
 
 - Tolto il pulsante centrale doppione: la scheda «Prova» apre capelli e trucco (i capi restano nel selettore).
