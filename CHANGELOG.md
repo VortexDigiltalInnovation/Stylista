@@ -5,6 +5,12 @@ Una sola cronologia, dalla versione più recente. (Prima era divisa in un file p
 
 ---
 
+# Stylista 4.22.25
+
+- Miniature capelli rifatte dai nuovi cataloghi (102: lunghi, medi, corti, frange, raccolti, onde, ricci, uomo, barba e baffi). Ora si vede tutta la capigliatura e il taglio, non più il solo viso. Formato 3:4, senza fascia bianca né etichette.
+
+---
+
 # Stylista 4.22.24
 
 - Editor capelli e trucco: corretto lo schermo vuoto con la foto ingrandita sulla frangia. Il riquadro della foto veniva creato due volte (id doppio) e quello interno aveva altezza 0.
