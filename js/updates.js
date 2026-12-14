@@ -1,8 +1,11 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.22.26';
+  const VERSION = '4.22.27';
   const LOG = [
+    { v: '4.22.27', date: '14 dicembre 2026', items: [
+      'Miniature capelli: le foto si vedono per intero nel riquadro (niente ritaglio)'
+    ] },
     { v: '4.22.26', date: '14 dicembre 2026', items: [
       'Capelli: il colore/tinta non si resetta più quando cambi taglio',
       'Confronto Prima/Dopo: la scritta ORIGINALE non copre più il viso (spostata in alto)',

@@ -5,6 +5,12 @@ Una sola cronologia, dalla versione più recente. (Prima era divisa in un file p
 
 ---
 
+# Stylista 4.22.27
+
+- Miniature capelli: le foto si vedono per intero nel riquadro (niente ritaglio)
+
+---
+
 # Stylista 4.22.26
 
 - Capelli: il colore/tinta non si resetta più quando cambi taglio
