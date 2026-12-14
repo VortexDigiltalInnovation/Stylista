@@ -5,6 +5,12 @@ Una sola cronologia, dalla versione più recente. (Prima era divisa in un file p
 
 ---
 
+# Stylista 4.22.28
+
+- Miniature capelli: spazi dei riquadri adattati alle foto intere (aspect-ratio 7/8) così le immagini allegate si vedono complete senza ritaglio
+
+---
+
 # Stylista 4.22.27
 
 - Miniature capelli: le foto si vedono per intero nel riquadro (niente ritaglio)

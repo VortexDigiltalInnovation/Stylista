@@ -1,8 +1,11 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.22.27';
+  const VERSION = '4.22.28';
   const LOG = [
+    { v: '4.22.28', date: '14 dicembre 2026', items: [
+      'Miniature capelli: spazi dei riquadri adattati alle foto intere (aspect-ratio 7/8) così le immagini si vedono complete senza ritaglio'
+    ] },
     { v: '4.22.27', date: '14 dicembre 2026', items: [
       'Miniature capelli: le foto si vedono per intero nel riquadro (niente ritaglio)'
     ] },

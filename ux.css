@@ -1327,9 +1327,9 @@ html body #panel-wardrobe #addFab{position:fixed;right:16px;bottom:calc(80px + e
   }
 }
 
-/* Miniature capelli: immagine intera nel riquadro (niente ritaglio) */
+/* Miniature capelli: spazi adattati alle foto intere (niente ritaglio) */
 #mkControls .mk-hair-presets .hc-th{
-  aspect-ratio:3/4;
+  aspect-ratio:7/8;
   overflow:hidden;
   background:#ebe6de;
 }
