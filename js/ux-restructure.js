@@ -158,8 +158,9 @@
       var stage = $('mkStage'), status = $('mkStatus'), controls = $('mkControls'), catwrap = ed.querySelector('.mk-catwrap'), sheet = $('mkSheet'), analysis = $('mkAnalysis');
       if (!stage || !controls || !catwrap) return false;
       ed.dataset.uxDock = '1';
-      var box = document.createElement('div'); box.className = 'mk-stagebox'; box.id = 'mkStageBox';
-      stage.parentNode.insertBefore(box, stage); box.appendChild(stage);
+      /* il template di makeup-studio.js crea già #mkStageBox: non annidarne un secondo (id doppio, altezza 0, foto fuori campo) */
+      var box = stage.parentNode.classList && stage.parentNode.classList.contains('mk-stagebox') ? stage.parentNode : null;
+      if (!box) { box = document.createElement('div'); box.className = 'mk-stagebox'; box.id = 'mkStageBox'; stage.parentNode.insertBefore(box, stage); box.appendChild(stage); }
       var dock = document.createElement('div'); dock.className = 'mk-dock'; dock.id = 'mkDock';
       var scroll = document.createElement('div'); scroll.className = 'mk-dock-scroll';
       [status, controls, analysis].forEach(function (n) { if (n) scroll.appendChild(n); });

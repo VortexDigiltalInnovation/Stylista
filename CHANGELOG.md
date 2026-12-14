@@ -5,6 +5,12 @@ Una sola cronologia, dalla versione più recente. (Prima era divisa in un file p
 
 ---
 
+# Stylista 4.22.24
+
+- Editor capelli e trucco: corretto lo schermo vuoto con la foto ingrandita sulla frangia. Il riquadro della foto veniva creato due volte (id doppio) e quello interno aveva altezza 0.
+
+---
+
 # Stylista 4.22.23
 
 - Miniature capelli: rifatte «Medi» (m1–m15) e «Barba e baffi» (b1–b17) dai nuovi cataloghi. Tolti la fascia bianca in alto, i bordi arrotondati e i residui delle etichette; viso più grande e a fuoco.
