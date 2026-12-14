@@ -1773,14 +1773,34 @@
   document.addEventListener('wardrobe:navigate', build);
   document.addEventListener('wardrobe:navigate', syncPersona);
   window.addEventListener('stylista:persona', syncPersona);
+  function chooseSource() {
+    let d = $('mkSource');
+    if (!d) {
+      d = document.createElement('dialog'); d.id = 'mkSource'; d.className = 'mk-source'; d.setAttribute('aria-labelledby', 'mkSourceTitle');
+      d.innerHTML = '<h3 id="mkSourceTitle">Prova capelli e trucco</h3><p>Da quale foto vuoi partire? Meglio di fronte e ben illuminata.</p>'
+        + '<button type="button" class="primary" data-src="cam">Scatta una foto</button>'
+        + '<button type="button" class="secondary" data-src="gallery">Scegli dalla galleria</button>'
+        + '<button type="button" class="secondary" data-src="last">Usa l\u2019ultima foto</button>'
+        + '<button type="button" class="secondary" data-src="">Annulla</button>';
+      document.body.appendChild(d);
+      d.addEventListener('click', e => {
+        const b = e.target.closest('[data-src]'); if (!b && e.target !== d) return;
+        const v = b ? b.dataset.src : ''; d.close(); if (!v) return;
+        S.wantHair = true;
+        if (v === 'last') openPhoto(S.lastFile);
+        else $(v === 'cam' ? 'mkCamInput' : 'mkFileInput').click(); // nel gesto dell'utente
+      });
+    }
+    d.querySelector('[data-src="last"]').hidden = !S.lastFile;
+    if (!d.open) d.showModal();
+  }
   // pulsante «Look»: editor sui capelli con la foto della sessione, altrimenti fotocamera
   window.addEventListener('click', ev => {
     const a = ev.target.closest && ev.target.closest('.tab-look, .look-hero');
     if (!a || !$('mkEditor')) return;
     const tab = document.querySelector('[data-mktab="photo"]'); if (tab) tab.click();
     if (S.src) selectCat('hair');
-    else if (S.lastFile) { S.wantHair = true; setTimeout(() => openPhoto(S.lastFile), 60); }
-    else { S.wantHair = true; const cam = $('mkCamInput'); if (cam) cam.click(); } // nel gesto dell'utente
+    else chooseSource(); // scelta esplicita: fotocamera, galleria o ultima foto
   }, true); // in cattura: il router ferma la propagazione
   window.StylistaMakeupStudio = { state: S, openPhoto, applyLook, exportPNG };
 })();

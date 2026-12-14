@@ -853,3 +853,11 @@ body[data-persona="uomo"] .look-hero,body[data-persona="uomo"] .tab-look{display
 #panel-home>.look-hero{border-radius:22px!important}
 #panel-home>.look-hero span{border-radius:12px!important}
 .look-hero small{color:#d9cdb5!important;font-size:1rem}
+
+.tabs a.tab-look span{font-size:.66rem;line-height:1.1;text-align:center}
+.mk-source{width:min(420px,calc(100% - 24px));margin:auto auto calc(12px + env(safe-area-inset-bottom));padding:20px;border:1px solid var(--hair);border-radius:22px;background:var(--bg);color:inherit}
+.mk-source::backdrop{background:rgba(0,0,0,.55)}
+.mk-source[open]{display:flex;flex-direction:column;gap:10px}
+.mk-source h3,.mk-source p{margin:0}
+.mk-source button{min-height:48px;width:100%}
+.mk-source button[hidden]{display:none}

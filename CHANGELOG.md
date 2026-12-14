@@ -5,6 +5,12 @@ Una sola cronologia, dalla versione più recente. (Prima era divisa in un file p
 
 ---
 
+# Stylista 4.22.20
+
+- Pulsante rinominato «Capelli e trucco»; scelta tra fotocamera, galleria e ultima foto.
+
+---
+
 # Stylista 4.22.19
 
 - «Look» e «Prova un look»: aprono la fotocamera o l’ultima foto della sessione, sui capelli.
