@@ -5,6 +5,15 @@ Una sola cronologia, dalla versione più recente. (Prima era divisa in un file p
 
 ---
 
+# Stylista 4.22.26
+
+- Capelli: il colore/tinta non si resetta più quando cambi taglio
+- Confronto Prima/Dopo: la scritta ORIGINALE non copre più il viso (spostata in alto)
+- L’app propone da sola gli aggiornamenti quando ne trova uno nuovo
+- Versioni residue allineate a 4.22.26 in tutta l’app
+
+---
+
 # Stylista 4.22.25
 
 - Miniature capelli rifatte dai nuovi cataloghi (102: lunghi, medi, corti, frange, raccolti, onde, ricci, uomo, barba e baffi). Ora si vede tutta la capigliatura e il taglio, non più il solo viso. Formato 3:4, senza fascia bianca né etichette.

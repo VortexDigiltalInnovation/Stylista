@@ -1,4 +1,4 @@
-/* Stylista 4.19 · foglio «Aggiungi capi»: maniglia con swipe, metodi a pillole,
+/* Stylista 4.22 · foglio «Aggiungi capi»: maniglia con swipe, metodi a pillole,
    pulsanti galleria/fotocamera in italiano con miniature, azione fissa in fondo. */
 (function () {
   'use strict';

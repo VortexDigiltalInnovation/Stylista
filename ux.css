@@ -1326,3 +1326,19 @@ html body #panel-wardrobe #addFab{position:fixed;right:16px;bottom:calc(80px + e
     flex:1 1 0;
   }
 }
+
+/* Miniature capelli: immagine intera nel riquadro (niente ritaglio) */
+#mkControls .mk-hair-presets .hc-th{
+  aspect-ratio:3/4;
+  overflow:hidden;
+  background:#ebe6de;
+}
+#mkControls .mk-hair-presets .hc-th .hc-img,
+#mkControls .mk-hair-presets img.hc-img,
+.hc-th .hc-img{
+  width:100%!important;
+  height:100%!important;
+  object-fit:contain!important;
+  object-position:center center!important;
+  background:#ebe6de;
+}
