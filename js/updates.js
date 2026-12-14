@@ -1,8 +1,13 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.22.25';
+  const VERSION = '4.22.26';
   const LOG = [
+    { v: '4.22.26', date: '14 dicembre 2026', items: [
+      'Capelli: il colore/tinta non si resetta più quando cambi taglio',
+      'Confronto Prima/Dopo: la scritta ORIGINALE non copre più il viso (spostata in alto)',
+      'L’app propone da sola gli aggiornamenti quando ne trova uno nuovo'
+    ] },
     { v: '4.22.7', date: '13 dicembre 2026', items: ['Capelli: riga «Si applica: taglio · colore %» e intensità della tinta rispettata', 'Tolta la correzione attaccatura che lasciava un blocco sulla fronte'] },
     { v: '4.22.6', date: '13 dicembre 2026', items: ['Tinta capelli: la applica l\'AI, l\'app corregge solo se il colore esce lontano dallo swatch'] },
     { v: '4.22.5', date: '13 dicembre 2026', items: ['Tinta capelli più naturale: niente più chiari bruciati e meno sbavature sulla pelle'] },
@@ -349,6 +354,37 @@
     } catch (e) { el.textContent = 'Spazio usato non disponibile su questo browser.'; }
   }
 
+  function dismissKey(v) { return 'stylista_upd_dismissed_' + v; }
+  function wasDismissed(v) { try { return sessionStorage.getItem(dismissKey(v)) === '1'; } catch (e) { return false; } }
+  function markDismissed(v) { try { sessionStorage.setItem(dismissKey(v), '1'); } catch (e) {} }
+
+  function hideUpdateBanner() {
+    const b = document.getElementById('stylistaUpdateBanner');
+    if (b) b.remove();
+  }
+
+  function showUpdateBanner(ver) {
+    if (!ver || wasDismissed(ver)) return;
+    hideUpdateBanner();
+    const b = document.createElement('div');
+    b.id = 'stylistaUpdateBanner';
+    b.setAttribute('role', 'status');
+    b.setAttribute('aria-live', 'polite');
+    b.innerHTML =
+      '<div class="upd-banner-inner">' +
+      '<div class="upd-banner-tx"><strong>Nuova versione ' + ver + '</strong><span>Aggiorna per avere le ultime novità e correzioni.</span></div>' +
+      '<div class="upd-banner-actions">' +
+      '<button type="button" class="primary" id="updBannerApply">Aggiorna ora</button>' +
+      '<button type="button" class="secondary" id="updBannerLater">Più tardi</button>' +
+      '</div></div>';
+    document.body.appendChild(b);
+    requestAnimationFrame(() => b.classList.add('show'));
+    const apply = document.getElementById('updBannerApply');
+    const later = document.getElementById('updBannerLater');
+    if (apply) apply.addEventListener('click', () => { hideUpdateBanner(); clearAndReload(false); });
+    if (later) later.addEventListener('click', () => { markDismissed(ver); hideUpdateBanner(); });
+  }
+
   async function check(silent) {
     const status = $('updStatus');
     if (!navigator.onLine) { if (!silent && status) status.textContent = 'Sei offline: controlla di nuovo quando sei connesso.'; return; }
@@ -359,6 +395,14 @@
       try { const reg = await navigator.serviceWorker?.getRegistration(); reg && reg.update().catch(() => {}); } catch (e) {}
       const newer = latest && latest !== VERSION;
       markNew(newer);
+      if (newer) {
+        // L’app propone da sola l’aggiornamento (una volta per sessione, finché non si chiude)
+        showUpdateBanner(latest);
+        const applyBtn = $('updApply');
+        if (applyBtn) applyBtn.hidden = false;
+      } else {
+        hideUpdateBanner();
+      }
       if (!silent) {
         setPill(newer ? 'Disponibile ' + latest : 'Aggiornata', newer ? 'new' : 'ok');
         status.textContent = newer ? 'È disponibile la versione ' + latest + '. «Aggiorna ora» pulisce la cache e la installa.' : 'Stai usando la versione più recente (' + VERSION + ').';
@@ -368,17 +412,24 @@
   }
 
   async function clearAndReload(includeVendor) {
-    const st = $('updClearStatus'), btns = [$('updClear'), $('updApply')];
-    if (!navigator.onLine) { st.textContent = 'Serve la connessione: senza rete l’app non potrebbe riscaricare i suoi file.'; return; }
+    const st = $('updClearStatus'), btns = [$('updClear'), $('updApply'), document.getElementById('updBannerApply')];
+    if (!navigator.onLine) {
+      if (st) st.textContent = 'Serve la connessione: senza rete l’app non potrebbe riscaricare i suoi file.';
+      else if (window.stylistaToast) window.stylistaToast('Serve la connessione per aggiornare.');
+      return;
+    }
     if (!window.confirm('Pulire la cache e riavviare l’app? I tuoi dati non vengono cancellati.')) return;
     btns.forEach(b => b && (b.disabled = true));
-    st.textContent = 'Pulizia in corso…';
+    if (st) st.textContent = 'Pulizia in corso…';
     try {
       for (const n of await caches.keys()) if (isOurCache(n) && (includeVendor || !isVendor(n))) await caches.delete(n);
       for (const r of (await navigator.serviceWorker?.getRegistrations?.()) || []) await r.unregister();
-      st.textContent = 'Fatto. Riavvio…';
+      if (st) st.textContent = 'Fatto. Riavvio…';
       setTimeout(() => { location.replace(location.pathname + '?fresh=' + Date.now() + '#panel-updates'); }, 400);
-    } catch (e) { st.textContent = 'Pulizia non riuscita: ' + (e && e.message || e); btns.forEach(b => b && (b.disabled = false)); }
+    } catch (e) {
+      if (st) st.textContent = 'Pulizia non riuscita: ' + (e && e.message || e);
+      btns.forEach(b => b && (b.disabled = false));
+    }
   }
 
   function init() {
@@ -388,9 +439,23 @@
     $('updCheck').addEventListener('click', () => check(false));
     $('updApply').addEventListener('click', () => clearAndReload(false));
     $('updClear').addEventListener('click', () => clearAndReload($('updClearVendor').checked));
-    document.addEventListener('wardrobe:navigate', e => { if (e.detail.screen === 'updates') { usage(); setPill(latest && latest !== VERSION ? 'Disponibile ' + latest : 'Versione ' + VERSION); } });
-    if (/[?&]fresh=/.test(location.search)) { try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {} const st = $('updClearStatus'); if (st) st.textContent = 'Cache pulita: l’app è stata riscaricata.'; }
-    setTimeout(() => check(true), 3000);
+    document.addEventListener('wardrobe:navigate', e => {
+      if (e.detail.screen === 'updates') {
+        usage();
+        setPill(latest && latest !== VERSION ? 'Disponibile ' + latest : 'Versione ' + VERSION);
+      }
+    });
+    if (/[?&]fresh=/.test(location.search)) {
+      try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
+      const st = $('updClearStatus');
+      if (st) st.textContent = 'Cache pulita: l’app è stata riscaricata.';
+    }
+    // Controllo automatico all’avvio (e poi ogni 6 ore se la scheda resta aperta)
+    setTimeout(() => check(true), 2500);
+    setInterval(() => { if (document.visibilityState === 'visible') check(true); }, 6 * 60 * 60 * 1000);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') setTimeout(() => check(true), 1200);
+    });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

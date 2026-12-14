@@ -1453,8 +1453,20 @@
       card.innerHTML = (HC ? '<span class="hc-th">' + HC.thumb(p) + '</span>' : '') + (p.isNew ? '<span class="hc-new">Nuovo</span>' : '') + '<b>' + esc(p.name) + '</b><small>' + esc(p.desc) + '</small>' + (on ? '<span class="mk-hair-check" aria-hidden="true">✓</span>' : '');
       card.title = p.name + ' — ' + p.desc;
       card.addEventListener('click', () => {
+        // Conserva colore / modalità tinta quando si cambia taglio
+        const keepMode = H.mode;
+        const keepColor = H.color;
+        const keepAmt = H.amt;
+        const keepFam = H.fam;
         if (S.hairState === 'preview' && H[selKey] !== p.id) hairRestore(true); // cambio taglio: la foto torna all'originale
         H[selKey] = p.id; H.variant = 0;
+        // Ripristina colore e modalità (non devono resettarsi al cambio taglio)
+        H.mode = keepMode;
+        if (keepColor) H.color = keepColor;
+        if (keepAmt != null) H.amt = keepAmt;
+        if (keepFam) H.fam = keepFam;
+        H.baked = false;
+        H.post = false;
         status(p.name + ' — premi Applica taglio AI');
         renderControls(); schedule();
       });
