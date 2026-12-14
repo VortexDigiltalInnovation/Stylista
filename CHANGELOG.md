@@ -5,6 +5,25 @@ Una sola cronologia, dalla versione più recente. (Prima era divisa in un file p
 
 ---
 
+# Stylista 4.22.19
+
+- «Look» e «Prova un look»: aprono la fotocamera o l’ultima foto della sessione, sui capelli.
+
+---
+
+# Stylista 4.22.18
+
+- Capelli e trucco in primo piano: riquadro «Prova un look» in home e pulsante centrale «Look».
+- Editor: barra su una riga; «Prima» spostato nella barra, fuori dalla foto.
+
+---
+
+# Stylista 4.22.17
+
+- Trecce laterali (r11, r13): descrizione «una sola treccia» in positivo, lato opposto libero.
+
+---
+
 # Stylista 4.22.16
 
 - Colore di partenza: gruppo dominante senza pelle, ombre e riflessi; nome naturale e correzione manuale.

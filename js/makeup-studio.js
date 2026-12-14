@@ -107,7 +107,7 @@
       '<div class="mk-top" id="mkTopBar">' +
       '<button type="button" class="mk-ic" id="mkBack" aria-label="Chiudi l\u2019editor">' + svg('back') + '</button>' +
       '<label class="mk-ic" aria-label="Cambia foto" title="Cambia foto">' + svg('person') + '<input type="file" accept="image/*" id="mkChangeInput" hidden></label>' +
-      '<button type="button" class="mk-ic" id="mkUndo" aria-label="Annulla">' + svg('undo') + '</button>' +
+      '<button type="button" class="mk-before" id="mkBeforeBtn" aria-label="Prima: tocca per vedere l\u2019originale, tieni premuto per confrontare"><canvas id="mkBefore" width="120" height="120"></canvas><span>Prima</span></button><button type="button" class="mk-ic" id="mkUndo" aria-label="Annulla">' + svg('undo') + '</button>' +
       '<button type="button" class="mk-ic" id="mkRedo" aria-label="Ripeti">' + svg('redo') + '</button>' +
       '<button type="button" class="mk-ic" id="mkAdjust" aria-pressed="false" aria-label="Ritocca i punti del viso" title="Ritocca i punti">' + svg('adjust') + '</button>' +
       '<button type="button" class="mk-ic" id="mkSplitBtn" aria-pressed="false" aria-label="Confronto diviso" title="Confronto">' + svg('split') + '</button>' +
@@ -118,7 +118,7 @@
       '<button type="button" class="primary mk-save" id="mkSave">Salva</button></div>' +
       '<div class="mk-stage" id="mkStage"><canvas id="mkCanvas" aria-label="Foto con il trucco applicato"></canvas><canvas id="mkOrigOverlay" aria-hidden="true"></canvas>' +
       '<div class="mk-split" id="mkSplit" hidden><span></span></div><div class="mk-handles" id="mkHandles" hidden></div>' +
-      '<button type="button" class="mk-before" id="mkBeforeBtn" aria-label="Prima: tocca per vedere l\u2019originale, tieni premuto per confrontare"><canvas id="mkBefore" width="120" height="120"></canvas><span>Prima</span></button>' +
+      '' +
       '<div class="mk-vs" id="mkVs" role="slider" tabindex="0" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-label="Intensità"><div class="mk-vs-track"><div class="mk-vs-fill"></div><div class="mk-vs-knob"><b id="mkVsVal">50</b></div></div></div></div>' +
       '<p class="mk-status" id="mkStatus" role="status" aria-live="polite"></p><div class="mk-controls" id="mkControls"></div>' +
       '<div class="mk-catwrap"><button type="button" class="mk-collapse" id="mkCollapse" aria-label="Chiudi o apri il pannello" aria-expanded="true">' + svg('chev', 18) + '</button><nav class="mk-catbar" id="mkCatbar" aria-label="Categorie"></nav></div>' +
@@ -221,9 +221,11 @@
       S.prev = scaledCopy(canvas, S.k); S.ptsP = pts.map(p => ({ x: p.x * S.k, y: p.y * S.k }));
       S.look = E.defaultLook(); S.strength = 1;
       if (S.pendingLook) { applyPending(); }
+      S.lastFile = file;
       $('mkEmpty').hidden = true; $('mkEditor').hidden = false; $('mkBeforeBtn').classList.remove('on'); if (!S._edHist) { try { history.pushState({ mkEditor: 1 }, ''); S._edHist = true; } catch (e) { } }
       layoutStage(); drawBefore(); renderOrigOverlay(); renderAnalysis(); renderControls(); refreshTop(); renderPreview(); schedule();
       status(cropped ? 'Viso pronto · foto inquadrata. Scegli look o occhiali.' : 'Viso pronto. Scegli un look o prova gli occhiali.');
+      if (S.wantHair) { S.wantHair = false; selectCat('hair'); }
     } catch (e) {
       console.warn('Trucco su foto', e);
       const m = e && /Punti del viso/.test(e.message) ? 'Viso trovato ma i punti non sono validi (' + (e.details || '') + '). Mandami questo testo.' : e && /Nessun viso/.test(e.message) ? 'Non trovo un viso nella foto: usa un selfie frontale, ben illuminato e senza il viso troppo coperto.' : 'Impossibile analizzare la foto' + (e && e.details ? ' (' + e.details + ')' : '') + '. Controlla la connessione per il primo avvio e riprova.';
@@ -1771,5 +1773,14 @@
   document.addEventListener('wardrobe:navigate', build);
   document.addEventListener('wardrobe:navigate', syncPersona);
   window.addEventListener('stylista:persona', syncPersona);
+  // pulsante «Look»: editor sui capelli con la foto della sessione, altrimenti fotocamera
+  window.addEventListener('click', ev => {
+    const a = ev.target.closest && ev.target.closest('.tab-look, .look-hero');
+    if (!a || !$('mkEditor')) return;
+    const tab = document.querySelector('[data-mktab="photo"]'); if (tab) tab.click();
+    if (S.src) selectCat('hair');
+    else if (S.lastFile) { S.wantHair = true; setTimeout(() => openPhoto(S.lastFile), 60); }
+    else { S.wantHair = true; const cam = $('mkCamInput'); if (cam) cam.click(); } // nel gesto dell'utente
+  }, true); // in cattura: il router ferma la propagazione
   window.StylistaMakeupStudio = { state: S, openPhoto, applyLook, exportPNG };
 })();

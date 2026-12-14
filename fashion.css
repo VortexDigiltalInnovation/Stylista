@@ -832,3 +832,24 @@ html.onb2-open,html.onb2-open body{overflow:hidden}
 .mk-natfix{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 10px}
 .mk-natfix .mk-sw{flex:0 0 44px;width:44px;height:44px;min-height:44px}
 .mk-natfix .mk-sw.on{outline:2px solid var(--gold-line);outline-offset:1px}
+
+/* capelli e trucco in primo piano */
+.look-hero{display:flex;flex-direction:column;gap:6px;margin:0 0 14px;padding:22px 20px;border-radius:22px;background:#0f0c09;color:#e8d5a3;text-decoration:none;border:1px solid var(--gold-line,#b39a58)}
+.look-hero strong{font-size:1.7rem}
+.look-hero span{align-self:flex-start;margin-top:8px;min-height:44px;display:flex;align-items:center;padding:0 16px;border-radius:12px;background:#e8d5a3;color:#0f0c09;font-weight:600}
+.tabs a.tab-look{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;text-decoration:none;color:inherit;font-size:.75rem}
+.tab-look b{display:grid;place-items:center;width:44px;height:44px;margin-top:-18px;border-radius:50%;background:#0f0c09;color:#e8d5a3;border:2px solid var(--gold-line,#b39a58);font-size:1.2rem}
+body[data-persona="uomo"] .look-hero,body[data-persona="uomo"] .tab-look{display:none!important}
+#mkEditor .mk-top{flex-wrap:nowrap!important;overflow-x:auto!important}
+#mkEditor .mk-top>*{flex:0 0 auto}
+#mkEditor .mk-top .mk-ic{width:44px!important;height:44px!important;min-height:44px!important}
+#mkEditor .mk-top .mk-save{position:sticky;right:0;z-index:2}
+#mkEditor .mk-top .mk-before{position:static;width:44px;height:44px;min-height:44px;padding:0;border-width:2px}
+#panel-home>.co-cover{order:-30!important}
+#panel-home>.install-invitation{order:-29!important}
+#panel-home>.look-hero{order:-28!important}
+.tabs a.tab-look{color:#e8d5a3!important}
+.tabs .tab-look b{border-radius:50%!important}
+#panel-home>.look-hero{border-radius:22px!important}
+#panel-home>.look-hero span{border-radius:12px!important}
+.look-hero small{color:#d9cdb5!important;font-size:1rem}
