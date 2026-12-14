@@ -5,6 +5,12 @@ Una sola cronologia, dalla versione più recente. (Prima era divisa in un file p
 
 ---
 
+# Stylista 4.22.23
+
+- Miniature capelli: rifatte «Medi» (m1–m15) e «Barba e baffi» (b1–b17) dai nuovi cataloghi. Tolti la fascia bianca in alto, i bordi arrotondati e i residui delle etichette; viso più grande e a fuoco.
+
+---
+
 # Stylista 4.22.22
 
 - Capelli: consiglio per il quotidiano in base alla forma del viso (corto, medio, lungo).
