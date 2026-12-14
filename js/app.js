@@ -382,6 +382,7 @@
       Object.values(LS_KEYS).forEach(k => localStorage.removeItem(k));
       localStorage.removeItem('wardrobe_mvp_wardrobe');
       localStorage.removeItem('stylista_studio_history');
+      localStorage.removeItem('stylista-face-photo');
       ['stylista_profile_inputs_v1','stylista_persona','stylista_persona_locked','stylista_onboarding_done','stylista_onboarding_v2'].forEach(k => localStorage.removeItem(k));
       try { await clearAllImagesFromIDB(); } catch {}
       state = {
@@ -1956,7 +1957,7 @@ ${window.stylistaShoppingPrompt ? window.stylistaShoppingPrompt(occasion) : ''}
         const k=m.id+'|'+size;if(swatchCache.has(k))return swatchCache.get(k);
         // Prefer photorealistic texture if available
         if(m.img){
-          const u=m.img+(m.img.indexOf('?')>=0?'&':'?')+'v=4.22.20';
+          const u=m.img+(m.img.indexOf('?')>=0?'&':'?')+'v=4.22.21';
           swatchCache.set(k,u);return u;
         }
         const c=document.createElement('canvas');c.width=c.height=size;paintMaterial(c.getContext('2d'),size,m);

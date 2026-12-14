@@ -861,3 +861,5 @@ body[data-persona="uomo"] .look-hero,body[data-persona="uomo"] .tab-look{display
 .mk-source h3,.mk-source p{margin:0}
 .mk-source button{min-height:48px;width:100%}
 .mk-source button[hidden]{display:none}
+.keep-face{display:flex;align-items:center;gap:10px;min-height:44px;margin:6px 0}
+.keep-face input{width:22px;height:22px;flex:none}

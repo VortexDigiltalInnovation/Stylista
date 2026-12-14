@@ -1773,6 +1773,33 @@
   document.addEventListener('wardrobe:navigate', build);
   document.addEventListener('wardrobe:navigate', syncPersona);
   window.addEventListener('stylista:persona', syncPersona);
+  /* foto viso del profilo: resta solo su questo dispositivo, e solo con la casella attiva */
+  const FACE_KEY = 'stylista-face-photo';
+  const savedFace = () => { try { return localStorage.getItem(FACE_KEY); } catch (e) { return null; } };
+  const pickedFace = () => { const i = document.getElementById('profileFaceInput'); return i && i.files && i.files[0]; };
+  const hasProfilePhoto = () => !!(savedFace() || pickedFace());
+  async function openProfilePhoto() {
+    const data = savedFace();
+    const file = pickedFace() || (data && new File([await (await fetch(data)).blob()], 'profilo.jpg', { type: 'image/jpeg' }));
+    if (file) openPhoto(file);
+  }
+  async function keepFace() {
+    const box = document.getElementById('keepFacePhoto'), file = pickedFace();
+    try {
+      if (box && !box.checked) { localStorage.removeItem(FACE_KEY); }
+      else if (file) { const c = await fileToCanvas(file, 1280); localStorage.setItem(FACE_KEY, c.toDataURL('image/jpeg', 0.86)); }
+    } catch (e) { console.warn('foto profilo non conservata', e); }
+    syncProfileButton();
+  }
+  function syncProfileButton() {
+    const host = document.querySelector('#mkEmpty .mk-empty-actions'); if (!host) return;
+    let b = $('mkProfileBtn');
+    if (!b) { b = document.createElement('button'); b.type = 'button'; b.id = 'mkProfileBtn'; b.className = 'secondary'; b.textContent = 'Usa la foto del profilo'; b.addEventListener('click', openProfilePhoto); host.appendChild(b); }
+    b.hidden = !hasProfilePhoto();
+  }
+  document.addEventListener('change', e => { if (e.target && (e.target.id === 'profileFaceInput' || e.target.id === 'keepFacePhoto')) keepFace(); });
+  document.addEventListener('wardrobe:navigate', syncProfileButton);
+  syncProfileButton();
   function chooseSource() {
     let d = $('mkSource');
     if (!d) {
@@ -1780,6 +1807,7 @@
       d.innerHTML = '<h3 id="mkSourceTitle">Prova capelli e trucco</h3><p>Da quale foto vuoi partire? Meglio di fronte e ben illuminata.</p>'
         + '<button type="button" class="primary" data-src="cam">Scatta una foto</button>'
         + '<button type="button" class="secondary" data-src="gallery">Scegli dalla galleria</button>'
+        + '<button type="button" class="secondary" data-src="profile">Usa la foto del profilo</button>'
         + '<button type="button" class="secondary" data-src="last">Usa l\u2019ultima foto</button>'
         + '<button type="button" class="secondary" data-src="">Annulla</button>';
       document.body.appendChild(d);
@@ -1788,15 +1816,17 @@
         const v = b ? b.dataset.src : ''; d.close(); if (!v) return;
         S.wantHair = true;
         if (v === 'last') openPhoto(S.lastFile);
+        else if (v === 'profile') openProfilePhoto();
         else $(v === 'cam' ? 'mkCamInput' : 'mkFileInput').click(); // nel gesto dell'utente
       });
     }
     d.querySelector('[data-src="last"]').hidden = !S.lastFile;
+    d.querySelector('[data-src="profile"]').hidden = !hasProfilePhoto();
     if (!d.open) d.showModal();
   }
   // pulsante «Look»: editor sui capelli con la foto della sessione, altrimenti fotocamera
   window.addEventListener('click', ev => {
-    const a = ev.target.closest && ev.target.closest('.tab-look, .look-hero');
+    const a = ev.target.closest && ev.target.closest('.look-hero');
     if (!a || !$('mkEditor')) return;
     const tab = document.querySelector('[data-mktab="photo"]'); if (tab) tab.click();
     if (S.src) selectCat('hair');
