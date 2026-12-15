@@ -1,3 +1,9 @@
+# Stylista 4.22.31
+- Miniature acconciature: inserite le tue 84 immagini dei fogli 101034–101045 (corti c16–c23, frange f6–f8, raccolti r3 r4 r8 r10 r13 r16–r18, onde o10 o11 o13–o15, uomo u16–u25 e tutti i preset nuovi nl, nm, nc, nf, nr, no, nu). Ritagliate solo le foto: via titoli, nomi file, descrizioni e cornici delle schede; niente zoom.
+- Ora tutte le 187 acconciature usano le tue foto: nessuna vecchia miniatura rimasta.
+
+---
+
 # Stylista 4.22.30
 - Miniature acconciature: usate le tue immagini dei fogli 100468–100473 così come sono, tagliate esattamente lungo i bordi del riquadro. 103 preset aggiornati (medi m1–m15, corti c1–c15, frange f1–f5, raccolti/trecce r1 r2 r5 r6 r7 r9 r11 r12 r14 r15, onde e ricci o1–o9 e o12, uomo u1–u15, barba e baffi b1–b17, lunghi l1–l16).
 - Niente più zoom né ritaglio: la foto si vede intera (prima veniva ingrandita e tagliata per riempire il riquadro 3:4). Il riquadro ora è 10:11, vicino alla proporzione dei fogli.
