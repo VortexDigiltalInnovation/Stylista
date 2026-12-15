@@ -1,3 +1,10 @@
+# Stylista 4.22.30
+- Miniature acconciature: usate le tue immagini dei fogli 100468–100473 così come sono, tagliate esattamente lungo i bordi del riquadro. 103 preset aggiornati (medi m1–m15, corti c1–c15, frange f1–f5, raccolti/trecce r1 r2 r5 r6 r7 r9 r11 r12 r14 r15, onde e ricci o1–o9 e o12, uomo u1–u15, barba e baffi b1–b17, lunghi l1–l16).
+- Niente più zoom né ritaglio: la foto si vede intera (prima veniva ingrandita e tagliata per riempire il riquadro 3:4). Il riquadro ora è 10:11, vicino alla proporzione dei fogli.
+- Restano le vecchie miniature per i preset che nei fogli non ci sono (vedi elenco nelle note di consegna).
+
+---
+
 # Stylista 4.22.29
 - Miniature tagli capelli più grandi: di default 3 per riga (prima 4), con selettore Grandi / Medie / Piccole (2 / 3 / 4 per riga) che ricorda la scelta. Le immagini non sono toccate.
 
