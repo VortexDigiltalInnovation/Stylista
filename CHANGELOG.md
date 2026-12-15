@@ -1,3 +1,9 @@
+# Stylista 4.22.37
+- Tinte chiare (es. Biondo dorato 39%): sistemata la fascia dorata piatta che compariva sulla fronte e sulla tempia sinistra. Era pelle in ombra vicino all'attaccatura, di colore simile ai capelli, che la correzione locale scambiava per capello. Ora la zona protetta attorno al viso sale fino a circa 0,37 larghezze-viso sopra la fronte e circa 0,2 sulle tempie, con bordo sfumato; sulle guance e sulla mandibola resta stretta (0,05).
+- Effetto collaterale accettato: una striscia di capelli accanto alle tempie e sopra la fronte tiene il colore prodotto dall'AI invece di essere corretta.
+
+---
+
 # Stylista 4.22.36
 - Tinte capelli chiare (biondi, grigi chiari, pastello: 30 su 60): ora anche il loro colore viene controllato e corretto in locale, come già accadeva per le tinte scure. Prima si vedeva qualunque colore producesse l'AI.
 - La correzione sulle tinte chiare è protetta: non tocca mai l'ovale del viso (leggermente allargato), i pixel simili alla pelle né il bordo morbido della maschera, per non riportare il bordo giallo su fronte e tempie che aveva fatto escludere queste tinte.

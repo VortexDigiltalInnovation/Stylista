@@ -387,8 +387,16 @@
     const refs = [205, 425, 50, 280].map(i => pts[i] && patch(pts[i])).filter(Boolean);
     if (pts[151]) { const f = patch(pts[151]); if (f && refs.every(q => dist(f[0], f[1], f[2], q) < 60)) refs.push(f); } // la frangia può coprire il punto della fronte: allora non è pelle
     const OVAL = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109];
-    const ov = OVAL.filter(i => pts[i]).map(i => ({ x: cx + (pts[i].x - cx) * 1.05, y: pts[i].y }));
-    const face = featherPoly(W, H, ov, Math.max(1, fw * 0.02)).getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data;
+    // L'ovale arriva al punto 10, ma la fronte vera sale più su e, con la pelle in ombra vicino all'attaccatura (colore simile ai capelli),
+    // la maschera la scambiava per capello: restava una fascia dorata piatta sulla fronte e sulle tempie. Quindi l'ovale si allarga verso l'esterno
+    // fino a 0,37 larghezze-viso in alto e circa 0,2 sulle tempie (da poco sotto l'altezza degli occhi in su), e solo 0,05 sulle guance e sulla mandibola.
+    const eyeY = pts[33] && pts[263] ? (pts[33].y + pts[263].y) / 2 : (pts[10].y + pts[152].y) / 2, topY = pts[10].y, span = Math.max(1, eyeY - topY), fcy = (topY + pts[152].y) / 2;
+    const ov = OVAL.filter(i => pts[i]).map(i => {
+      const p = pts[i], vx = p.x - cx, vy = p.y - fcy, len = Math.hypot(vx, vy) || 1, up = clamp((eyeY + fw * 0.2 - p.y) / (span + fw * 0.2), 0, 1), e = fw * (0.05 + 0.32 * Math.pow(up, 0.6));
+      return { x: p.x + vx / len * e, y: p.y + vy / len * e };
+    });
+    // bordo morbido: niente linea netta tra capelli corretti e non corretti
+    const face = featherPoly(W, H, ov, Math.max(1, fw * 0.05)).getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data;
     const P = new Float32Array(W * H);
     for (let p = 0, i = 0; p < P.length; p++, i += 4) {
       const a = m[i + 3] / 255; if (a < 0.75) continue;                 // solo il nucleo della maschera, non il bordo morbido
