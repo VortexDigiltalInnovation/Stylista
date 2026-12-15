@@ -1,3 +1,8 @@
+# Stylista 4.22.33
+- Analisi del corpo (postura): l'app chiedeva il modello Pose «heavy» ma il file non era incluso, quindi il rilevamento si bloccava con un errore e l'analisi della figura risultava non disponibile. Ora usa il modello «full» (più preciso del lite, molto più leggero dell'heavy) e il file `vendor/pose/pose_landmark_full.tflite` (6,4 MB) è incluso: si scarica solo quando serve e poi resta disponibile offline.
+
+---
+
 # Stylista 4.22.31
 - Miniature acconciature: inserite le tue 84 immagini dei fogli 101034–101045 (corti c16–c23, frange f6–f8, raccolti r3 r4 r8 r10 r13 r16–r18, onde o10 o11 o13–o15, uomo u16–u25 e tutti i preset nuovi nl, nm, nc, nf, nr, no, nu). Ritagliate solo le foto: via titoli, nomi file, descrizioni e cornici delle schede; niente zoom.
 - Ora tutte le 187 acconciature usano le tue foto: nessuna vecchia miniatura rimasta.

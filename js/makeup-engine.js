@@ -336,7 +336,7 @@
     if (!window.Pose) await loadScript('./vendor/pose/pose.js');
     const pose = new window.Pose({ locateFile: f => './vendor/pose/' + f });
     pose.setOptions({
-      modelComplexity: 2,
+      modelComplexity: 1,
       smoothLandmarks: true,
       enableSegmentation: false,
       minDetectionConfidence: 0.3,
