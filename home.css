@@ -117,7 +117,7 @@
 #dailyGapBox .gap-card .gap-actions a:nth-child(n+4){display:none}
 #dailyGapBox details.gap-optional>summary{font-size:var(--h-meta);letter-spacing:.14em;min-height:36px;display:flex;align-items:center}
 /* Capelli: griglia di miniature */
-#mkControls .mk-hair-presets{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:10px 8px!important;overflow:visible!important}
+#mkControls .mk-hair-presets{display:grid!important;grid-template-columns:repeat(var(--hc-cols,3),minmax(0,1fr))!important;gap:10px 8px!important;overflow:visible!important}
 #mkControls .mk-hair-presets .mk-look{min-width:0!important;width:auto!important;padding:0!important;background:none!important;border:0!important;box-shadow:none!important;display:flex;flex-direction:column;align-items:stretch;gap:5px;text-align:center;position:relative}
 #mkControls .mk-hair-presets .hc-th{display:block;aspect-ratio:3/4;border-radius:12px;overflow:hidden;background:radial-gradient(120% 90% at 50% 25%,#fbf8f4 0%,#e9e3da 70%,#d9d2c6 100%);border:2px solid transparent;box-shadow:inset 0 0 0 1px rgba(0,0,0,.06)}
 #mkControls .mk-hair-presets .mk-look.on .hc-th{border-color:var(--text);box-shadow:none}

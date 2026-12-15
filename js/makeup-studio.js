@@ -1458,6 +1458,21 @@
 
     const presets = HAIR_PRESETS[H.tab] || [];
     const strip = el('div', 'mk-looks mk-hair-presets');
+    // dimensione delle miniature: 2, 3 o 4 per riga (si ricorda la scelta)
+    let hcCols = 3; try { const v = parseInt(localStorage.getItem('stylista_hair_cols'), 10); if (v >= 2 && v <= 4) hcCols = v; } catch (e) {}
+    strip.style.setProperty('--hc-cols', hcCols);
+    const sizeRow = el('div', 'mk-hair-cols'); sizeRow.appendChild(el('span', '', 'Miniature'));
+    [2, 3, 4].forEach(n => {
+      const sb = el('button', n === hcCols ? 'on' : '', n === 2 ? 'Grandi' : n === 3 ? 'Medie' : 'Piccole'); sb.type = 'button';
+      sb.setAttribute('aria-pressed', n === hcCols ? 'true' : 'false');
+      sb.addEventListener('click', () => {
+        try { localStorage.setItem('stylista_hair_cols', String(n)); } catch (e) {}
+        strip.style.setProperty('--hc-cols', n);
+        sizeRow.querySelectorAll('button').forEach(x => { const on = x === sb; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+      });
+      sizeRow.appendChild(sb);
+    });
+    box.appendChild(sizeRow);
     const selKey = H.tab === 'barba' ? 'beardId' : 'selectedId';
     presets.forEach(p => {
       const on = H[selKey] === p.id;

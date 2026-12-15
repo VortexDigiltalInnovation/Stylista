@@ -1262,3 +1262,10 @@ html body #panel-wardrobe #addFab{position:fixed;right:16px;bottom:calc(80px + e
 #mkEditor .mk-look.on{
   box-shadow:0 0 0 2px var(--gold-line,#c2a15f), 0 8px 20px -8px rgba(0,0,0,.35)!important;
 }
+
+/* selettore dimensione miniature capelli */
+#mkControls .mk-hair-cols{display:flex;align-items:center;gap:6px;margin:6px 0 10px;font:500 .72rem/1 var(--font-body)}
+#mkControls .mk-hair-cols span{opacity:.7;margin-right:2px;text-transform:uppercase;letter-spacing:.08em}
+#mkControls .mk-hair-cols button{border:1px solid var(--gold-line,#c9b27a);background:transparent;color:inherit;border-radius:999px;padding:.4rem .8rem;font:inherit;min-height:32px}
+#mkControls .mk-hair-cols button.on{background:#0a0908;color:#e8d9b0;border-color:#0a0908}
+#mkControls .mk-hair-presets .mk-look b{font-size:.8rem}

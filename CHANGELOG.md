@@ -1,3 +1,8 @@
+# Stylista 4.22.29
+- Miniature tagli capelli più grandi: di default 3 per riga (prima 4), con selettore Grandi / Medie / Piccole (2 / 3 / 4 per riga) che ricorda la scelta. Le immagini non sono toccate.
+
+---
+
 # Stylista — Changelog
 
 Una sola cronologia, dalla versione più recente. (Prima era divisa in un file per versione.)
