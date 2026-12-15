@@ -1,3 +1,23 @@
+# Stylista 4.22.36
+- Tinte capelli chiare (biondi, grigi chiari, pastello: 30 su 60): ora anche il loro colore viene controllato e corretto in locale, come già accadeva per le tinte scure. Prima si vedeva qualunque colore producesse l'AI.
+- La correzione sulle tinte chiare è protetta: non tocca mai l'ovale del viso (leggermente allargato), i pixel simili alla pelle né il bordo morbido della maschera, per non riportare il bordo giallo su fronte e tempie che aveva fatto escludere queste tinte.
+- Sulle tinte chiare il rapporto di luminosità è più stretto, così le luci non diventano bianco bruciato.
+
+---
+
+# Stylista 4.22.35
+- Tinte capelli: «Castano caffè» e «Rosso» erano praticamente identiche a «Castano scuro» (ΔE 3,0) e «Rosso mogano» (ΔE 4,4), quindi sceglierle non cambiava il risultato. Ora sono più distinte (Castano caffè #48332a, Rosso #92281c).
+- Invariato di proposito: da intensità 60% in su il colore applicato è esattamente lo swatch (la barra tra 60% e 90% non cambia l'aspetto).
+
+---
+
+# Stylista 4.22.34
+- Capelli, tinta: il colore mostrato ora corrisponde a quello scelto. Con intensità sotto il 60% (es. «Nero caldo 36%») non veniva controllato nulla e restava qualunque colore l'AI avesse prodotto (nel caso segnalato, un bordeaux). Ora si calcola il colore atteso a metà strada tra i tuoi capelli naturali e lo swatch e si corregge l'anteprima di conseguenza.
+- Tolleranza di correzione più stretta (ΔE 5–15 invece di 10–28): prima un castano poteva passare per «Nero caldo» o «Nero corvino», con uno scarto residuo fino a circa 10 ΔE anche a intensità alta.
+- Restano senza correzione locale le tinte chiare (biondi, grigi chiari, pastello), per evitare il bordo giallo su fronte e tempie.
+
+---
+
 # Stylista 4.22.33
 - Analisi del corpo (postura): l'app chiedeva il modello Pose «heavy» ma il file non era incluso, quindi il rilevamento si bloccava con un errore e l'analisi della figura risultava non disponibile. Ora usa il modello «full» (più preciso del lite, molto più leggero dell'heavy) e il file `vendor/pose/pose_landmark_full.tflite` (6,4 MB) è incluso: si scarica solo quando serve e poi resta disponibile offline.
 

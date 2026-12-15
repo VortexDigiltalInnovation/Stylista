@@ -367,7 +367,7 @@
   /* Il colore lo applica l'AI. Qui si misura il colore medio uscito sui capelli e lo si confronta con lo swatch (distanza in Lab):
      vicino → non si tocca nulla (resta il risultato naturale dell'AI); lontano → si corregge in modo graduale, fino al rimappaggio completo.
      Il rimappaggio dà a ogni pixel il colore scelto tenendo la sua luce relativa (riflessi e ombre restano). */
-  const HAIR_DE_OK = 10, HAIR_DE_FULL = 28;
+  const HAIR_DE_OK = 5, HAIR_DE_FULL = 15; // era 10/28: nella famiglia «Neri e castani» le tinte distano 3–9 ΔE, quindi con 10 un castano passava per «Nero caldo»
   function rgbLab(r, g, b) {
     const f = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
     const R = f(r), G = f(g), B = f(b);
@@ -375,14 +375,37 @@
     const t = v => v > 0.008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116;
     return [116 * t(Y) - 16, 500 * (t(X) - t(Y)), 200 * (t(Y) - t(Z))];
   }
-  function postTint(c, mask, W, H, tr, tg, tb) {
+  /* Tinte chiare (simili alla pelle): la maschera dei capelli sconfina su fronte e tempie e lì lasciava un bordo giallo.
+     Con la protezione si tocca solo il nucleo sicuro dei capelli: mai l'ovale del viso (leggermente allargato), mai i pixel simili alla pelle.
+     Restituisce un peso 0–1 per pixel (0 = non toccare). */
+  function skinGuard(d, m, W, H, pts) {
+    const fw = Math.hypot(pts[454].x - pts[234].x, pts[454].y - pts[234].y), cx = (pts[454].x + pts[234].x) / 2;
+    const patch = p => { const px = Math.round(p.x), py = Math.round(p.y); let r = 0, g = 0, b = 0, n = 0;
+      for (let yy = py - 4; yy <= py + 4; yy++) for (let xx = px - 4; xx <= px + 4; xx++) { if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue; const k = (yy * W + xx) * 4; r += d[k]; g += d[k + 1]; b += d[k + 2]; n++; }
+      return n ? [r / n, g / n, b / n] : null; };
+    const dist = (r, g, b, q) => { const dr = r - q[0], dg = g - q[1], db = b - q[2]; return Math.sqrt(2 * dr * dr + 4 * dg * dg + 3 * db * db); };
+    const refs = [205, 425, 50, 280].map(i => pts[i] && patch(pts[i])).filter(Boolean);
+    if (pts[151]) { const f = patch(pts[151]); if (f && refs.every(q => dist(f[0], f[1], f[2], q) < 60)) refs.push(f); } // la frangia può coprire il punto della fronte: allora non è pelle
+    const OVAL = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109];
+    const ov = OVAL.filter(i => pts[i]).map(i => ({ x: cx + (pts[i].x - cx) * 1.05, y: pts[i].y }));
+    const face = featherPoly(W, H, ov, Math.max(1, fw * 0.02)).getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data;
+    const P = new Float32Array(W * H);
+    for (let p = 0, i = 0; p < P.length; p++, i += 4) {
+      const a = m[i + 3] / 255; if (a < 0.75) continue;                 // solo il nucleo della maschera, non il bordo morbido
+      let ws = 1; if (refs.length) { let md = 1e9; for (const q of refs) { const v = dist(d[i], d[i + 1], d[i + 2], q); if (v < md) md = v; } ws = clamp((md - 30) / 30, 0, 1); }
+      P[p] = clamp((a - 0.75) / 0.25, 0, 1) * ws * (1 - face[i + 3] / 255);
+    }
+    return P;
+  }
+  function postTint(c, mask, W, H, tr, tg, tb, prot) {
     const x = c.getContext('2d', { willReadFrequently: true });
     const mc = document.createElement('canvas'); mc.width = W; mc.height = H;
     const mx = mc.getContext('2d', { willReadFrequently: true }); mx.drawImage(mask, 0, 0);
     const m = mx.getImageData(0, 0, W, H).data, img = x.getImageData(0, 0, W, H), d = img.data;
+    const G = prot ? skinGuard(d, m, W, H, prot.pts) : null;
     const L = (i) => (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255;
     let sl = 0, sw = 0, sr = 0, sg = 0, sb = 0;
-    for (let i = 0; i < d.length; i += 4) { if (m[i + 3] < 128) continue; const l = L(i); if (l < 0.07) continue; sl += l; sr += d[i]; sg += d[i + 1]; sb += d[i + 2]; sw++; }
+    for (let i = 0; i < d.length; i += 4) { if (m[i + 3] < 128) continue; if (G && G[i >> 2] < 0.5) continue; const l = L(i); if (l < 0.07) continue; sl += l; sr += d[i]; sg += d[i + 1]; sb += d[i + 2]; sw++; }
     if (sw < 50) return;
     const mean = sl / sw, A = rgbLab(sr / sw, sg / sw, sb / sw), T = rgbLab(tr, tg, tb);
     const dE = Math.hypot(A[0] - T[0], A[1] - T[1], A[2] - T[2]);
@@ -390,10 +413,10 @@
     if (dE <= HAIR_DE_OK) return; // l'AI ha rispettato il colore: niente da correggere
     const strength = Math.min(1, (dE - HAIR_DE_OK) / (HAIR_DE_FULL - HAIR_DE_OK));
     for (let i = 0; i < d.length; i += 4) {
-      const a = m[i + 3]; if (!a) continue;
+      const a = G ? G[i >> 2] * 255 : m[i + 3]; if (!a) continue;
       const l = L(i), gate = Math.min(1, Math.max(0, (l - 0.03) / 0.09)); // ombre profonde e sfondo nero restano com'erano
       const w = (a / 255) * gate * 0.96 * strength; if (w <= 0) continue;
-      const k = Math.min(1.5, Math.max(0.55, l / mean));
+      const k = G ? Math.min(1.25, Math.max(0.75, l / mean)) : Math.min(1.5, Math.max(0.55, l / mean)); // sui colori chiari un rapporto più stretto: niente bianco bruciato
       d[i] += (Math.min(255, tr * k) - d[i]) * w; d[i + 1] += (Math.min(255, tg * k) - d[i + 1]) * w; d[i + 2] += (Math.min(255, tb * k) - d[i + 2]) * w;
     }
     x.putImageData(img, 0, 0);
@@ -443,7 +466,18 @@
     const post = !!Hs.post; // tinta esatta applicata sopra il taglio generato dall'AI (l'AI sbaglia le tonalità)
     const amt = post ? 0.92 : clamp((Hs.amt || 60) / 100, 0.15, 0.95);
     const [r, g, b] = (function (h) { h = String(h || '#4a2f20').replace('#', ''); if (h.length === 3) h = h.split('').map(ch => ch + ch).join(''); const n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; })(Hs.color);
-    if (post) { if ((Hs.amt || 60) >= 60) postTint(c, mask, W, H, r, g, b); return; } // con intensità bassa il colore resta quello dell'AI
+    if (post) {
+      // Con intensità <60% il colore atteso è a metà strada tra i capelli naturali e lo swatch (l'AI riceve la stessa richiesta nel prompt);
+      // prima in questo caso non si controllava nulla e restava qualunque colore l'AI avesse inventato (es. bordeaux al posto di «Nero caldo 36%»).
+      const pct = Hs.amt || 60; let tr = r, tg = g, tb = b;
+      if (pct < 60) {
+        const nat = naturalHair(); if (!nat) return; // senza il colore naturale non si può calcolare il colore atteso
+        const [nr, ng, nb] = hexRGB(nat), f = pct / 100;
+        tr = nr + (r - nr) * f; tg = ng + (g - ng) * f; tb = nb + (b - nb) * f;
+      }
+      const lightSwatch = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.45;
+      postTint(c, mask, W, H, tr, tg, tb, lightSwatch ? { pts } : null); return;
+    }
     const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255, isLight = lum > 0.45, isVeryLight = lum > 0.62;
     const x = c.getContext('2d');
     if (!_hairLayer) _hairLayer = document.createElement('canvas');
@@ -838,14 +872,14 @@
     { id: 'neri', label: 'Neri e castani', colors: [
       ['Nero corvino', '#14100e'], ['Nero blu', '#1b1b24'], ['Nero caldo', '#241713'], ['Castano molto scuro', '#2e1b12'],
       ['Castano scuro', '#3b2418'], ['Castano cioccolato', '#4a2c1a'], ['Castano medio', '#5c3a24'], ['Castano cenere', '#5a4a40'],
-      ['Castano dorato', '#7a5230'], ['Castano chiaro', '#8a5a34'], ['Castano nocciola', '#94683f'], ['Castano caffè', '#43291d'] ] },
+      ['Castano dorato', '#7a5230'], ['Castano chiaro', '#8a5a34'], ['Castano nocciola', '#94683f'], ['Castano caffè', '#48332a'] ] },
     { id: 'biondi', label: 'Biondi', colors: [
       ['Biondo scuro', '#9a7448'], ['Biondo caramello', '#b07840'], ['Biondo dorato', '#c9a15a'], ['Biondo miele', '#d4b06a'],
       ['Biondo sabbia', '#cdb48a'], ['Biondo cenere', '#c2b49a'], ['Biondo beige', '#d6c3a0'], ['Biondo champagne', '#e3d0a8'],
       ['Biondo chiaro', '#e9d9a8'], ['Biondo platino', '#eee3c6'], ['Biondo ghiaccio', '#ece8dc'], ['Biondo fragola', '#d9a080'] ] },
     { id: 'rossi', label: 'Rossi e rame', colors: [
       ['Rame', '#c45a30'], ['Rame chiaro', '#d27a46'], ['Ramato intenso', '#a8441f'], ['Rosso mogano', '#6e2418'],
-      ['Rosso', '#7a2a1c'], ['Rosso fuoco', '#b3261a'], ['Rosso ciliegia', '#8a1a2a'], ['Borgogna', '#5a1228'],
+      ['Rosso', '#92281c'], ['Rosso fuoco', '#b3261a'], ['Rosso ciliegia', '#8a1a2a'], ['Borgogna', '#5a1228'],
       ['Rosso viola', '#6a1f45'], ['Bordeaux', '#481420'], ['Zenzero', '#c8682c'], ['Rosso rubino', '#9c1830'] ] },
     { id: 'grigi', label: 'Grigi e bianchi', colors: [
       ['Grigio antracite', '#4e4e54'], ['Grigio', '#7a7a7e'], ['Grigio perla', '#a8a8b0'], ['Grigio argento', '#c4c4ca'],
@@ -1266,7 +1300,7 @@
         S.hair.color = keepHair.color;
         S.hair.amt = keepHair.amt;
         // con «Tinta» il colore esatto si riapplica in locale sopra il taglio dell'AI (che sbaglia le tonalità); altrimenti è già nell'immagine
-        S.hair.post = !!(colorName && !beard) && !lightTint;
+        S.hair.post = !!(colorName && !beard); // anche le tinte chiare: la correzione locale ha la protezione di pelle e viso (skinGuard)
         S.hair.baked = !S.hair.post;
       }
       status('Anteprima' + (preset || beard ? ': ' + (preset || beard).name : '') + (colorName ? ' · ' + colorName : '') + '. Accetta il taglio o torna alla foto originale.');
