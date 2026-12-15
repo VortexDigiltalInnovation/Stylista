@@ -7,22 +7,20 @@ Una sola cronologia, dalla versione più recente. (Prima era divisa in un file p
 
 # Stylista 4.22.28
 
-- Miniature capelli: spazi dei riquadri adattati alle foto intere (aspect-ratio 7/8) così le immagini allegate si vedono complete senza ritaglio
+- Tinta capelli (anteprima): ora colora anche le punte e i capelli che scendono ai lati sotto il mento, non solo la parte alta. Collo, mascella e petto restano esclusi; la maschera tollera le punte più scure.
 
 ---
 
 # Stylista 4.22.27
 
-- Miniature capelli: le foto si vedono per intero nel riquadro (niente ritaglio)
+- Capelli: scegliendo un altro taglio durante l'anteprima la foto non torna più all'originale (e il colore non sembra azzerarsi): resta l'anteprima con il suo colore finché premi «Applica taglio AI», che riparte comunque dalla foto originale. Con un taglio diverso da quello mostrato, «Accetta taglio» è nascosto.
 
 ---
 
 # Stylista 4.22.26
 
-- Capelli: il colore/tinta non si resetta più quando cambi taglio
-- Confronto Prima/Dopo: la scritta ORIGINALE non copre più il viso (spostata in alto)
-- L’app propone da sola gli aggiornamenti quando ne trova uno nuovo
-- Versioni residue allineate a 4.22.26 in tutta l’app
+- Miniature capelli: sostituite tutte le 187 con quelle uniformi fornite (360x480, testa allineata in alto, spalle visibili), usate così come sono.
+- Confronto «Prima»: la scritta ORIGINALE ora compare in basso, sul petto, e non copre più gli occhi.
 
 ---
 

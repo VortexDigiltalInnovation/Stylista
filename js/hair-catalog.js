@@ -469,7 +469,7 @@
   function svgFor(id) { var p = byId[id]; return p ? thumb(p.g) : ''; }
   function thumbFor(p) {
     var id = p && p.id;
-    if (id && PHOTOS[id]) return '<img class="hc-img" src="assets/hair/thumb/' + id + '.jpg" data-id="' + id + '" alt="" width="180" height="206" loading="lazy" decoding="async" draggable="false" onerror="this.onerror=null;this.outerHTML=window.StylistaHairCatalog.svg(this.dataset.id)">';
+    if (id && PHOTOS[id]) return '<img class="hc-img" src="assets/hair/thumb/' + id + '.jpg" data-id="' + id + '" alt="" width="180" height="240" loading="lazy" decoding="async" draggable="false" onerror="this.onerror=null;this.outerHTML=window.StylistaHairCatalog.svg(this.dataset.id)">';
     return thumb((p && p.g) || p);
   }
   window.StylistaHairCatalog = { tabs: T, presets: presets, byId: byId, thumb: thumbFor, svg: svgFor, hasPhoto: function (id) { return !!PHOTOS[id]; } };

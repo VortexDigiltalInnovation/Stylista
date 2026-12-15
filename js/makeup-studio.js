@@ -264,7 +264,8 @@
     if (_hairMaskCache && _hairMaskCache.key === key) return _hairMaskCache.canvas;
     const cx = (Lc.x + Rc.x) / 2;
     const x0 = Math.max(0, Math.floor(cx - fw * 1.3)), x1 = Math.min(W, Math.ceil(cx + fw * 1.3));
-    const y0 = Math.max(0, Math.floor(top.y - fw * 1.2)), y1 = Math.min(H, Math.ceil(top.y + fw * 1.05));
+    const chinP = pts[152], chinY = chinP ? chinP.y : top.y + fw * 1.3; /* i capelli arrivano anche sotto il mento: la maschera scende fino alle punte */
+    const y0 = Math.max(0, Math.floor(top.y - fw * 1.2)), y1 = Math.min(H, Math.ceil(chinY + fw * 0.95));
     const w = x1 - x0, h = y1 - y0; if (w < 16 || h < 16) return null;
     const tmp = document.createElement('canvas'); tmp.width = w; tmp.height = h;
     const tc = tmp.getContext('2d', { willReadFrequently: true });
@@ -305,14 +306,27 @@
     const ecx = cx - x0, ecy = top.y + fw * 0.42 - y0, erx = fw * 0.98, ery = fw * 0.92;
     const A = new Float32Array(w * h);
     for (let yy = 0; yy < h; yy++) {
-      const fade = yy > h * 0.82 ? clamp(1 - (yy - h * 0.82) / (h * 0.18), 0, 1) : 1;
+      const below = (yy + y0) - chinY;             // >0: sotto il mento (ciocche sulle spalle)
+      const fade = below > fw * 0.5 ? clamp(1 - (below - fw * 0.5) / (fw * 0.3), 0, 1) : 1;
       for (let xx = 0; xx < w; xx++) {
         const k = (yy * w + xx) * 4;
         if (ov[k + 3] > 100) continue;
-        const nx = (xx - ecx) / erx, ny = (yy - ecy) / ery, rr = Math.sqrt(nx * nx + ny * ny);
-        if (rr >= 1) continue;
-        const env = rr < 0.82 ? 1 : 1 - (rr - 0.82) / 0.18;
-        const dh = dist(d[k], d[k + 1], d[k + 2], hair), ds = dist(d[k], d[k + 1], d[k + 2], skin);
+        let env;
+        if ((yy + y0) > top.y + fw * 0.6) {          // dagli zigomi in giù i capelli stanno ai lati del viso: fascia laterale, non l'ellisse
+          const dx = Math.abs(xx + x0 - cx);
+          if ((yy + y0) > chinY - fw * 0.25 && dx < fw * 0.45) continue;   // mascella, collo e petto: mai tinta
+          const rx = dx / (fw * 1.25);
+          env = rx < 0.85 ? 1 : Math.max(0, 1 - (rx - 0.85) / 0.15);
+          if (env <= 0) continue;
+        } else {
+          const nx = (xx - ecx) / erx, ny = (yy - ecy) / ery, rr = Math.sqrt(nx * nx + ny * ny);
+          if (rr >= 1) continue;
+          env = rr < 0.82 ? 1 : 1 - (rr - 0.82) / 0.18;
+        }
+        // i capelli si scuriscono verso le punte: la differenza di luminosità conta meno del colore vero e proprio
+        const dl = (0.299 * d[k] + 0.587 * d[k + 1] + 0.114 * d[k + 2]) - (0.299 * hair[0] + 0.587 * hair[1] + 0.114 * hair[2]);
+        const dc = dist(d[k] - dl, d[k + 1] - dl, d[k + 2] - dl, hair);
+        const dh = Math.sqrt(dc * dc + (1.4 * dl) * (1.4 * dl)), ds = dist(d[k], d[k + 1], d[k + 2], skin);
         let a = 1 - clamp((dh - T * 0.5) / (T * 0.5), 0, 1);
         if (ds < dh) a *= 0.12;
         A[yy * w + xx] = a * env * fade;
@@ -1242,7 +1256,7 @@
       catch (e) { console.warn('ricomposizione', e); status('L\u2019immagine generata non mostra un viso riconoscibile: premi di nuovo per riprovare.'); toast('Modifica non applicata'); return; }
       window.dispatchEvent(new Event('stylista:reveal'));
       S.src = merged; S.prev = scaledCopy(merged, base.k); S.an = E.analyze(merged, base.pts);
-      S.hairBase = base; S.hairState = 'preview';
+      S.hairBase = base; S.hairState = 'preview'; S.hairApplied = ((beard || preset) || {}).id || null;
       S.look = keepLook; S.strength = keepStrength; S.adjust = keepAdjust;
       if (S.hair) {
         S.hair.selectedId = keepHair.selectedId;
@@ -1453,20 +1467,8 @@
       card.innerHTML = (HC ? '<span class="hc-th">' + HC.thumb(p) + '</span>' : '') + (p.isNew ? '<span class="hc-new">Nuovo</span>' : '') + '<b>' + esc(p.name) + '</b><small>' + esc(p.desc) + '</small>' + (on ? '<span class="mk-hair-check" aria-hidden="true">✓</span>' : '');
       card.title = p.name + ' — ' + p.desc;
       card.addEventListener('click', () => {
-        // Conserva colore / modalità tinta quando si cambia taglio
-        const keepMode = H.mode;
-        const keepColor = H.color;
-        const keepAmt = H.amt;
-        const keepFam = H.fam;
-        if (S.hairState === 'preview' && H[selKey] !== p.id) hairRestore(true); // cambio taglio: la foto torna all'originale
+        // cambio taglio durante l'anteprima: la foto (con il suo colore) resta com'è finché non premi «Applica»; l'AI riparte comunque dall'originale
         H[selKey] = p.id; H.variant = 0;
-        // Ripristina colore e modalità (non devono resettarsi al cambio taglio)
-        H.mode = keepMode;
-        if (keepColor) H.color = keepColor;
-        if (keepAmt != null) H.amt = keepAmt;
-        if (keepFam) H.fam = keepFam;
-        H.baked = false;
-        H.post = false;
         status(p.name + ' — premi Applica taglio AI');
         renderControls(); schedule();
       });
@@ -1501,7 +1503,8 @@
     box.appendChild(sumEl);
     const actions = el('div', 'mk-hair-actions');
     const preview = S.hairState === 'preview' && !!S.hairBase;
-    const ok = el('button', (preview ? 'secondary' : 'primary') + ' mk-small', preview ? 'Rigenera' : (personaNow() === 'uomo' ? 'Applica con AI' : 'Applica taglio AI'));
+    const stale = preview && (S.hairApplied || null) !== (H[selKey] || null); // scelto un altro taglio: l'anteprima mostrata è del precedente
+    const ok = el('button', (preview && !stale ? 'secondary' : 'primary') + ' mk-small', preview && !stale ? 'Rigenera' : (personaNow() === 'uomo' ? 'Applica con AI' : 'Applica taglio AI'));
     ok.type = 'button';
     ok.addEventListener('click', async () => {
       if (!(H.tab === 'barba' ? H.beardId : H.selectedId) && !(H.tab !== 'barba' && H.mode === 'tinta')) { status('Scegli uno stile.'); toast('Scegli uno stile'); return; }
@@ -1515,7 +1518,8 @@
       acc.addEventListener('click', hairAccept);
       const rev = el('button', 'secondary mk-small', 'Foto originale'); rev.type = 'button'; rev.id = 'mkHairRevert';
       rev.addEventListener('click', () => hairRestore(false));
-      actions.appendChild(acc); actions.appendChild(rev);
+      if (!stale) actions.appendChild(acc);
+      actions.appendChild(rev);
     }
     actions.appendChild(ok);
     if (H.selectedId || H.beardId || H.mode === 'tinta' || preview) box.appendChild(actions);

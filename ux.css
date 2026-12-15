@@ -1143,31 +1143,32 @@ html body #panel-wardrobe #addFab{position:fixed;right:16px;bottom:calc(80px + e
 
 /* ===== EFFETTI WOW ===== */
 
-/* Badge ORIGINALE in alto (non sul viso) quando si confronta */
+/* Badge ORIGINALE in basso (sul petto, mai sul viso) quando si confronta */
 #mkEditor .mk-orig-badge{
   position:absolute;
   left:50%;
-  top:10px;
-  transform:translateX(-50%) scale(.92);
+  top:auto;
+  bottom:14px;
+  transform:translate(-50%,0) scale(.92);
   z-index:8;
-  padding:6px 14px;
+  padding:8px 16px;
   border-radius:999px;
-  background:rgba(12,11,10,.78);
+  background:rgba(12,11,10,.72);
   border:1px solid rgba(232,207,152,.55);
   color:#f6f2ea;
-  font:600 .68rem/1 var(--font-body,system-ui,sans-serif);
-  letter-spacing:.18em;
+  font:600 .72rem/1 var(--font-body,system-ui,sans-serif);
+  letter-spacing:.22em;
   text-transform:uppercase;
   pointer-events:none;
   opacity:0;
   transition:opacity .22s ease, transform .22s ease;
   backdrop-filter:blur(6px);
   -webkit-backdrop-filter:blur(6px);
-  box-shadow:0 6px 18px -4px rgba(0,0,0,.5);
+  box-shadow:0 8px 24px -6px rgba(0,0,0,.5);
 }
 #mkEditor .mk-stagebox.mk-showing-orig .mk-orig-badge{
   opacity:1;
-  transform:translateX(-50%) scale(1);
+  transform:translate(-50%,0) scale(1);
 }
 #mkEditor .mk-orig-badge[hidden]{display:none!important}
 
@@ -1260,85 +1261,4 @@ html body #panel-wardrobe #addFab{position:fixed;right:16px;bottom:calc(80px + e
 }
 #mkEditor .mk-look.on{
   box-shadow:0 0 0 2px var(--gold-line,#c2a15f), 0 8px 20px -8px rgba(0,0,0,.35)!important;
-}
-
-/* ===== Banner aggiornamento automatico ===== */
-#stylistaUpdateBanner{
-  position:fixed;
-  left:12px;
-  right:12px;
-  bottom:calc(12px + env(safe-area-inset-bottom,0px));
-  z-index:9999;
-  opacity:0;
-  transform:translateY(12px);
-  transition:opacity .28s ease, transform .28s ease;
-  pointer-events:none;
-}
-#stylistaUpdateBanner.show{
-  opacity:1;
-  transform:translateY(0);
-  pointer-events:auto;
-}
-#stylistaUpdateBanner .upd-banner-inner{
-  display:flex;
-  flex-wrap:wrap;
-  align-items:center;
-  gap:12px;
-  padding:14px 16px;
-  border-radius:16px;
-  background:rgba(18,16,14,.94);
-  border:1px solid rgba(232,207,152,.45);
-  box-shadow:0 12px 36px -8px rgba(0,0,0,.55);
-  backdrop-filter:blur(10px);
-  -webkit-backdrop-filter:blur(10px);
-  color:#f6f2ea;
-}
-#stylistaUpdateBanner .upd-banner-tx{
-  flex:1 1 160px;
-  min-width:0;
-  display:flex;
-  flex-direction:column;
-  gap:4px;
-}
-#stylistaUpdateBanner .upd-banner-tx strong{
-  font:600 .95rem/1.2 var(--font-body,system-ui,sans-serif);
-  letter-spacing:.01em;
-}
-#stylistaUpdateBanner .upd-banner-tx span{
-  font:400 .78rem/1.35 var(--font-body,system-ui,sans-serif);
-  opacity:.82;
-}
-#stylistaUpdateBanner .upd-banner-actions{
-  display:flex;
-  gap:8px;
-  flex:0 0 auto;
-}
-#stylistaUpdateBanner .upd-banner-actions .primary,
-#stylistaUpdateBanner .upd-banner-actions .secondary{
-  margin:0;
-  white-space:nowrap;
-}
-@media (max-width:420px){
-  #stylistaUpdateBanner .upd-banner-actions{
-    width:100%;
-  }
-  #stylistaUpdateBanner .upd-banner-actions button{
-    flex:1 1 0;
-  }
-}
-
-/* Miniature capelli: spazi adattati alle foto intere (niente ritaglio) */
-#mkControls .mk-hair-presets .hc-th{
-  aspect-ratio:7/8;
-  overflow:hidden;
-  background:#ebe6de;
-}
-#mkControls .mk-hair-presets .hc-th .hc-img,
-#mkControls .mk-hair-presets img.hc-img,
-.hc-th .hc-img{
-  width:100%!important;
-  height:100%!important;
-  object-fit:contain!important;
-  object-position:center center!important;
-  background:#ebe6de;
 }
