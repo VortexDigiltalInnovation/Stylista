@@ -386,6 +386,10 @@
     const dist = (r, g, b, q) => { const dr = r - q[0], dg = g - q[1], db = b - q[2]; return Math.sqrt(2 * dr * dr + 4 * dg * dg + 3 * db * db); };
     const refs = [205, 425, 50, 280].map(i => pts[i] && patch(pts[i])).filter(Boolean);
     if (pts[151]) { const f = patch(pts[151]); if (f && refs.every(q => dist(f[0], f[1], f[2], q) < 60)) refs.push(f); } // la frangia può coprire il punto della fronte: allora non è pelle
+    // Sotto il mento: la pelle laterale del collo, in ombra, rientrava nella maschera (la colonna centrale è già esclusa da hairMask) e restava un blocco piatto
+    // con bordo verticale netto a 0,45 larghezze-viso. Si prende come riferimento la pelle vera del collo e del petto, sicuramente non tinta, con una soglia più severa.
+    const chinY = pts[152].y, low = [];
+    [[0, 0.2], [-0.25, 0.35], [0.25, 0.35], [0, 0.55]].forEach(([dx, dy]) => { const q = patch({ x: cx + dx * fw, y: chinY + dy * fw }); if (q && refs.length && refs.some(r => dist(q[0], q[1], q[2], r) < 70)) low.push(q); }); // se i capelli coprono il collo il campione non è pelle
     const OVAL = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109];
     // L'ovale arriva al punto 10, ma la fronte vera sale più su e, con la pelle in ombra vicino all'attaccatura (colore simile ai capelli),
     // la maschera la scambiava per capello: restava una fascia dorata piatta sulla fronte e sulle tempie. Quindi l'ovale si allarga verso l'esterno
@@ -400,7 +404,15 @@
     const P = new Float32Array(W * H);
     for (let p = 0, i = 0; p < P.length; p++, i += 4) {
       const a = m[i + 3] / 255; if (a < 0.75) continue;                 // solo il nucleo della maschera, non il bordo morbido
-      let ws = 1; if (refs.length) { let md = 1e9; for (const q of refs) { const v = dist(d[i], d[i + 1], d[i + 2], q); if (v < md) md = v; } ws = clamp((md - 30) / 30, 0, 1); }
+      let ws = 1;
+      if (refs.length) {
+        let md = 1e9; for (const q of refs) { const v = dist(d[i], d[i + 1], d[i + 2], q); if (v < md) md = v; }
+        ws = clamp((md - 30) / 30, 0, 1);
+        if (low.length && (p / W | 0) > chinY - fw * 0.1) { // sotto il mento: soglia 60–100 contro la pelle del collo (i capelli dorati distano 85–135)
+          let ml = 1e9; for (const q of low.concat(refs)) { const v = dist(d[i], d[i + 1], d[i + 2], q); if (v < ml) ml = v; }
+          ws = Math.min(ws, clamp((ml - 60) / 40, 0, 1));
+        }
+      }
       P[p] = clamp((a - 0.75) / 0.25, 0, 1) * ws * (1 - face[i + 3] / 255);
     }
     return P;

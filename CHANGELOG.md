@@ -1,3 +1,8 @@
+# Stylista 4.22.38
+- Tinte chiare: sistemato il blocco piatto color pelle a sinistra del collo, sotto il mento, con bordo verticale netto. Era la pelle laterale del collo, in ombra, che rientrava nella maschera dei capelli ed era tinta come se fosse capello. Ora sotto il mento si usa come riferimento la pelle vera del collo e del petto, con una soglia più severa (i capelli dorati distano 85–135 dalla pelle, il blocco circa 55).
+
+---
+
 # Stylista 4.22.37
 - Tinte chiare (es. Biondo dorato 39%): sistemata la fascia dorata piatta che compariva sulla fronte e sulla tempia sinistra. Era pelle in ombra vicino all'attaccatura, di colore simile ai capelli, che la correzione locale scambiava per capello. Ora la zona protetta attorno al viso sale fino a circa 0,37 larghezze-viso sopra la fronte e circa 0,2 sulle tempie, con bordo sfumato; sulle guance e sulla mandibola resta stretta (0,05).
 - Effetto collaterale accettato: una striscia di capelli accanto alle tempie e sopra la fronte tiene il colore prodotto dall'AI invece di essere corretta.
