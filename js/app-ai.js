@@ -176,8 +176,16 @@
       document.querySelectorAll('.ai-usage-line').forEach(el=>{el.textContent=text;});
     }
     async function runAiChain({prompt,dataUrl=null,systemPrompt='',responseSchema=null,stageLabel='Analisi',onProgress=null}){
-      const steps=[{provider:'Gemini',model:modelSelect.value||state.model,call:()=>callGemini({prompt,dataUrls:dataUrl?[dataUrl]:[],responseSchema})}];
-      if(!dataUrl)steps.push({provider:'Groq',model:groqModelSelect.value||state.groqModel,call:()=>callGroqFree({prompt,systemPrompt})});
+      // 4.22.43: con il Worker, Groq legge anche le foto e rispetta lo schema JSON. Richieste brevi e senza foto (consigli, chat dello stylist, didascalie):
+      // prima Groq (risposta in frazioni di secondo, e si risparmia la quota gratuita di Gemini per le foto). Richieste lunghe (guardaroba intero, regole di stile)
+      // o con foto: prima Gemini, che regge meglio contesti grandi; Groq resta subito dopo. Si forza con localStorage 'stylista_ai_first' = 'groq' | 'gemini'.
+      let pref='auto';try{pref=localStorage.getItem('stylista_ai_first')||'auto';}catch(e){}
+      const groqFirst=hasProxy()&&(pref==='groq'||(pref==='auto'&&!dataUrl&&(String(prompt||'').length+String(systemPrompt||'').length)<3500));
+      const gemStep={provider:'Gemini',model:modelSelect.value||state.model,call:()=>callGemini({prompt,dataUrls:dataUrl?[dataUrl]:[],responseSchema})};
+      const groqStep={provider:'Groq',model:groqModelSelect.value||state.groqModel,call:()=>callGroqFree({prompt,systemPrompt,dataUrl:hasProxy()?dataUrl:null,responseSchema:hasProxy()?responseSchema:null})};
+      const steps=[];
+      if(groqFirst&&pref!=='gemini')steps.push(groqStep,gemStep);
+      else{steps.push(gemStep);if(!dataUrl||hasProxy())steps.push(groqStep);}
       steps.push({provider:'OpenRouter',model:openRouterModelInput.value.trim()||state.openRouterModel||'openrouter/free',call:()=>callOpenRouterFree({prompt,dataUrl,systemPrompt})});
       const failed=[],breakdown=[];
       for(const st of steps){

@@ -1,9 +1,9 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.22.42';
+  const VERSION = '4.22.43';
   const LOG = [
-    { v: '4.22.42', date: '17 dicembre 2026', items: ['Tinta capelli scura: niente più chiazze chiare su fronte, collo e spalle'] },
+    { v: '4.22.43', date: '17 dicembre 2026', items: ['Tinta capelli scura: niente più chiazze chiare su fronte, collo e spalle'] },
     { v: '4.22.41', date: '17 dicembre 2026', items: ['Home: banner «Il look di oggi» con i pezzi scelti e i colori del trucco', 'Avatar del Profilo in alto, saluto più compatto con il meteo a destra'] },
     { v: '4.22.40', date: '16 dicembre 2026', items: ['Home riordinata: saluto con data, nome e meteo; «Il look di oggi» come blocco principale; «Prova con l\'AI»', 'Saluto al maschile o al femminile secondo il Profilo', 'Le azioni secondarie sono in «Altre opzioni»', 'Anteprima colore dei capi: ora il capo cambia davvero colore'] },
     { v: '4.22.7', date: '13 dicembre 2026', items: ['Capelli: riga «Si applica: taglio · colore %» e intensità della tinta rispettata', 'Tolta la correzione attaccatura che lasciava un blocco sulla fronte'] },

@@ -468,8 +468,8 @@ async function perceptualHash(dataUrl) {
       }
       return parseJsonLoose(result.text);
     }
-    async function callGroqFree({ prompt, systemPrompt = '' }) {
-      if(state.aiProxyUrl){ return callViaProxy('groq',{prompt,systemPrompt}); }
+    async function callGroqFree({ prompt, systemPrompt = '', dataUrl = null, responseSchema = null }) {
+      if(state.aiProxyUrl){ return callViaProxy('groq',{prompt,systemPrompt,dataUrl,responseSchema,model:(groqModelSelect.value||state.groqModel||'').trim()}); }
       const key = safeHeaderValue(groqKeyInput.value) || safeHeaderValue(state.groqKey);
       if (!key) throw new Error('Groq API Key non impostata.');
       const model = groqModelSelect.value || state.groqModel || 'openai/gpt-oss-120b';

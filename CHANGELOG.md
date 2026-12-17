@@ -1,3 +1,11 @@
+# Stylista 4.22.43
+- Groq sfruttato davvero dal Worker: le richieste brevi senza foto (consigli, chat dello stylist, didascalie) partono da Groq, in frazioni di secondo, e risparmiano la quota gratuita di Gemini per le foto. Richieste lunghe o con foto: prima Gemini, poi Groq.
+- Groq ora legge anche le foto (cataloga un capo, analizza un look) e rispetta lo schema JSON dell'app; prima il Worker lo usava solo per il testo.
+- Per forzare l'ordine: nella console del browser `localStorage.setItem('stylista_ai_first','groq')` oppure `'gemini'` (vuoto = automatico).
+- Richiede il Worker aggiornato (groq.js): con il Worker vecchio l'app continua a funzionare come prima.
+
+---
+
 # Stylista 4.22.42
 - Tinte capelli scure (es. «Borgogna» al 20%): sistemate le chiazze chiare e piatte, con bordo netto, su fronte, sotto il mento e sulla spalla. La correzione locale ridipingeva con il «colore atteso» la pelle che la maschera dei capelli scambia per capello. La protezione di pelle e viso, introdotta in 4.22.36–38, era attiva solo sulle tinte chiare: ora vale per tutte.
 - Nuovo test tests/hair-skin.py (scena sintetica: la pelle dentro la maschera resta com'è, i capelli vengono tinti). Non verificato sulla tua foto: l'AI non si può rieseguire qui.
