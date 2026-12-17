@@ -1160,7 +1160,7 @@
     const en = beard ? '' : String((preset && preset.en) || '').replace(/\bno (fringe|bangs)\b/gi, '');
     const fringe = /fringe|bangs|across the forehead/i.test(en);
     prompt += 'Keep the exact same face, identity, skin tone, eyes, expression, makeup, body, clothing, pose, background and lighting. '
-      + 'CRITICAL: keep the natural hairline exactly where it is; never raise or lower it. '
+      + 'CRITICAL: keep the natural hairline EXACTLY where it is in the original photo; never raise it (do not expose more forehead) and never lower it. The amount of forehead visible must match the original. '
       + (fringe ? 'Only the fringe described above may fall over the forehead; never tint the skin. '
                 : 'Keep the forehead and temple skin free of hair and color. ')
       + 'Photorealistic hair with visible strand texture. No text, logos, extra people, face morphing or beauty filter. '
@@ -1962,7 +1962,11 @@
   async function openProfilePhoto() {
     const data = savedFace();
     const file = pickedFace() || (data && new File([await (await fetch(data)).blob()], 'profilo.jpg', { type: 'image/jpeg' }));
-    if (file) openPhoto(file);
+    if (file) {
+      openPhoto(file);
+    } else {
+      toast('Nessuna foto del volto nel profilo. Caricala dalla sezione Profilo e attiva «Mantieni foto sul dispositivo».');
+    }
   }
   async function keepFace() {
     const box = document.getElementById('keepFacePhoto'), file = pickedFace();
@@ -1976,7 +1980,8 @@
     const host = document.querySelector('#mkEmpty .mk-empty-actions'); if (!host) return;
     let b = $('mkProfileBtn');
     if (!b) { b = document.createElement('button'); b.type = 'button'; b.id = 'mkProfileBtn'; b.className = 'secondary'; b.textContent = 'Usa la foto del profilo'; b.addEventListener('click', openProfilePhoto); host.appendChild(b); }
-    b.hidden = !hasProfilePhoto();
+    // sempre visibile: se non c'è foto, il click avvisa
+    b.hidden = false;
   }
   document.addEventListener('change', e => { if (e.target && (e.target.id === 'profileFaceInput' || e.target.id === 'keepFacePhoto')) keepFace(); });
   document.addEventListener('wardrobe:navigate', syncProfileButton);
@@ -2002,7 +2007,8 @@
       });
     }
     d.querySelector('[data-src="last"]').hidden = !S.lastFile;
-    d.querySelector('[data-src="profile"]').hidden = !hasProfilePhoto();
+    // Mostra sempre l'opzione profilo: se non c'è foto, openProfilePhoto avvisa
+    d.querySelector('[data-src="profile"]').hidden = false;
     if (!d.open) d.showModal();
   }
   // pulsante «Look»: editor sui capelli con la foto della sessione, altrimenti fotocamera
