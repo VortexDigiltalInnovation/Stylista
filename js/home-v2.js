@@ -35,11 +35,9 @@
       var g = document.createElement('section');
       g.id = 'hv2Greet'; g.className = 'card hv2-greet'; g.setAttribute('aria-label', 'Saluto');
       g.innerHTML =
-        '<div class="hv2-top"><p class="hv2-date" id="hv2Date"></p><span class="hv2-tools" id="hv2Tools"></span></div>' +
-        '<h2 class="hv2-hello" id="hv2Hello"></h2>' +
-        '<p class="hv2-ask" id="hv2Ask"></p>' +
-        '<div class="hv2-name" id="hv2Name" hidden><label for="hv2NameInput">Come ti chiami?</label><span><input id="hv2NameInput" type="text" maxlength="40" autocomplete="given-name" placeholder="Il tuo nome"/><button type="button" class="secondary" id="hv2NameSave">Salva</button></span></div>' +
-        '<button type="button" class="hv2-wx" id="hv2Wx" aria-controls="homeWeatherBox" aria-expanded="false"><span id="hv2WxText">Meteo</span><i aria-hidden="true">›</i></button>';
+        '<div class="hv2-row"><div class="hv2-hl"><h2 class="hv2-hello" id="hv2Hello"></h2><p class="hv2-ask" id="hv2Ask"></p></div>' +
+        '<div class="hv2-tools" id="hv2Tools"><button type="button" class="hv2-wx" id="hv2Wx" aria-controls="homeWeatherBox" aria-expanded="false"><span class="hv2-wx-ic" id="hv2WxIc" aria-hidden="true"></span><span id="hv2WxText">Meteo</span></button></div></div>' +
+        '<div class="hv2-name" id="hv2Name" hidden><label for="hv2NameInput">Come ti chiami?</label><span><input id="hv2NameInput" type="text" maxlength="40" autocomplete="given-name" placeholder="Il tuo nome"/><button type="button" class="secondary" id="hv2NameSave">Salva</button></span></div>';
       host.insertBefore(g, host.firstChild);
       $('hv2Wx').addEventListener('click', function () {
         var open = !host.classList.contains('hv2-wx-open');
@@ -94,6 +92,8 @@
     var has = !!tt;
     var d = desc ? desc.textContent.split('·')[0].trim() : '';
     setText($('hv2WxText'), has ? (tt + (d ? ' · ' + d : '')) : 'Meteo');
+    var ic = body && body.querySelector('.hw-icon'), icBox = $('hv2WxIc'), svg = ic ? ic.innerHTML : '';
+    if (icBox && icBox.innerHTML !== svg) icBox.innerHTML = svg;
     host.classList.toggle('hv2-wx-need', !has && !!body && body.getAttribute('aria-busy') !== 'true');
   }
 
@@ -114,16 +114,75 @@
     var hm = card.querySelector('details.home-more'); if (hm && hm.parentNode !== b) b.appendChild(hm);
   }
 
+  /* Banner «Il look di oggi»: riassunto visivo dei pezzi scelti e del trucco; i dettagli stanno nella scheda sotto */
+  var PAL = { nude: ['#e2c9a0', '#f0a48a', '#c9857a'], rose: ['#d8a38e', '#e98aa0', '#e0788f'], peach: ['#e8c3a0', '#f0a48a', '#e99a80'], plum: ['#b58a9c', '#c8708a', '#8e3f63'] };
+  function safeImg(v) { return (typeof v === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=\s]+$/.test(v)) ? v : ''; }
+  function todayPieces() {
+    var ids = window.stylistaDailyPieceIds || [], st = (typeof state !== 'undefined' && state) || window.state, w = (st && st.wardrobe) || [];
+    return ids.map(function (id) { return w.find(function (x) { return x.id === id; }); }).filter(Boolean);
+  }
+  function heroBuild() {
+    if ($('hv2Hero')) return;
+    var h = document.createElement('section');
+    h.id = 'hv2Hero'; h.className = 'hv2-hero'; h.setAttribute('aria-label', 'Il look di oggi');
+    h.innerHTML = '<div class="hv2-hero-tx"><p class="hv2-hero-t">Il look<br><em>di oggi</em></p><p class="hv2-hero-s" id="hv2HeroSub"></p><button type="button" class="hv2-hero-btn" id="hv2HeroBtn">Vedi dettagli look</button></div><div class="hv2-hero-art" id="hv2HeroArt" aria-hidden="true"></div>';
+    var g = $('hv2Greet'); host.insertBefore(h, g ? g.nextSibling : host.firstChild);
+    $('hv2HeroBtn').addEventListener('click', function () { var d = $('dailyOutfitCard'); if (d) d.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  }
+  function heroUpdate(p) {
+    heroBuild();
+    var ps = todayPieces(), mk = null;
+    if (p !== 'uomo' && window.__stylistaMk && ps.length) { try { mk = window.__stylistaMk.suggest(ps); } catch (e) { mk = null; } }
+    setText($('hv2HeroSub'), !ps.length ? 'Aggiungi capi all’armadio per il look di oggi' : (p === 'uomo' ? 'Outfit consigliato per te' : 'Outfit e trucco consigliati per te'));
+    var art = $('hv2HeroArt'); if (!art) return;
+    var sig = ps.map(function (it) { return it.id + (safeImg(it.imageDataUrl) ? '+' : '-'); }).join(',') + '|' + (mk ? mk.palette : '');
+    if (art.dataset.sig === sig) return;
+    art.dataset.sig = sig;
+    var shots = ps.slice(0, 4), html = '';
+    if (shots.length) {
+      html += '<div class="hv2-col n' + shots.length + '">' + shots.map(function (it) {
+        var im = safeImg(it.imageDataUrl);
+        return '<span>' + (im ? '<img alt="" src="' + im + '"/>' : '<i style="background:' + (/^#[0-9a-f]{3,8}$/i.test(it.hex || '') ? it.hex : '#d9cdb5') + '"></i>') + '</span>';
+      }).join('') + '</div>';
+    }
+    if (mk && PAL[mk.palette]) {
+      var c = PAL[mk.palette];
+      html += '<div class="hv2-mk"><span><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="16" y="20" width="8" height="14" rx="1.5" fill="#b8a27a"/><rect x="15" y="16" width="10" height="5" rx="1" fill="#8d7b57"/><path d="M17 16V8.5L23 5v11z" fill="' + c[2] + '"/></svg></span><span><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 27c4-12 13-17 30-13-2 13-12 20-30 13z" fill="' + c[0] + '"/><path d="M12 25c4-7 10-10 20-9-2 8-9 12-20 9z" fill="' + c[1] + '" opacity=".85"/></svg></span></div>';
+    }
+    art.innerHTML = html;
+  }
+
+  /* Avatar nell'intestazione: la tua foto del Profilo, altrimenti l'iniziale del nome */
+  function avatar() {
+    var hd = document.querySelector('header'); if (!hd) return;
+    var a = $('hv2Avatar');
+    if (!a) {
+      a = document.createElement('a'); a.id = 'hv2Avatar'; a.className = 'hv2-avatar'; a.href = '#panel-profile'; a.setAttribute('data-route', 'profile'); a.setAttribute('aria-label', 'Profilo');
+      hd.appendChild(a);
+      var load = function () {
+        try {
+          if (typeof getImageFromIDB !== 'function') return;
+          Promise.resolve(getImageFromIDB('profile_face')).then(function (u) {
+            if (u && /^data:image\//.test(u)) { a.dataset.photo = '1'; a.style.backgroundImage = 'url("' + u + '")'; a.textContent = ''; }
+          }).catch(function () {});
+        } catch (e) {}
+      };
+      load(); window.addEventListener('stylista:profile-face', load);
+    }
+    if (!a.dataset.photo) { var n = userName(); setText(a, n ? n.trim().charAt(0).toUpperCase() : '✦'); }
+  }
+
   function compose() {
     try {
       build();
       var p = persona(), name = userName();
-      setText($('hv2Date'), dateLine());
       setText($('hv2Hello'), hello(name));
       setText($('hv2Ask'), ask(p));
       var nr = $('hv2Name'); if (nr) nr.hidden = !!name;
       tiles(p);
       weatherPill();
+      heroUpdate(p);
+      avatar();
       more();
 
       // blocchi decorativi o doppioni che non servono più

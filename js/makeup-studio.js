@@ -495,8 +495,9 @@
         const [nr, ng, nb] = hexRGB(nat), f = pct / 100;
         tr = nr + (r - nr) * f; tg = ng + (g - ng) * f; tb = nb + (b - nb) * f;
       }
-      const lightSwatch = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.45;
-      postTint(c, mask, W, H, tr, tg, tb, lightSwatch ? { pts } : null); return;
+      // La protezione di pelle e viso vale per TUTTE le tinte: la maschera sconfina su fronte, collo e spalle e, senza protezione, quei pixel venivano
+      // ridipinti con il colore atteso (chiazze piatte con bordo netto, viste con «Borgogna» al 20–29%). Prima era attiva solo sulle tinte chiare.
+      postTint(c, mask, W, H, tr, tg, tb, { pts }); return;
     }
     const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255, isLight = lum > 0.45, isVeryLight = lum > 0.62;
     const x = c.getContext('2d');
@@ -2012,5 +2013,5 @@
     if (S.src) selectCat('hair');
     else chooseSource(); // scelta esplicita: fotocamera, galleria o ultima foto
   }, true); // in cattura: il router ferma la propagazione
-  window.StylistaMakeupStudio = { state: S, openPhoto, applyLook, exportPNG };
+  window.StylistaMakeupStudio = { state: S, openPhoto, applyLook, exportPNG, _postTint: postTint }; // _postTint: solo per tests/hair-skin.py
 })();

@@ -1,3 +1,17 @@
+# Stylista 4.22.42
+- Tinte capelli scure (es. «Borgogna» al 20%): sistemate le chiazze chiare e piatte, con bordo netto, su fronte, sotto il mento e sulla spalla. La correzione locale ridipingeva con il «colore atteso» la pelle che la maschera dei capelli scambia per capello. La protezione di pelle e viso, introdotta in 4.22.36–38, era attiva solo sulle tinte chiare: ora vale per tutte.
+- Nuovo test tests/hair-skin.py (scena sintetica: la pelle dentro la maschera resta com'è, i capelli vengono tinti). Non verificato sulla tua foto: l'AI non si può rieseguire qui.
+
+---
+
+# Stylista 4.22.41
+- Home più vicina al riferimento grafico: dopo il saluto c'è il banner «Il look di oggi» con il collage dei pezzi scelti (le foto dei tuoi capi) e due riquadri con i colori del trucco del giorno (rossetto e ombretto della palette consigliata; per il profilo Uomo niente trucco). «Vedi dettagli look» scorre alla scheda «Cosa mi metto oggi?».
+- Saluto compatto: titolo a sinistra, meteo (icona, gradi, cielo) e saluto vocale a destra. Avatar nell'intestazione: la foto del Profilo, altrimenti l'iniziale del nome; tocca per aprire il Profilo.
+- Ordine: saluto → banner → «Prova con l'AI» → «Cosa mi metto oggi?» → riepilogo → «Altro per oggi» → salvati. Palette invariata (nero, oro, crema): il colore del banner si cambia con --hv2-hero-bg in home2.css.
+- Non incluso: foto di modelle o prodotti del mockup (l'app usa le tue foto) e campanella (non c'è un sistema di notifiche).
+
+---
+
 # Stylista 4.22.40
 - Home riordinata in un solo ordine: saluto (data, nome, meteo) → «Il look di oggi» (outfit e occasioni) → «Prova con l'AI» (trucco, capelli, abbigliamento) → riepilogo → «Altro per oggi» → salvati. Scheda e palette invariate (nero, oro, crema, Bodoni); le schede in basso restano 4, senza Shopping.
 - Saluto legato al genere scelto nel Profilo: «Pronta…» (donna), «Pronto…» (uomo), «Cosa indossi oggi?» (non indicato). Se manca il nome lo chiede nel saluto.

@@ -6,7 +6,8 @@ html body #panel-home > .install-invitation:not(#_){order:-50!important}
 html body #panel-home > #hv2Greet:not(#_){order:-40!important}
 html body #panel-home > #homeWeatherBox:not(#_){order:-39!important}
 html body #panel-home > #dailyOutfitCard:not(#_){order:-30!important}
-html body #panel-home > #hv2Try:not(#_){order:-20!important}
+html body #panel-home > #hv2Hero:not(#_){order:-35!important}
+html body #panel-home > #hv2Try:not(#_){order:-32!important}
 html body #panel-home > .ui-stats:not(#_){order:-10!important}
 html body #panel-home > #homeExtrasDrawer:not(#_){order:5!important}
 html body #panel-home > #savedHomeSection:not(#_){order:10!important}
@@ -14,28 +15,46 @@ html body #panel-home > #savedHomeSection:not(#_){order:10!important}
 html body #panel-home > .co-cover:not(#_),
 html body #panel-home > .look-hero:not(#_){display:none!important}
 
-/* saluto */
-#hv2Greet{padding:16px 16px 14px!important}
-.hv2-top{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:30px}
-.hv2-date{margin:0!important;font-size:.66rem!important;letter-spacing:.22em;text-transform:uppercase;color:var(--muted)}
-.hv2-tools{display:inline-flex;gap:6px}
-#hv2Greet .hv2-speak{min-height:36px!important;width:36px;padding:0!important;display:inline-grid;place-items:center;border-radius:50%!important;margin:0}
-#hv2Greet h2.hv2-hello{font:500 1.7rem/1.1 var(--font-display)!important;margin:6px 0 0!important}
-.hv2-ask{margin:4px 0 0!important;color:var(--muted)}
-.hv2-name{margin-top:10px}
+/* saluto: titolo a sinistra, meteo a destra (come nel riferimento) */
+#hv2Greet{padding:14px 16px!important}
+.hv2-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.hv2-hl{min-width:0;flex:1 1 auto}
+#hv2Greet h2.hv2-hello{font:500 1.3rem/1.15 var(--font-display)!important;margin:0!important}
+#hv2Greet h2.hv2-hello::after{display:none!important}
+.hv2-ask{margin:4px 0 0!important;color:var(--muted);font-size:.9rem!important}
+.hv2-tools{display:inline-flex;gap:6px;align-items:center;flex:0 0 auto}
+#hv2Greet .hv2-speak{min-height:34px!important;width:34px;padding:0!important;display:inline-grid;place-items:center;border-radius:50%!important;margin:0}
+.hv2-name{margin-top:10px;width:100%}
 .hv2-name label{display:block;font-size:.8rem;color:var(--muted);margin-bottom:4px}
 .hv2-name span{display:flex;gap:8px}
 .hv2-name input{flex:1;min-width:0;min-height:44px}
 .hv2-name button{min-height:44px;margin:0}
-.hv2-wx{margin-top:12px;min-height:40px;padding:0 14px;display:inline-flex;align-items:center;gap:8px;border:1px solid var(--hair);border-radius:999px;background:transparent;color:var(--text);font-size:.85rem;letter-spacing:.02em;cursor:pointer;width:auto}
-.hv2-wx i{font-style:normal;transition:transform .2s;color:var(--muted)}
-#panel-home.hv2-wx-open .hv2-wx i{transform:rotate(90deg)}
-/* il riquadro meteo completo (previsione, città, aggiorna) si apre dal pulsante; se manca il meteo si mostra da solo per scegliere la città */
+.hv2-wx{min-height:40px;padding:0 12px;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--hair);border-radius:999px;background:transparent;color:var(--text);font-size:.82rem;letter-spacing:.02em;cursor:pointer;width:auto;white-space:nowrap}
+.hv2-wx-ic{display:inline-flex;color:var(--gold-line,#b39a58)}
+.hv2-wx-ic svg{width:18px;height:18px}
 html body #panel-home:not(.hv2-wx-open):not(.hv2-wx-need) > #homeWeatherBox:not(#_){display:none!important}
 
+/* banner «Il look di oggi» */
+#hv2Hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:16px;border-radius:var(--r-box,18px);background:var(--hv2-hero-bg,var(--noir,#0f0c09));border:1px solid var(--gold-line,#b39a58);box-sizing:border-box;max-width:100%;overflow:hidden}
+.hv2-hero-t{margin:0!important;font:500 1.75rem/1.02 var(--font-display)!important;color:#f3e6c4}
+.hv2-hero-t em{font-style:italic;color:#d9b872}
+.hv2-hero-s{margin:8px 0 14px!important;color:#d9cdb5!important;font-size:.85rem!important;line-height:1.35}
+html body #hv2Hero button.hv2-hero-btn:not(#_){min-height:40px;padding:0 14px;border:0!important;border-radius:12px!important;background:#e8d5a3!important;color:#0f0c09!important;font:600 .82rem/1 var(--font-body)!important;letter-spacing:.02em!important;text-transform:none!important;box-shadow:none!important;margin:0}
+.hv2-hero-art{display:flex;gap:6px;align-items:stretch}
+.hv2-col{width:92px;height:122px;display:grid;gap:3px;border-radius:12px;overflow:hidden;background:#efe6d6}
+.hv2-col.n1{grid-template:1fr/1fr}.hv2-col.n2{grid-template:1fr/1fr 1fr}.hv2-col.n3{grid-template:1fr 1fr/1fr 1fr}.hv2-col.n3 span:first-child{grid-row:1/3}.hv2-col.n4{grid-template:1fr 1fr/1fr 1fr}
+.hv2-col span{display:block;min-width:0;min-height:0;overflow:hidden;background:#efe6d6}
+.hv2-col img,.hv2-col i{display:block;width:100%;height:100%;object-fit:cover}
+.hv2-mk{display:flex;flex-direction:column;gap:6px}
+.hv2-mk span{width:58px;height:58px;border-radius:12px;background:#efe6d6;display:grid;place-items:center}
+.hv2-mk svg{width:38px;height:38px}
+@media (max-width:360px){.hv2-col{width:76px;height:104px}.hv2-mk span{width:49px;height:49px}.hv2-hero-t{font-size:1.6rem!important}}
+
+/* avatar in intestazione */
+.hv2-avatar,html body header a.hv2-avatar:not(#_){flex:0 0 auto;width:38px;height:38px;border-radius:50%!important;overflow:hidden;margin-left:8px;display:inline-grid;place-items:center;background:var(--noir,#0f0c09) center/cover no-repeat;color:#e8cf98;border:1.5px solid var(--gold-line,#b39a58);font:500 1rem/1 var(--font-display);text-decoration:none}
+
 /* «Il look di oggi» come blocco principale */
-#dailyOutfitCard{border-top:2px solid var(--gold-line,#b39a58)!important}
-#dailyOutfitCard > h2{font:500 1.4rem/1.15 var(--font-display)!important;margin:0 0 8px!important}
+#dailyOutfitCard > h2{font:500 1.25rem/1.15 var(--font-display)!important;margin:0 0 8px!important}
 
 /* «Prova con l'AI» */
 #hv2Try{padding:16px;border-radius:var(--r-box,18px);background:var(--noir,#0f0c09);color:#e8cf98;border:1px solid var(--gold-line,#b39a58);box-sizing:border-box;max-width:100%}
@@ -49,7 +68,7 @@ html body #panel-home:not(.hv2-wx-open):not(.hv2-wx-need) > #homeWeatherBox:not(
 /* i pulsanti di tutto il sito hanno regole globali forti (sfondo chiaro, maiuscolo): qui si ribadiscono */
 html body #hv2Try button.hv2-tile:not(#_),html body #hv2Try a.hv2-tile:not(#_){background:rgba(255,255,255,.04)!important;color:#e8cf98!important;text-transform:none!important;letter-spacing:.03em!important;font-weight:400!important;box-shadow:none!important;border:1px solid rgba(194,161,95,.45)!important;border-radius:14px!important}
 html body #hv2Try button.hv2-cta:not(#_){background:#e8d5a3!important;color:#0f0c09!important;border:0!important;border-radius:12px!important;box-shadow:none!important;text-transform:none!important;letter-spacing:.04em!important;font-weight:600!important}
-html body #hv2Greet button.hv2-wx:not(#_){background:transparent!important;color:var(--text)!important;box-shadow:none!important;border:1px solid var(--hair)!important;border-radius:999px!important;text-transform:none!important;letter-spacing:.02em!important;font-weight:400!important;min-height:40px!important}
+html body #hv2Greet button.hv2-wx:not(#_){background:transparent!important;color:var(--text)!important;box-shadow:none!important;border:1px solid var(--hair)!important;border-radius:999px!important;text-transform:none!important;letter-spacing:.02em!important;font-weight:400!important;min-height:40px!important;padding:0 12px!important}
 
 /* «Altre opzioni» dentro il look di oggi */
 #hv2More{border-top:1px solid var(--hair);margin-top:10px}
