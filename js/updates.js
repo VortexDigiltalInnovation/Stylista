@@ -1,8 +1,9 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.22.38';
+  const VERSION = '4.22.40';
   const LOG = [
+    { v: '4.22.40', date: '16 dicembre 2026', items: ['Home riordinata: saluto con data, nome e meteo; «Il look di oggi» come blocco principale; «Prova con l\'AI»', 'Saluto al maschile o al femminile secondo il Profilo', 'Le azioni secondarie sono in «Altre opzioni»', 'Anteprima colore dei capi: ora il capo cambia davvero colore'] },
     { v: '4.22.7', date: '13 dicembre 2026', items: ['Capelli: riga «Si applica: taglio · colore %» e intensità della tinta rispettata', 'Tolta la correzione attaccatura che lasciava un blocco sulla fronte'] },
     { v: '4.22.6', date: '13 dicembre 2026', items: ['Tinta capelli: la applica l\'AI, l\'app corregge solo se il colore esce lontano dallo swatch'] },
     { v: '4.22.5', date: '13 dicembre 2026', items: ['Tinta capelli più naturale: niente più chiari bruciati e meno sbavature sulla pelle'] },

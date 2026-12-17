@@ -398,23 +398,8 @@
         if (aiBtn) aiBtn.hidden = false;
         return;
       }
-      const d = imageData.data;
-      const tr = parseInt(color.hex.slice(1, 3), 16);
-      const tg = parseInt(color.hex.slice(3, 5), 16);
-      const tb = parseInt(color.hex.slice(5, 7), 16);
-      for (let i = 0; i < d.length; i += 4) {
-        const a = d[i + 3];
-        if (a < 20) continue;
-        const r = d[i], g = d[i + 1], b = d[i + 2];
-        const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-        if (lum > 248 || lum < 8) continue;
-        // mix più deciso per vedere la differenza
-        const mix = 0.72;
-        const scale = lum / 255;
-        d[i]     = Math.min(255, Math.round(r * (1 - mix) + tr * scale * mix + tr * 0.12));
-        d[i + 1] = Math.min(255, Math.round(g * (1 - mix) + tg * scale * mix + tg * 0.12));
-        d[i + 2] = Math.min(255, Math.round(b * (1 - mix) + tb * scale * mix + tb * 0.12));
-      }
+      if (!window.StylistaRecolor) throw new Error('recolor.js non caricato');
+      window.StylistaRecolor.recolorImageData(imageData, color.hex);
       ctx.putImageData(imageData, 0, 0);
       if (note) {
         note.hidden = false;

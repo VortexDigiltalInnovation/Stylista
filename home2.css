@@ -1,0 +1,68 @@
+/* Stylista 4.22.40 · home: un ordine solo e una sola gerarchia (stessa palette nero-oro-crema, stessi caratteri).
+   Caricato per ultimo. Gli ordini usano !important perché prima li fissavano regole diverse in fashion.css, ux.css, home.css e couture.css. */
+
+/* ordine */
+html body #panel-home > .install-invitation:not(#_){order:-50!important}
+html body #panel-home > #hv2Greet:not(#_){order:-40!important}
+html body #panel-home > #homeWeatherBox:not(#_){order:-39!important}
+html body #panel-home > #dailyOutfitCard:not(#_){order:-30!important}
+html body #panel-home > #hv2Try:not(#_){order:-20!important}
+html body #panel-home > .ui-stats:not(#_){order:-10!important}
+html body #panel-home > #homeExtrasDrawer:not(#_){order:5!important}
+html body #panel-home > #savedHomeSection:not(#_){order:10!important}
+/* spariscono: il banner decorativo (la data è nel saluto) e il vecchio pulsante «Prova capelli e trucco» (resta nel DOM: lo usa «Prova con l'AI») */
+html body #panel-home > .co-cover:not(#_),
+html body #panel-home > .look-hero:not(#_){display:none!important}
+
+/* saluto */
+#hv2Greet{padding:16px 16px 14px!important}
+.hv2-top{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:30px}
+.hv2-date{margin:0!important;font-size:.66rem!important;letter-spacing:.22em;text-transform:uppercase;color:var(--muted)}
+.hv2-tools{display:inline-flex;gap:6px}
+#hv2Greet .hv2-speak{min-height:36px!important;width:36px;padding:0!important;display:inline-grid;place-items:center;border-radius:50%!important;margin:0}
+#hv2Greet h2.hv2-hello{font:500 1.7rem/1.1 var(--font-display)!important;margin:6px 0 0!important}
+.hv2-ask{margin:4px 0 0!important;color:var(--muted)}
+.hv2-name{margin-top:10px}
+.hv2-name label{display:block;font-size:.8rem;color:var(--muted);margin-bottom:4px}
+.hv2-name span{display:flex;gap:8px}
+.hv2-name input{flex:1;min-width:0;min-height:44px}
+.hv2-name button{min-height:44px;margin:0}
+.hv2-wx{margin-top:12px;min-height:40px;padding:0 14px;display:inline-flex;align-items:center;gap:8px;border:1px solid var(--hair);border-radius:999px;background:transparent;color:var(--text);font-size:.85rem;letter-spacing:.02em;cursor:pointer;width:auto}
+.hv2-wx i{font-style:normal;transition:transform .2s;color:var(--muted)}
+#panel-home.hv2-wx-open .hv2-wx i{transform:rotate(90deg)}
+/* il riquadro meteo completo (previsione, città, aggiorna) si apre dal pulsante; se manca il meteo si mostra da solo per scegliere la città */
+html body #panel-home:not(.hv2-wx-open):not(.hv2-wx-need) > #homeWeatherBox:not(#_){display:none!important}
+
+/* «Il look di oggi» come blocco principale */
+#dailyOutfitCard{border-top:2px solid var(--gold-line,#b39a58)!important}
+#dailyOutfitCard > h2{font:500 1.4rem/1.15 var(--font-display)!important;margin:0 0 8px!important}
+
+/* «Prova con l'AI» */
+#hv2Try{padding:16px;border-radius:var(--r-box,18px);background:var(--noir,#0f0c09);color:#e8cf98;border:1px solid var(--gold-line,#b39a58);box-sizing:border-box;max-width:100%}
+#hv2Try h2{font:500 1.3rem/1.2 var(--font-display)!important;color:#f3e6c4!important;margin:0!important}
+.hv2-try-sub{margin:6px 0 14px!important;color:#d9cdb5!important}
+.hv2-tiles{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:8px}
+.hv2-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:84px;padding:10px 6px;margin:0;border:1px solid rgba(194,161,95,.45);border-radius:14px;background:rgba(255,255,255,.04);color:#e8cf98;font:400 .8rem/1.2 var(--font-body);letter-spacing:.03em;text-align:center;text-decoration:none;cursor:pointer}
+.hv2-tile:active{background:rgba(232,207,152,.14)}
+.hv2-cta{margin:12px 0 0;width:100%;min-height:48px;border:0;border-radius:12px;background:#e8d5a3;color:#0f0c09;font:600 .95rem/1 var(--font-body);letter-spacing:.04em;cursor:pointer;box-shadow:none}
+
+/* i pulsanti di tutto il sito hanno regole globali forti (sfondo chiaro, maiuscolo): qui si ribadiscono */
+html body #hv2Try button.hv2-tile:not(#_),html body #hv2Try a.hv2-tile:not(#_){background:rgba(255,255,255,.04)!important;color:#e8cf98!important;text-transform:none!important;letter-spacing:.03em!important;font-weight:400!important;box-shadow:none!important;border:1px solid rgba(194,161,95,.45)!important;border-radius:14px!important}
+html body #hv2Try button.hv2-cta:not(#_){background:#e8d5a3!important;color:#0f0c09!important;border:0!important;border-radius:12px!important;box-shadow:none!important;text-transform:none!important;letter-spacing:.04em!important;font-weight:600!important}
+html body #hv2Greet button.hv2-wx:not(#_){background:transparent!important;color:var(--text)!important;box-shadow:none!important;border:1px solid var(--hair)!important;border-radius:999px!important;text-transform:none!important;letter-spacing:.02em!important;font-weight:400!important;min-height:40px!important}
+
+/* «Altre opzioni» dentro il look di oggi */
+#hv2More{border-top:1px solid var(--hair);margin-top:10px}
+#hv2More>summary{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;font-size:.68rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+#hv2More>summary::-webkit-details-marker{display:none}
+#hv2More>summary::after{content:"+";font-size:1.1rem}
+#hv2More[open]>summary::after{content:"–"}
+.hv2-more-body{display:flex;flex-direction:column;gap:8px;padding-bottom:4px}
+.hv2-more-body>button,.hv2-more-body .memory-ai-box>button{width:100%;min-height:44px;margin:0}
+
+/* riepilogo e drawer */
+html body #panel-home > .ui-stats:not(#_){padding:2px 4px}
+#homeExtrasBody .memory-morning{margin-bottom:8px}
+#homeExtrasBody .memory-morning .morning-eyebrow,
+#homeExtrasBody .memory-morning .morning-actions,
+#homeExtrasBody .memory-morning .morning-top-actions .hv2-speak{display:none}

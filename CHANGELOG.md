@@ -1,3 +1,22 @@
+# Stylista 4.22.40
+- Home riordinata in un solo ordine: saluto (data, nome, meteo) → «Il look di oggi» (outfit e occasioni) → «Prova con l'AI» (trucco, capelli, abbigliamento) → riepilogo → «Altro per oggi» → salvati. Scheda e palette invariate (nero, oro, crema, Bodoni); le schede in basso restano 4, senza Shopping.
+- Saluto legato al genere scelto nel Profilo: «Pronta…» (donna), «Pronto…» (uomo), «Cosa indossi oggi?» (non indicato). Se manca il nome lo chiede nel saluto.
+- Il meteo diventa un pulsante nel saluto («4° · Sereno»): tocca per aprire previsione, città e aggiornamento. Se il meteo manca si apre da solo per scegliere la città.
+- Tolti i doppioni: il banner decorativo «Il look di oggi» e la frase del mattino (ripeteva saluto e outfit; ora sta in «Altro per oggi», con la barra memoria che prima restava come riquadro vuoto).
+- «Prova con l'AI» sostituisce «Prova capelli e trucco»; per il profilo Uomo mostra «Capelli e barba» e «Abbigliamento» (niente trucco).
+- Sotto «Rigenera» e «Salva» restano solo le azioni di ogni giorno; «Altre idee», «Chiedi allo Stylista», «Approfondisci con AI», «Descrivi l'occasione» e le opzioni avanzate sono in «Altre opzioni».
+- Offline: js/experience.js mancava dall'elenco della cache dell'app (lo segnalava tests/update.py).
+- Nuovi file: js/home-v2.js, home2.css. La logica che genera outfit, meteo e memoria non è cambiata.
+
+---
+
+# Stylista 4.22.39
+- «E se fosse…» (anteprima colore del capo): ora il capo cambia davvero colore. Prima il colore scelto veniva mescolato a quello vecchio e scalato per la luminosità, quindi un beige diventava solo più scuro e grigiastro (beige→navy: ΔE 22 dal navy), e si ricolorava anche lo sfondo.
+- Nuovo js/recolor.js: riconosce lo sfondo dai bordi della foto e lo lascia com'è; sul capo lavora in Lab, mantiene luci, ombre e pieghe e sostituisce tinta e saturazione con quelle del colore scelto (test: tests/recolor.mjs).
+- Limite noto: con sfondi molto sfumati o capi dello stesso colore dello sfondo la maschera può sbagliare; l'anteprima resta indicativa. Il consiglio AI dipende dai servizi esterni (Gemini sovraccarico, GROQ_API_KEY non impostata sul proxy): non è cambiato.
+
+---
+
 # Stylista 4.22.38
 - Tinte chiare: sistemato il blocco piatto color pelle a sinistra del collo, sotto il mento, con bordo verticale netto. Era la pelle laterale del collo, in ombra, che rientrava nella maschera dei capelli ed era tinta come se fosse capello. Ora sotto il mento si usa come riferimento la pelle vera del collo e del petto, con una soglia più severa (i capelli dorati distano 85–135 dalla pelle, il blocco circa 55).
 
