@@ -885,6 +885,14 @@
           if (notes) localProfile.summary += ' Note: ' + notes + '.';
           state.profile = localProfile;
           localStorage.setItem(LS_KEYS.PROFILE, JSON.stringify(localProfile));
+          // salva la foto viso per «Prova capelli e trucco» (homepage + studio)
+          try {
+            if (dataUrl && typeof saveImageToIDB === 'function') {
+              await saveImageToIDB('profile_face', dataUrl);
+              try { localStorage.setItem('stylista-face-photo', dataUrl); } catch (e2) {}
+              window.dispatchEvent(new Event('stylista:profile-face'));
+            }
+          } catch (eFace) { console.warn('foto profilo non salvata in archivio locale', eFace); }
           renderProfile();
           const bodyLabel = bodyFromUser
             ? bodyFromUser + ' (scelta da te)'
@@ -969,6 +977,14 @@ Restituisci JSON con:
           profileData.summary = sanitizeSummary(profileData.summary, profileData.gender || per); }
         state.profile = profileData;
         localStorage.setItem(LS_KEYS.PROFILE, JSON.stringify(profileData));
+        // salva la foto viso per «Prova capelli e trucco» (homepage + studio)
+        try {
+          if (dataUrl && typeof saveImageToIDB === 'function') {
+            await saveImageToIDB('profile_face', dataUrl);
+            try { localStorage.setItem('stylista-face-photo', dataUrl); } catch (e2) {}
+            window.dispatchEvent(new Event('stylista:profile-face'));
+          }
+        } catch (eFace) { console.warn('foto profilo non salvata in archivio locale', eFace); }
         renderProfile();
         setStatus(statusEl, 'Profilo aggiornato. Ora i look useranno silhouette, fit e armocromia.', 'ok');
         try { const ed = document.getElementById('profileEditor'); if (ed) ed.open = false; window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) {}

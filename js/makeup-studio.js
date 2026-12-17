@@ -1772,18 +1772,30 @@
     $('mkFileInput').addEventListener('change', e => { openPhoto(e.target.files && e.target.files[0]); e.target.value = ''; });
     $('mkCamInput').addEventListener('change', e => { openPhoto(e.target.files && e.target.files[0]); e.target.value = ''; });
     $('mkChangeInput').addEventListener('change', e => { openPhoto(e.target.files && e.target.files[0]); e.target.value = ''; });
-    // Foto del profilo (salvata sul dispositivo dall'avvio guidato): un tocco per usarla
+    // Foto del profilo (IndexedDB / localStorage): un solo pulsante, stessa logica della homepage
     (function () {
       const add = async () => {
         try {
-          const A = window.StylistaAPI, box = $('mkFileInput') && $('mkFileInput').closest('.mk-empty-actions'); if (!A || !A.getImageFromIDB || !box || box.querySelector('.mk-use-profile')) return;
-          const d = await A.getImageFromIDB('profile_face'); if (!d) return;
-          const b = document.createElement('button'); b.type = 'button'; b.className = 'secondary mk-file mk-use-profile'; b.textContent = 'Usa la foto del profilo';
-          b.addEventListener('click', async () => { const bl = await (await fetch(d)).blob(); openPhoto(new File([bl], 'profilo.jpg', { type: bl.type || 'image/jpeg' })); });
+          const box = $('mkFileInput') && $('mkFileInput').closest('.mk-empty-actions');
+          if (!box) return;
+          let b = box.querySelector('.mk-use-profile');
+          const ok = await hasProfilePhoto();
+          if (!ok) {
+            if (b) b.remove();
+            return;
+          }
+          if (b) return; // già presente
+          b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'secondary mk-file mk-use-profile';
+          b.textContent = 'Usa la foto del profilo';
+          b.addEventListener('click', () => openProfilePhoto());
           box.appendChild(b);
-        } catch (e) { }
+        } catch (e) { /* ok */ }
       };
-      setTimeout(add, 1500); window.addEventListener('stylista:profile-face', add);
+      setTimeout(add, 400);
+      window.addEventListener('stylista:profile-face', add);
+      document.addEventListener('wardrobe:navigate', () => setTimeout(add, 200));
     })();
     $('mkBack').addEventListener('click', () => requestClose(false));
     window.addEventListener('popstate', () => { const ed = $('mkEditor'); if (ed && !ed.hidden) { S._edHist = false; requestClose(true); } });
@@ -1954,38 +1966,63 @@
   document.addEventListener('wardrobe:navigate', build);
   document.addEventListener('wardrobe:navigate', syncPersona);
   window.addEventListener('stylista:persona', syncPersona);
-  /* foto viso del profilo: resta solo su questo dispositivo, e solo con la casella attiva */
+  /* foto viso del profilo: priorità IndexedDB (profile_face) → localStorage → file input Profilo */
   const FACE_KEY = 'stylista-face-photo';
-  const savedFace = () => { try { return localStorage.getItem(FACE_KEY); } catch (e) { return null; } };
+  const savedFaceLS = () => { try { return localStorage.getItem(FACE_KEY); } catch (e) { return null; } };
   const pickedFace = () => { const i = document.getElementById('profileFaceInput'); return i && i.files && i.files[0]; };
-  const hasProfilePhoto = () => !!(savedFace() || pickedFace());
+  async function getProfileFaceDataUrl() {
+    // 1) IndexedDB (onboarding / salvataggio profilo)
+    try {
+      const A = window.StylistaAPI;
+      if (A && A.getImageFromIDB) {
+        const d = await A.getImageFromIDB('profile_face');
+        if (d) return d;
+      }
+    } catch (e) { /* ok */ }
+    // 2) localStorage (casella «Conserva questa foto…»)
+    const ls = savedFaceLS();
+    if (ls) return ls;
+    return null;
+  }
+  async function hasProfilePhoto() {
+    if (pickedFace()) return true;
+    return !!(await getProfileFaceDataUrl());
+  }
   async function openProfilePhoto() {
-    const data = savedFace();
-    const file = pickedFace() || (data && new File([await (await fetch(data)).blob()], 'profilo.jpg', { type: 'image/jpeg' }));
-    if (file) {
-      openPhoto(file);
-    } else {
-      toast('Nessuna foto del volto nel profilo. Caricala dalla sezione Profilo e attiva «Mantieni foto sul dispositivo».');
+    try {
+      const file = pickedFace();
+      if (file) { openPhoto(file); return; }
+      const data = await getProfileFaceDataUrl();
+      if (data) {
+        const bl = await (await fetch(data)).blob();
+        openPhoto(new File([bl], 'profilo.jpg', { type: bl.type || 'image/jpeg' }));
+        return;
+      }
+      toast('Nessuna foto del volto nel profilo. Caricala dalla sezione Profilo (e attiva «Conserva questa foto su questo dispositivo»).');
+    } catch (e) {
+      console.warn('openProfilePhoto', e);
+      toast('Non riesco a caricare la foto del profilo.');
     }
   }
   async function keepFace() {
     const box = document.getElementById('keepFacePhoto'), file = pickedFace();
     try {
-      if (box && !box.checked) { localStorage.removeItem(FACE_KEY); }
-      else if (file) { const c = await fileToCanvas(file, 1280); localStorage.setItem(FACE_KEY, c.toDataURL('image/jpeg', 0.86)); }
+      if (box && !box.checked) {
+        localStorage.removeItem(FACE_KEY);
+      } else if (file) {
+        const c = await fileToCanvas(file, 1280);
+        const url = c.toDataURL('image/jpeg', 0.86);
+        localStorage.setItem(FACE_KEY, url);
+        // tieni allineato anche IndexedDB così il pulsante esistente e la homepage la trovano
+        try {
+          const A = window.StylistaAPI;
+          if (A && A.saveImageToIDB) await A.saveImageToIDB('profile_face', url);
+          window.dispatchEvent(new Event('stylista:profile-face'));
+        } catch (e2) { /* ok */ }
+      }
     } catch (e) { console.warn('foto profilo non conservata', e); }
-    syncProfileButton();
-  }
-  function syncProfileButton() {
-    const host = document.querySelector('#mkEmpty .mk-empty-actions'); if (!host) return;
-    let b = $('mkProfileBtn');
-    if (!b) { b = document.createElement('button'); b.type = 'button'; b.id = 'mkProfileBtn'; b.className = 'secondary'; b.textContent = 'Usa la foto del profilo'; b.addEventListener('click', openProfilePhoto); host.appendChild(b); }
-    // sempre visibile: se non c'è foto, il click avvisa
-    b.hidden = false;
   }
   document.addEventListener('change', e => { if (e.target && (e.target.id === 'profileFaceInput' || e.target.id === 'keepFacePhoto')) keepFace(); });
-  document.addEventListener('wardrobe:navigate', syncProfileButton);
-  syncProfileButton();
   function chooseSource() {
     let d = $('mkSource');
     if (!d) {
@@ -2007,8 +2044,12 @@
       });
     }
     d.querySelector('[data-src="last"]').hidden = !S.lastFile;
-    // Mostra sempre l'opzione profilo: se non c'è foto, openProfilePhoto avvisa
-    d.querySelector('[data-src="profile"]').hidden = false;
+    // mostra «Usa la foto del profilo» solo se esiste davvero una foto (IDB / localStorage / input)
+    const profBtn = d.querySelector('[data-src="profile"]');
+    if (profBtn) {
+      profBtn.hidden = true;
+      hasProfilePhoto().then(ok => { profBtn.hidden = !ok; });
+    }
     if (!d.open) d.showModal();
   }
   // pulsante «Look»: editor sui capelli con la foto della sessione, altrimenti fotocamera
