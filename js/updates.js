@@ -1,10 +1,11 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.22.44';
+  const VERSION = '4.22.45';
   const LOG = [
-    { v: '4.22.44', date: '18 dicembre 2026', items: ['Tinta capelli: il biondo non diventa più rosa/salmone (colore finale calcolato e dato all’AI, correzione locale anche sulle ciocche laterali)', 'Occhiali con foto: via i riflessi sotto le lenti, lenti leggermente trasparenti per integrarsi col viso'] },
-    { v: '4.22.44', date: '17 dicembre 2026', items: ['Tinta capelli scura: niente più chiazze chiare su fronte, collo e spalle'] },
+    { v: '4.22.45', date: '18 dicembre 2026', items: ['Occhiali con foto: alla scansione si tolgono cerniere e stanghette che sporgono, riflessi sotto le lenti e stanghette viste in trasparenza; la montatura viene ricentrata'] },
+    { v: '4.22.45', date: '18 dicembre 2026', items: ['Tinta capelli: il biondo non diventa più rosa/salmone (colore finale calcolato e dato all’AI, correzione locale anche sulle ciocche laterali)', 'Occhiali con foto: via i riflessi sotto le lenti, lenti leggermente trasparenti per integrarsi col viso'] },
+    { v: '4.22.45', date: '17 dicembre 2026', items: ['Tinta capelli scura: niente più chiazze chiare su fronte, collo e spalle'] },
     { v: '4.22.41', date: '17 dicembre 2026', items: ['Home: banner «Il look di oggi» con i pezzi scelti e i colori del trucco', 'Avatar del Profilo in alto, saluto più compatto con il meteo a destra'] },
     { v: '4.22.40', date: '16 dicembre 2026', items: ['Home riordinata: saluto con data, nome e meteo; «Il look di oggi» come blocco principale; «Prova con l\'AI»', 'Saluto al maschile o al femminile secondo il Profilo', 'Le azioni secondarie sono in «Altre opzioni»', 'Anteprima colore dei capi: ora il capo cambia davvero colore'] },
     { v: '4.22.7', date: '13 dicembre 2026', items: ['Capelli: riga «Si applica: taglio · colore %» e intensità della tinta rispettata', 'Tolta la correzione attaccatura che lasciava un blocco sulla fronte'] },

@@ -406,7 +406,7 @@
     // padding 2px per non tagliare il bordo feathered
     x0 = Math.max(0, x0 - 2); y0 = Math.max(0, y0 - 2); x1 = Math.min(w - 1, x1 + 2); y1 = Math.min(h - 1, y1 + 2);
     var cw = x1 - x0 + 1, ch = y1 - y0 + 1; if (cw < w * .06 || ch < h * .025) return null;
-    var o2 = document.createElement('canvas'); o2.width = cw; o2.height = ch; o2.getContext('2d').drawImage(c, x0, y0, cw, ch, 0, 0, cw, ch); try { cleanLensArms(o2); } catch (eC) { } try { cleanProductPhoto(o2); } catch (eD) { } return o2;
+    var o2 = document.createElement('canvas'); o2.width = cw; o2.height = ch; o2.getContext('2d').drawImage(c, x0, y0, cw, ch, 0, 0, cw, ch); try { cleanLensArms(o2); } catch (eC) { } try { cleanProductPhoto(o2); o2 = trimCanvas(o2); } catch (eD) { } return o2;
   }
 
   /* Foto prodotto: le stanghette si vedono in trasparenza dietro le lenti. Le riconosco (tratti scuri sottili, circondati da lente su entrambi i lati)
@@ -453,39 +453,109 @@
     return dd;
   }
   function boxGrow(src, w, h, r) { return morph(src, w, h, r, false); }
+  // erosione/dilatazione a finestra in cui il fuori-immagine non conta (la sagoma tocca i bordi del ritaglio: con morph() verrebbe mangiata)
+  function morphEdge(src, w, h, r, isMin) {
+    var tmp = new Uint8Array(w * h), out = new Uint8Array(w * h), x, y, k, v, q;
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) { v = isMin ? 1 : 0; for (k = -r; k <= r; k++) { var xx = x + k; if (xx < 0 || xx >= w) continue; q = src[y * w + xx]; if (isMin ? !q : q) { v = isMin ? 0 : 1; break; } } tmp[y * w + x] = v; }
+    for (x = 0; x < w; x++) for (y = 0; y < h; y++) { v = isMin ? 1 : 0; for (k = -r; k <= r; k++) { var yy = y + k; if (yy < 0 || yy >= h) continue; q = tmp[yy * w + x]; if (isMin ? !q : q) { v = isMin ? 0 : 1; break; } } out[y * w + x] = v; }
+    return out;
+  }
   function cleanProductPhoto(cv) {
     var w = cv.width, h = cv.height, n = w * h; if (n > 2200000 || w < 40 || h < 20) return;
     var cx = cv.getContext('2d', { willReadFrequently: true }), im = cx.getImageData(0, 0, w, h), d = im.data, i, x, y;
-    var op = new Uint8Array(n), lum = new Uint8Array(n), dark = new Uint8Array(n), nDark = 0, nOp = 0;
-    for (i = 0; i < n; i++) {
-      var a = d[i * 4 + 3]; if (a < 200) continue; op[i] = 1; nOp++;
-      var l = Math.round(.299 * d[i * 4] + .587 * d[i * 4 + 1] + .114 * d[i * 4 + 2]); lum[i] = l; if (l < 105) { dark[i] = 1; nDark++; }
-    }
-    if (nOp < n * .08 || nDark < nOp * .05) return;                       // niente montatura scura riconoscibile: non si tocca nulla (lenti trasparenti, montature chiare)
+    var lumOf = function (k) { return Math.round(.299 * d[k * 4] + .587 * d[k * 4 + 1] + .114 * d[k * 4 + 2]); };
+    var S = new Uint8Array(n), nS = 0;
+    for (i = 0; i < n; i++) if (d[i * 4 + 3] > 40) { S[i] = 1; nS++; }
+    if (nS < n * .08) return;
 
-    /* 1) riflessi della foto: pixel chiari e neutri fuori dall'area racchiusa dalla montatura scura (lenti comprese) */
+    /* 1) sporgenze sottili (cerniere e stanghette che salgono sopra o escono di lato): apertura della sagoma. Il ponte, orizzontale e lungo, si salva con
+       una seconda apertura orizzontale. Se l'apertura toglie troppo (montature sottili o senza lente) non si tocca nulla. */
+    // si riempiono prima i buchi della sagoma (lenti già rese trasparenti dal ritaglio): senza, il bordo inferiore da solo sembrerebbe una sporgenza sottile
+    var Sf = new Uint8Array(S), hr = new Uint8Array(n), hs = [], hp = function (j) { if (!hr[j] && !S[j]) { hr[j] = 1; hs.push(j); } }, nSf = 0;
+    for (x = 0; x < w; x++) { hp(x); hp((h - 1) * w + x); } for (y = 0; y < h; y++) { hp(y * w); hp(y * w + w - 1); }
+    while (hs.length) { var hq = hs.pop(), hx = hq % w; if (hx > 0) hp(hq - 1); if (hx < w - 1) hp(hq + 1); if (hq >= w) hp(hq - w); if (hq < n - w) hp(hq + w); }
+    for (i = 0; i < n; i++) { if (!S[i] && !hr[i]) Sf[i] = 1; if (Sf[i]) nSf++; }
+    var r1 = Math.max(3, Math.round(w * .035)), O1 = morphEdge(morphEdge(Sf, w, h, r1, true), w, h, r1, false), O = new Uint8Array(n), nO = 0, L = Math.round(w * .1);
+    for (y = 0; y < h; y++) { x = 0; while (x < w) { if (!Sf[y * w + x]) { x++; continue; } var x0 = x; while (x < w && Sf[y * w + x]) x++; if (x - x0 >= L) for (var q = x0; q < x; q++) O[y * w + q] = 1; } }
+    for (i = 0; i < n; i++) { if (O1[i]) O[i] = 1; if (O[i]) nO++; }
+    if (nO >= nSf * .85) {
+      var Od = boxGrow(O, w, h, 2);
+      for (i = 0; i < n; i++) if (S[i] && !Od[i]) { d[i * 4 + 3] = 0; S[i] = 0; }
+    }
+    var op = new Uint8Array(n), lum = new Uint8Array(n), dark = new Uint8Array(n), nDark = 0, nOp = 0;
+    for (i = 0; i < n; i++) { if (d[i * 4 + 3] < 200) continue; op[i] = 1; nOp++; lum[i] = lumOf(i); if (lum[i] < 105) { dark[i] = 1; nDark++; } }
+    if (nOp < n * .08 || nDark < nOp * .05) { cx.putImageData(im, 0, 0); return; }
+
+    /* 2) riflessi della foto: tutto ciò che è chiaro fuori dall'area racchiusa dalla montatura scura (anche semitrasparente) */
     var Fm = boxGrow(dark, w, h, 3), reach = new Uint8Array(n), st = [];
     var push = function (j) { if (!reach[j] && !Fm[j]) { reach[j] = 1; st.push(j); } };
     for (x = 0; x < w; x++) { push(x); push((h - 1) * w + x); } for (y = 0; y < h; y++) { push(y * w); push(y * w + w - 1); }
     while (st.length) { var p = st.pop(), px = p % w; if (px > 0) push(p - 1); if (px < w - 1) push(p + 1); if (p >= w) push(p - w); if (p < n - w) push(p + w); }
     for (i = 0; i < n; i++) {
-      if (!reach[i] || !op[i]) continue;
-      var rr = d[i * 4], gg = d[i * 4 + 1], bb = d[i * 4 + 2], sat = Math.max(rr, gg, bb) - Math.min(rr, gg, bb);
-      if (lum[i] > 105 && sat < 45) { d[i * 4 + 3] = 0; op[i] = 0; }
+      if (!reach[i] || d[i * 4 + 3] === 0) continue;
+      if (d[i * 4 + 3] < 200 || lumOf(i) > 105) { d[i * 4 + 3] = 0; op[i] = 0; }
     }
-    for (i = 0; i < n; i++) if (d[i * 4 + 3] < 200 && op[i]) op[i] = 0;
 
-    var dd = edgeDist(op, w, h), M = w * .075;
+    /* 3) stanghette viste attraverso le lenti: su ogni riga, un tratto scuro stretto con la lente più chiara da entrambi i lati.
+       Si ignorano il bordo (vicino al contorno) e la fascia centrale (ponte e bordi interni). Il tratto si ridipinge con i colori ai suoi lati. */
+    var dd = edgeDist(op, w, h), ddS = edgeDist(Sf, w, h), hist = new Uint32Array(Math.ceil(h / 2) + 2), nl = 0;
+    for (i = 0; i < n; i++) if (op[i] && lum[i] >= 105) { hist[Math.min(hist.length - 1, dd[i] | 0)]++; nl++; }
+    var M = w * .04; if (nl > nOp * .02) { var acc = 0; for (var hb = 0; hb < hist.length; hb++) { acc += hist[hb]; if (acc >= nl * .05) { M = hb; break; } } }
+    M = Math.max(w * .02, Math.min(w * .09, M));
+    var band = w * .18, cxm = w / 2, maxRun = Math.round(w * .12), T = new Uint8Array(n), nT = 0;
+    for (y = 0; y < h; y++) {
+      var cntH = new Uint16Array(256), tot = 0;
+      for (x = 0; x < w; x++) { i = y * w + x; if (op[i] && ddS[i] > M && Math.abs(x - cxm) > band) { cntH[lum[i]]++; tot++; } }
+      var med = 200;
+      if (tot >= w * .05) { var half = 0; for (var lv = 0; lv < 256; lv++) { half += cntH[lv]; if (half >= tot / 2) { med = lv; break; } } }
+      if (med < 90) continue;
+      // dentro la sagoma piena e lontano dal bordo; fuori dalla fascia centrale
+      var inside = function (xx) { if (xx < 0 || xx >= w) return false; var j = y * w + xx; return Sf[j] && ddS[j] > M && Math.abs(xx - cxm) > band; };
+      var light = function (xx) { var j = y * w + xx; return !op[j] || lum[j] >= med - 25; };
+      x = 0;
+      while (x < w) {
+        i = y * w + x;
+        if (!(inside(x) && op[i] && lum[i] < med - 35)) { x++; continue; }
+        var r0 = x; while (x < w && inside(x) && op[y * w + x] && lum[y * w + x] < med - 35) x++;
+        var r1x = x - 1, g = 4;
+        if (r1x - r0 + 1 <= maxRun && inside(r0 - g) && inside(r1x + g) && light(r0 - g) && light(r1x + g)) { for (var q2 = r0; q2 <= r1x; q2++) { T[y * w + q2] = 1; nT++; } }
+      }
+    }
+    if (nT >= 20) {
+      var T2 = boxGrow(T, w, h, 2), orig = new Uint8ClampedArray(d);
+      var side = function (xx, yy) { if (xx < 0 || xx >= w) return null; var j = yy * w + xx; return op[j] && !T2[j] && ddS[j] > M ? [orig[j * 4], orig[j * 4 + 1], orig[j * 4 + 2]] : null; };
+      for (y = 0; y < h; y++) {
+        x = 0;
+        while (x < w) {
+          if (!T2[y * w + x] || !op[y * w + x]) { x++; continue; }
+          var xa = x; while (x < w && T2[y * w + x]) x++; var xb = x - 1;
+          if (xb - xa + 1 > w * .16) continue;
+          var Lc = side(xa - 3, y), Rc = side(xb + 3, y);
+          for (var q3 = xa; q3 <= xb; q3++) {
+            var o = (y * w + q3) * 4; if (!op[y * w + q3]) continue;
+            if (!Lc && !Rc) { d[o + 3] = 0; op[y * w + q3] = 0; continue; }          // niente lente intorno (zona già svuotata): la stanghetta sparisce
+            var t = xb > xa ? (q3 - xa) / (xb - xa) : .5; for (var ch = 0; ch < 3; ch++) d[o + ch] = Math.round(Lc && Rc ? Lc[ch] + (Rc[ch] - Lc[ch]) * t : (Lc || Rc)[ch]);
+          }
+        }
+      }
+    }
 
-    /* 3) lenti appena trasparenti: i toni chiari lasciano vedere occhi e pelle, il nero della montatura resta pieno */
+    /* 4) lenti appena trasparenti: i toni chiari lasciano vedere occhi e pelle, il nero della montatura resta pieno */
+    var M4 = w * .075;
     for (i = 0; i < n; i++) {
       if (!op[i]) continue;
-      var wgt = Math.max(0, Math.min(1, (dd[i] - M * .6) / (M * .4)));
-      if (!wgt) continue;
+      var wgt = Math.max(0, Math.min(1, (dd[i] - M4 * .6) / (M4 * .4))); if (!wgt) continue;
       var l2 = .299 * d[i * 4] + .587 * d[i * 4 + 1] + .114 * d[i * 4 + 2], lt = Math.max(0, Math.min(1, (l2 - 40) / 140));
       d[i * 4 + 3] = Math.round(d[i * 4 + 3] * (1 - wgt * .34 * lt));
     }
     cx.putImageData(im, 0, 0);
+  }
+  // ritaglia di nuovo ai pixel visibili: tolte le sporgenze, il centro della montatura deve coincidere con il centro tra le pupille
+  function trimCanvas(cv) {
+    var w = cv.width, h = cv.height, d = cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data, x0 = w, x1 = -1, y0 = h, y1 = -1;
+    for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 < 0 || (x0 === 0 && y0 === 0 && x1 === w - 1 && y1 === h - 1)) return cv;
+    var o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1; o.getContext('2d').drawImage(cv, x0, y0, o.width, o.height, 0, 0, o.width, o.height); return o;
   }
   function build(m) { return loadImg(m.src).then(function (img) { var sc = document.createElement('canvas'); sc.width = img.naturalWidth; sc.height = img.naturalHeight; sc.getContext('2d').drawImage(img, 0, 0); SRC[m.id] = sc; var k = keyOut(sc, m.tol, m.cut); CACHE[m.id] = k ? { c: k } : null; }); }
   function ready() { if (!readyP) readyP = dbDo('readonly', function (st) { return st.getAll(); }).then(function (all) { MODELS = (all || []).sort(function (a, b) { return a.t - b.t; }); return Promise.all(MODELS.map(build)); }).then(function () { fire(); }, function () { }); return readyP; }
