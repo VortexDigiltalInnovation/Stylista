@@ -406,7 +406,7 @@
     // padding 2px per non tagliare il bordo feathered
     x0 = Math.max(0, x0 - 2); y0 = Math.max(0, y0 - 2); x1 = Math.min(w - 1, x1 + 2); y1 = Math.min(h - 1, y1 + 2);
     var cw = x1 - x0 + 1, ch = y1 - y0 + 1; if (cw < w * .06 || ch < h * .025) return null;
-    var o2 = document.createElement('canvas'); o2.width = cw; o2.height = ch; o2.getContext('2d').drawImage(c, x0, y0, cw, ch, 0, 0, cw, ch); try { cleanLensArms(o2); } catch (eC) { } return o2;
+    var o2 = document.createElement('canvas'); o2.width = cw; o2.height = ch; o2.getContext('2d').drawImage(c, x0, y0, cw, ch, 0, 0, cw, ch); try { cleanLensArms(o2); } catch (eC) { } try { cleanProductPhoto(o2); } catch (eD) { } return o2;
   }
 
   /* Foto prodotto: le stanghette si vedono in trasparenza dietro le lenti. Le riconosco (tratti scuri sottili, circondati da lente su entrambi i lati)
@@ -421,7 +421,7 @@
     var w = cv.width, h = cv.height, n = w * h; if (n > 2200000) return;
     var cx = cv.getContext('2d', { willReadFrequently: true }), im = cx.getImageData(0, 0, w, h), d = im.data, i;
     var r = Math.max(2, Math.round(w * .012)), dark = new Uint8Array(n), lens = new Uint8Array(n);
-    for (i = 0; i < n; i++) { var a = d[i * 4 + 3]; if (a < 150) continue; var l = .299 * d[i * 4] + .587 * d[i * 4 + 1] + .114 * d[i * 4 + 2]; if (l < 48) dark[i] = 1; else if (a > 200) lens[i] = 1; }
+    for (i = 0; i < n; i++) { var a = d[i * 4 + 3]; if (a < 150) continue; var l = .299 * d[i * 4] + .587 * d[i * 4 + 1] + .114 * d[i * 4 + 2]; if (l < 78) dark[i] = 1; else if (a > 200) lens[i] = 1; }
     var opened = morph(morph(dark, w, h, r, true), w, h, r, false), T = new Uint8Array(n), D = 2 * r + 2, cnt = 0, x, y;
     var L = function (xx, yy) { return xx >= 0 && yy >= 0 && xx < w && yy < h && lens[yy * w + xx]; };
     for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
@@ -439,6 +439,53 @@
       if (c > 4) { out[i * 4] = sr / c; out[i * 4 + 1] = sg / c; out[i * 4 + 2] = sb / c; }
     }
     im.data.set(out); cx.putImageData(im, 0, 0);
+  }
+
+  /* Pulizia foto prodotto (4.22.44): fuori dalla montatura restano i riflessi della foto (archi chiari sotto le lenti): si tolgono, e le lenti diventano appena trasparenti, così la montatura
+     si fonde con il viso invece di sembrare un adesivo. */
+  function edgeDist(op, w, h) {
+    var n = w * h, dd = new Float32Array(n), i, x, y, v, INF = 1e6, R2 = 1.4142;
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) { i = y * w + x; dd[i] = op[i] ? Math.min(x + 1, y + 1, w - x, h - y) : 0; }
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) { i = y * w + x; if (!dd[i]) continue; v = dd[i];
+      if (x > 0) v = Math.min(v, dd[i - 1] + 1); if (y > 0) { v = Math.min(v, dd[i - w] + 1); if (x > 0) v = Math.min(v, dd[i - w - 1] + R2); if (x < w - 1) v = Math.min(v, dd[i - w + 1] + R2); } dd[i] = v; }
+    for (y = h - 1; y >= 0; y--) for (x = w - 1; x >= 0; x--) { i = y * w + x; if (!dd[i]) continue; v = dd[i];
+      if (x < w - 1) v = Math.min(v, dd[i + 1] + 1); if (y < h - 1) { v = Math.min(v, dd[i + w] + 1); if (x < w - 1) v = Math.min(v, dd[i + w + 1] + R2); if (x > 0) v = Math.min(v, dd[i + w - 1] + R2); } dd[i] = v; }
+    return dd;
+  }
+  function boxGrow(src, w, h, r) { return morph(src, w, h, r, false); }
+  function cleanProductPhoto(cv) {
+    var w = cv.width, h = cv.height, n = w * h; if (n > 2200000 || w < 40 || h < 20) return;
+    var cx = cv.getContext('2d', { willReadFrequently: true }), im = cx.getImageData(0, 0, w, h), d = im.data, i, x, y;
+    var op = new Uint8Array(n), lum = new Uint8Array(n), dark = new Uint8Array(n), nDark = 0, nOp = 0;
+    for (i = 0; i < n; i++) {
+      var a = d[i * 4 + 3]; if (a < 200) continue; op[i] = 1; nOp++;
+      var l = Math.round(.299 * d[i * 4] + .587 * d[i * 4 + 1] + .114 * d[i * 4 + 2]); lum[i] = l; if (l < 105) { dark[i] = 1; nDark++; }
+    }
+    if (nOp < n * .08 || nDark < nOp * .05) return;                       // niente montatura scura riconoscibile: non si tocca nulla (lenti trasparenti, montature chiare)
+
+    /* 1) riflessi della foto: pixel chiari e neutri fuori dall'area racchiusa dalla montatura scura (lenti comprese) */
+    var Fm = boxGrow(dark, w, h, 3), reach = new Uint8Array(n), st = [];
+    var push = function (j) { if (!reach[j] && !Fm[j]) { reach[j] = 1; st.push(j); } };
+    for (x = 0; x < w; x++) { push(x); push((h - 1) * w + x); } for (y = 0; y < h; y++) { push(y * w); push(y * w + w - 1); }
+    while (st.length) { var p = st.pop(), px = p % w; if (px > 0) push(p - 1); if (px < w - 1) push(p + 1); if (p >= w) push(p - w); if (p < n - w) push(p + w); }
+    for (i = 0; i < n; i++) {
+      if (!reach[i] || !op[i]) continue;
+      var rr = d[i * 4], gg = d[i * 4 + 1], bb = d[i * 4 + 2], sat = Math.max(rr, gg, bb) - Math.min(rr, gg, bb);
+      if (lum[i] > 105 && sat < 45) { d[i * 4 + 3] = 0; op[i] = 0; }
+    }
+    for (i = 0; i < n; i++) if (d[i * 4 + 3] < 200 && op[i]) op[i] = 0;
+
+    var dd = edgeDist(op, w, h), M = w * .075;
+
+    /* 3) lenti appena trasparenti: i toni chiari lasciano vedere occhi e pelle, il nero della montatura resta pieno */
+    for (i = 0; i < n; i++) {
+      if (!op[i]) continue;
+      var wgt = Math.max(0, Math.min(1, (dd[i] - M * .6) / (M * .4)));
+      if (!wgt) continue;
+      var l2 = .299 * d[i * 4] + .587 * d[i * 4 + 1] + .114 * d[i * 4 + 2], lt = Math.max(0, Math.min(1, (l2 - 40) / 140));
+      d[i * 4 + 3] = Math.round(d[i * 4 + 3] * (1 - wgt * .34 * lt));
+    }
+    cx.putImageData(im, 0, 0);
   }
   function build(m) { return loadImg(m.src).then(function (img) { var sc = document.createElement('canvas'); sc.width = img.naturalWidth; sc.height = img.naturalHeight; sc.getContext('2d').drawImage(img, 0, 0); SRC[m.id] = sc; var k = keyOut(sc, m.tol, m.cut); CACHE[m.id] = k ? { c: k } : null; }); }
   function ready() { if (!readyP) readyP = dbDo('readonly', function (st) { return st.getAll(); }).then(function (all) { MODELS = (all || []).sort(function (a, b) { return a.t - b.t; }); return Promise.all(MODELS.map(build)); }).then(function () { fire(); }, function () { }); return readyP; }

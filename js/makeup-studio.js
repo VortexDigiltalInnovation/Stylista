@@ -411,6 +411,10 @@
         if (low.length && (p / W | 0) > chinY - fw * 0.1) { // sotto il mento: soglia 60–100 contro la pelle del collo (i capelli dorati distano 85–135)
           let ml = 1e9; for (const q of low.concat(refs)) { const v = dist(d[i], d[i + 1], d[i + 2], q); if (v < ml) ml = v; }
           ws = Math.min(ws, clamp((ml - 60) / 40, 0, 1));
+        } else if (ws < 1 && Math.abs((p % W) - cx) > fw * 0.62 && (p / W | 0) < chinY - fw * 0.1) {
+          // ciocche ai lati della testa (oltre orecchie e tempie, sopra il mento): se l'AI le ha fatte rosate/salmone somigliano alla pelle
+          // e restavano rosa. Lì non c'è pelle da proteggere (viso e tempie lo sono già dall'ovale allargato), quindi la protezione si allenta.
+          ws = Math.max(ws, 0.92);
         }
       }
       P[p] = clamp((a - 0.75) / 0.25, 0, 1) * ws * (1 - face[i + 3] / 255);
@@ -1003,7 +1007,8 @@
     if (s < 0.12) return 'a ' + lw + ' neutral grey/white shade.';
     const hue = hh < 15 || hh >= 345 ? 'red' : hh < 38 ? 'copper-orange' : hh < 62 ? 'golden' : hh < 160 ? 'green' : hh < 200 ? 'teal' : hh < 255 ? 'blue' : hh < 290 ? 'violet' : hh < 330 ? 'magenta-pink' : 'pink-red';
     const warm = (hh < 38 || hh >= 345) ? ' It must read as a warm ' + (l < 0.4 ? 'brown-red' : 'red') + ' with NO purple, pink or magenta cast.' : '';
-    return 'a ' + lw + ' ' + hue + ' shade.' + warm;
+    const gold = (hue === 'golden' || (hue === 'copper-orange' && l >= 0.5)) ? ' It must read as a natural ' + (l >= 0.55 ? 'blonde' : 'golden-brown') + ' with NO pink, salmon, red, orange or peach cast.' : '';
+    return 'a ' + lw + ' ' + hue + ' shade.' + warm + gold;
   }
   // Attaccatura: l'AI tende ad alzarla e a scoprire più fronte. Colonna per colonna si confronta dove iniziano i capelli nella foto
   // originale e in quella AI; dove l'AI li ha alzati, la fronte in più viene ricoperta con i capelli AI (specchiati dall'alto).
@@ -1146,8 +1151,19 @@
     if (beard) prompt += 'New facial hair: ' + (beard.en || beard.name) + '. Use the same color as the natural hair. Keep the hair exactly as in the original photo. ';
     else prompt += 'Do not add, remove or change any beard or moustache. ';
     const amtPct = Math.round(H.amt || 60);
-    if (colorName && amtPct < 60) prompt += 'Apply the hair color as a SUBTLE tint: about ' + amtPct + '% of the way from the natural hair color to the target, so the natural color still shows through. ';
-    if (colorName) prompt += 'Hair color: ' + colorName + ', exactly ' + H.color + ' (RGB ' + hexRGB(H.color).join(', ') + '), ' + hairColorDesc(H.color) + ' Apply it ONLY to hair strands and scalp, never to skin. Do not shift its hue or make it lighter or more saturated. ';
+    if (colorName) {
+      // Sotto il 60% il colore finale è una via di mezzo tra i capelli naturali e lo swatch: lo si calcola e lo si dà all'AI come colore esatto
+      // (prima si chiedeva una «tinta leggera» e, vietando di schiarire, con un biondo su capelli scuri l'AI inventava rosa/salmone).
+      let goal = H.color, nat = '';
+      if (amtPct < 60) {
+        nat = naturalHair();
+        if (nat) { const a = hexRGB(nat), b = hexRGB(H.color), f = amtPct / 100; goal = '#' + a.map((v, i) => Math.round(v + (b[i] - v) * f).toString(16).padStart(2, '0')).join(''); }
+      }
+      const gl = l => { const q = hexRGB(l); return (0.2126 * q[0] + 0.7152 * q[1] + 0.0722 * q[2]) / 255; };
+      if (nat) prompt += 'Final hair color: ' + colorName + ' at ' + amtPct + '% intensity, i.e. the natural hair color shifted ' + amtPct + '% toward the target. The result must be exactly ' + goal + ' (RGB ' + hexRGB(goal).join(', ') + '), ' + hairColorDesc(goal) + ' ';
+      else prompt += 'Hair color: ' + colorName + ', exactly ' + H.color + ' (RGB ' + hexRGB(H.color).join(', ') + '), ' + hairColorDesc(H.color) + ' ';
+      prompt += 'Apply it ONLY to hair strands and scalp, never to skin. Do not shift its hue' + (nat && gl(goal) < gl(nat) ? '' : ' and do not add a pink or red cast') + '. Dye the whole hair evenly from roots to ends. ';
+    }
     else if (!beard && naturalHair()) {
       const nat = naturalHair();
       prompt += 'Keep the natural hair color of the original photo: ' + natShade(nat)[2] + ', about ' + nat + ' (RGB ' + hexRGB(nat).join(', ') + '). Do not dye, lighten or darken it. ';
