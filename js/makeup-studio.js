@@ -339,7 +339,7 @@
         if (ds < dh) a *= 0.12;
         if (vivid) {
           const q = hsv(d[k], d[k + 1], d[k + 2]);
-          if (q[2] >= 40) { let dhu = Math.abs(q[0] - hh0[0]); if (dhu > 180) dhu = 360 - dhu; const ah = (1 - clamp((dhu - 30) / 15, 0, 1)) * clamp((q[1] - satMin) / 0.1, 0, 1); if (ah > a) a = ah; }
+          if (q[2] >= 22) { let dhu = Math.abs(q[0] - hh0[0]); if (dhu > 180) dhu = 360 - dhu; const ah = (1 - clamp((dhu - 30) / 15, 0, 1)) * clamp((q[1] - satMin) / 0.1, 0, 1); if (ah > a) a = ah; }
         }
         A[yy * w + xx] = a * env * fade;
       }
