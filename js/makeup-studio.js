@@ -1098,6 +1098,41 @@
     const pc = newCanvas(w, h); pc.getContext('2d').putImageData(out, 0, 0);
     ax.save(); try { ax.filter = 'blur(0.8px)'; } catch (e) {} ax.globalCompositeOperation = 'source-over'; ax.globalAlpha = 1; ax.drawImage(pc, xL, yTop); ax.restore();
   }
+  /* La fronte sopra le sopracciglia arriva dall'AI e di solito è più chiara/rosata della pelle vera (guance e resto del viso restano originali).
+     Si riporta il tono della fronte AI a quello delle guance originali: solo sui pixel che sono pelle (i capelli non si toccano), con bordo morbido. */
+  function matchForeheadTone(out, orig, P, fw) {
+    const W = out.width, H = out.height, ox = out.getContext('2d', { willReadFrequently: true });
+    const by = (P[9] || P[151] || P[10]).y;
+    const up = FACE_OVAL_IDX.map(i => P[i]).filter(p => p && p.y <= by - fw * 0.02);
+    if (up.length < 6) return;
+    const xs = up.map(p => p.x), ys = up.map(p => p.y);
+    const xL = Math.max(0, Math.floor(Math.min(...xs))), xR = Math.min(W, Math.ceil(Math.max(...xs))), yT = Math.max(0, Math.floor(Math.min(...ys) - fw * 0.5)), yB = Math.min(H, Math.ceil(by));
+    const w = xR - xL, h = yB - yT; if (w < 20 || h < 10) return;
+    const mc = newCanvas(w, h), mx = mc.getContext('2d', { willReadFrequently: true }); mx.filter = 'blur(' + Math.max(2, fw * 0.02).toFixed(1) + 'px)'; mx.fillStyle = '#fff'; mx.beginPath();
+    up.forEach((p, k) => k ? mx.lineTo(p.x - xL, p.y - yT) : mx.moveTo(p.x - xL, p.y - yT)); mx.closePath(); mx.fill();
+    const md = mx.getImageData(0, 0, w, h).data, img = ox.getImageData(xL, yT, w, h), d = img.data;
+    const med = a => { a.sort((p, q) => p - q); return a[a.length >> 1] || 0; };
+    const dist = (r, g, b, ref) => { const dr = r - ref[0], dg = g - ref[1], db = b - ref[2]; return Math.sqrt(2 * dr * dr + 4 * dg * dg + 3 * db * db); };
+    const ocx = orig.getContext('2d', { willReadFrequently: true });
+    const patch = p => { const r = Math.max(3, Math.round(fw * 0.03)), x = Math.max(0, Math.round(p.x) - r), y = Math.max(0, Math.round(p.y) - r), dd = ocx.getImageData(x, y, 2 * r + 1, 2 * r + 1).data, R = [], G = [], B = []; for (let i = 0; i < dd.length; i += 4) { R.push(dd[i]); G.push(dd[i + 1]); B.push(dd[i + 2]); } return [med(R), med(G), med(B)]; };
+    const cl = patch(P[205] || P[50]), cr = patch(P[425] || P[280]);
+    const cheek = [0, 1, 2].map(j => (cl[j] + cr[j]) / 2);
+    // tono attuale della fronte AI: mediana dei pixel interni alla maschera, scartando i più scuri (capelli)
+    const R = [], G = [], B = [];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x, k = i * 4; if (md[k + 3] < 230) continue; const l = .299 * d[k] + .587 * d[k + 1] + .114 * d[k + 2]; if (dist(d[k], d[k + 1], d[k + 2], cheek) > 110) continue; R.push(d[k]); G.push(d[k + 1]); B.push(d[k + 2]); }
+    if (R.length < 80) return;
+    const cur = [med(R), med(G), med(B)];
+    // la fronte è di norma poco più chiara delle guance (+3%); il guadagno è limitato per non esagerare
+    const g = [0, 1, 2].map(j => Math.max(.7, Math.min(1.08, cheek[j] * 1.03 / Math.max(1, cur[j]))));
+    if (g.every(v => v > .97)) return;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = (y * w + x) * 4, a = md[k + 3] / 255; if (a <= 0) continue;
+      const dk = dist(d[k], d[k + 1], d[k + 2], cur); const sk = 1 - Math.max(0, Math.min(1, (dk - 45) / 45)); // 1 = pelle, 0 = altro (capelli, ombre forti)
+      const w2 = a * sk; if (w2 <= 0) continue;
+      for (let j = 0; j < 3; j++) d[k + j] = Math.max(0, Math.min(255, d[k + j] + (d[k + j] * g[j] - d[k + j]) * w2));
+    }
+    ox.putImageData(img, xL, yT);
+  }
   async function keepIdentity(file, base, beardPreset, keepCut) {
     const ai = await fileToCanvas(file, MAX_BIG);
     const det = await E.detect(ai, status), aiPts = E.toPixels(det.landmarks, ai.width, ai.height);
@@ -1131,6 +1166,7 @@
     const brows = [70, 63, 105, 66, 107, 9, 336, 296, 334, 293, 300].map(i => P[i]);
     const low = [356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127].map(i => ({ x: c.x + (P[i].x - c.x) * 0.9, y: c.y + (P[i].y - c.y) * 0.98 }));
     o.drawImage(cut(base.src, featherPoly(W, H, brows.concat(low), fw * 0.035)), 0, 0);
+    try { matchForeheadTone(out, base.src, P, fw); } catch (e) { console.warn('tono fronte', e); }
     return out;
   }
 
