@@ -301,6 +301,10 @@
     // dispersione del campione → tolleranza
     let spread = 0; for (let i = 0; i < hs[0].length; i++) spread += dist(hs[0][i], hs[1][i], hs[2][i], hair); spread /= Math.max(1, hs[0].length);
     const T = clamp(55 + spread * 1.6, 65, 105);
+    // Capelli vivaci (rame, rosso, rosa: tipici dell'AI): luce e ombra cambiano molto la luminosità e la somiglianza di colore con un solo campione non basta
+    // (restavano mascherate solo poche ciocche). Per questi si accetta ogni pixel con tinta vicina e saturazione alta: la pelle è molto meno satura.
+    const hsv = (r, g, b) => { const mx = Math.max(r, g, b), mn = Math.min(r, g, b), dl = mx - mn; let hh = 0; if (dl) { hh = mx === r ? ((g - b) / dl + 6) % 6 : mx === g ? (b - r) / dl + 2 : (r - g) / dl + 4; hh *= 60; } return [hh, mx ? dl / mx : 0, mx]; };
+    const hh0 = hsv(hair[0], hair[1], hair[2]), vivid = hh0[1] >= 0.5 && hh0[2] >= 60, satMin = Math.max(0.42, hh0[1] * 0.55);
     const out = tc.createImageData(w, h), od = out.data;
     // zona plausibile: ellisse intorno alla testa con bordo morbido
     const ecx = cx - x0, ecy = top.y + fw * 0.42 - y0, erx = fw * 0.98, ery = fw * 0.92;
@@ -329,6 +333,10 @@
         const dh = Math.sqrt(dc * dc + (1.4 * dl) * (1.4 * dl)), ds = dist(d[k], d[k + 1], d[k + 2], skin);
         let a = 1 - clamp((dh - T * 0.5) / (T * 0.5), 0, 1);
         if (ds < dh) a *= 0.12;
+        if (vivid) {
+          const q = hsv(d[k], d[k + 1], d[k + 2]);
+          if (q[2] >= 40) { let dhu = Math.abs(q[0] - hh0[0]); if (dhu > 180) dhu = 360 - dhu; const ah = (1 - clamp((dhu - 22) / 12, 0, 1)) * clamp((q[1] - satMin) / 0.1, 0, 1); if (ah > a) a = ah; }
+        }
         A[yy * w + xx] = a * env * fade;
       }
     }
@@ -402,11 +410,16 @@
     // bordo morbido: niente linea netta tra capelli corretti e non corretti
     const face = featherPoly(W, H, ov, Math.max(1, fw * 0.05)).getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data;
     const P = new Float32Array(W * H);
+    // capelli vivaci (rame, rosso): l'ovale allargato proteggeva anche la chioma sopra la fronte. Se il colore è lontano dalla pelle si ignora l'ovale
+    let vr = 0, vg = 0, vb = 0, vn = 0;
+    for (let p = 0, i = 0; p < P.length; p += 7, i += 28) if (m[i + 3] >= 192) { vr += d[i]; vg += d[i + 1]; vb += d[i + 2]; vn++; }
+    const vivid = vn > 200 && (() => { const mx = Math.max(vr, vg, vb) / vn, mn = Math.min(vr, vg, vb) / vn; return mx > 60 && (mx - mn) / mx >= 0.5; })();
     for (let p = 0, i = 0; p < P.length; p++, i += 4) {
-      const a = m[i + 3] / 255; if (a < 0.75) continue;                 // solo il nucleo della maschera, non il bordo morbido
-      let ws = 1;
+      const a = m[i + 3] / 255; if (a < (vivid ? 0.35 : 0.75)) continue;   // solo il nucleo della maschera, non il bordo morbido (con capelli vivaci si accetta anche la ciocca coperta a metà)
+      let ws = 1, mdSkin = 1e9;
       if (refs.length) {
         let md = 1e9; for (const q of refs) { const v = dist(d[i], d[i + 1], d[i + 2], q); if (v < md) md = v; }
+        mdSkin = md;
         ws = clamp((md - 30) / 30, 0, 1);
         if (low.length && (p / W | 0) > chinY - fw * 0.1) { // sotto il mento: soglia 60–100 contro la pelle del collo (i capelli dorati distano 85–135)
           let ml = 1e9; for (const q of low.concat(refs)) { const v = dist(d[i], d[i + 1], d[i + 2], q); if (v < ml) ml = v; }
@@ -417,7 +430,7 @@
           ws = Math.max(ws, 0.92);
         }
       }
-      P[p] = clamp((a - 0.75) / 0.25, 0, 1) * ws * (1 - face[i + 3] / 255);
+      P[p] = (vivid ? clamp((a - 0.35) / 0.4, 0, 1) : clamp((a - 0.75) / 0.25, 0, 1)) * ws * (1 - (face[i + 3] / 255) * (vivid ? 1 - clamp((mdSkin - 55) / 45, 0, 1) : 1));
     }
     return P;
   }
@@ -467,7 +480,11 @@
       if (a[i + 3] < 180 || Math.max(c[0], c[1], c[2]) < 14 || skin.some(q => rgbGap(c, q) < 2500)) continue;
       px.push(c);
     }
-    if (px.length < 150) return (src._nat = '');
+    if (px.length < 150) {   // filtri troppo severi (foto già ritagliata, capelli simili alla pelle): si riprova con la sola maschera dei capelli
+      px = [];
+      for (let i = 0; i < yMax * w * 4; i += 4) { if (a[i + 3] >= 180 && Math.max(d[i], d[i + 1], d[i + 2]) >= 14) px.push([d[i], d[i + 1], d[i + 2]]); }
+      if (px.length < 60) return (src._nat = '');
+    }
     // via le ombre più nere e i riflessi
     const lum = c => c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722;
     px.sort((p, q) => lum(p) - lum(q));
@@ -495,9 +512,9 @@
       // prima in questo caso non si controllava nulla e restava qualunque colore l'AI avesse inventato (es. bordeaux al posto di «Nero caldo 36%»).
       const pct = Hs.amt || 60; let tr = r, tg = g, tb = b;
       if (pct < 60) {
-        const nat = naturalHair(); if (!nat) return; // senza il colore naturale non si può calcolare il colore atteso
-        const [nr, ng, nb] = hexRGB(nat), f = pct / 100;
-        tr = nr + (r - nr) * f; tg = ng + (g - ng) * f; tb = nb + (b - nb) * f;
+        const nat = naturalHair();
+        if (nat) { const [nr, ng, nb] = hexRGB(nat), f = pct / 100; tr = nr + (r - nr) * f; tg = ng + (g - ng) * f; tb = nb + (b - nb) * f; }
+        // senza il colore naturale si usa lo swatch pieno: meglio un colore vicino a quello scelto che il rosso/arancio inventato dall'AI
       }
       // La protezione di pelle e viso vale per TUTTE le tinte: la maschera sconfina su fronte, collo e spalle e, senza protezione, quei pixel venivano
       // ridipinti con il colore atteso (chiazze piatte con bordo netto, viste con «Borgogna» al 20–29%). Prima era attiva solo sulle tinte chiare.
