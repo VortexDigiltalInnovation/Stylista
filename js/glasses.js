@@ -566,7 +566,7 @@
       if (!op[i]) continue;
       var wgt = Math.max(0, Math.min(1, (dd[i] - M4 * .6) / (M4 * .4))); if (!wgt) continue;
       var l2 = .299 * d[i * 4] + .587 * d[i * 4 + 1] + .114 * d[i * 4 + 2], lt = Math.max(0, Math.min(1, (l2 - 40) / 140));
-      d[i * 4 + 3] = Math.round(d[i * 4 + 3] * (1 - wgt * .34 * lt));
+      d[i * 4 + 3] = Math.round(d[i * 4 + 3] * (1 - wgt * .5 * lt));
     }
     cx.putImageData(im, 0, 0);
   }
@@ -578,7 +578,7 @@
     var o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1; o.getContext('2d').drawImage(cv, x0, y0, o.width, o.height, 0, 0, o.width, o.height); return o;
   }
   // La pulizia è pesante: il risultato si salva nella scheda del modello (versione CLEAN_V) e all'avvio si ricarica da lì invece di rielaborare la foto.
-  var CLEAN_V = '4.22.46';
+  var CLEAN_V = '4.22.50';
   function build(m) {
     return loadImg(m.src).then(function (img) {
       var sc = document.createElement('canvas'); sc.width = img.naturalWidth; sc.height = img.naturalHeight; sc.getContext('2d').drawImage(img, 0, 0); SRC[m.id] = sc;
@@ -653,12 +653,43 @@
     ctx.rotate(ang);
     ctx.transform(sx, 0, skew, 1, 0, 0);
     var env2 = sampleEnv(ctx, pts);
-    ctx.shadowColor = 'rgba(20,12,8,' + (.14 + .2 * env2.lum).toFixed(3) + ')';
-    ctx.shadowBlur = unit * 0.07;
-    ctx.shadowOffsetX = -env2.dir * unit * 0.035;
-    ctx.shadowOffsetY = unit * 0.04;
-    try { ctx.filter = 'brightness(' + (.72 + .34 * env2.lum).toFixed(2) + ') saturate(' + (.9 + .1 * env2.lum).toFixed(2) + ')'; } catch (eF) {}
-    ctx.drawImage(e.c, -W / 2, -H / 2, W, H);
+    var br = (.72 + .34 * env2.lum).toFixed(2), sat = (.9 + .1 * env2.lum).toFixed(2);
+    var done = false;
+    try {
+      /* livello a parte: i bordi nitidi della foto prodotto si ammorbidiscono come la foto del viso, poi ombre vere sul volto */
+      var cw = ctx.canvas.width, ch = ctx.canvas.height, M = ctx.getTransform();
+      if (!applyModel._L || applyModel._L.width !== cw || applyModel._L.height !== ch) { applyModel._L = document.createElement('canvas'); applyModel._L.width = cw; applyModel._L.height = ch; }
+      var L = applyModel._L, lc = L.getContext('2d');
+      lc.setTransform(1, 0, 0, 1, 0, 0); lc.globalCompositeOperation = 'source-over'; lc.globalAlpha = 1; lc.shadowColor = 'transparent'; lc.clearRect(0, 0, cw, ch);
+      lc.setTransform(M); /* M include già traslazione, rotazione e prospettiva */
+      lc.filter = 'blur(' + Math.max(.35, unit * .0065).toFixed(2) + 'px) brightness(' + br + ') saturate(' + sat + ')';
+      lc.drawImage(e.c, -W / 2, -H / 2, W, H);
+      lc.filter = 'none'; lc.setTransform(1, 0, 0, 1, 0, 0);
+      /* riflesso morbido dall'alto (luce ambiente) e dominante di colore dell'ambiente, solo sopra i pixel della montatura */
+      lc.globalCompositeOperation = 'source-atop';
+      var gy = cy - H / 2, gr = lc.createLinearGradient(0, gy, 0, gy + H);
+      gr.addColorStop(0, 'rgba(255,255,255,' + (.07 + .08 * env2.lum).toFixed(3) + ')'); gr.addColorStop(.55, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(0,0,0,.10)');
+      lc.fillStyle = gr; lc.fillRect(0, 0, cw, ch);
+      lc.globalCompositeOperation = 'multiply'; lc.globalAlpha = .1; lc.fillStyle = 'rgb(' + env2.rgb.join(',') + ')'; lc.fillRect(0, 0, cw, ch); lc.globalAlpha = 1;
+      lc.globalCompositeOperation = 'source-over';
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+      var FAR = cw + 200, sa = (.14 + .2 * env2.lum);
+      /* ombra ampia e morbida sul volto (verso il lato opposto alla luce) */
+      ctx.shadowColor = 'rgba(20,12,8,' + sa.toFixed(3) + ')'; ctx.shadowBlur = unit * .09; ctx.shadowOffsetX = FAR - env2.dir * unit * .04; ctx.shadowOffsetY = unit * .055;
+      ctx.drawImage(L, -FAR, 0);
+      /* ombra di contatto stretta e scura, vicino alla montatura */
+      ctx.shadowColor = 'rgba(15,8,4,' + (sa * 1.25).toFixed(3) + ')'; ctx.shadowBlur = unit * .02; ctx.shadowOffsetX = FAR - env2.dir * unit * .01; ctx.shadowOffsetY = unit * .012;
+      ctx.drawImage(L, -FAR, 0);
+      ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0;
+      ctx.drawImage(L, 0, 0);
+      ctx.restore(); done = true;
+    } catch (eL) { done = false; }
+    if (!done) {
+      ctx.shadowColor = 'rgba(20,12,8,' + (.14 + .2 * env2.lum).toFixed(3) + ')';
+      ctx.shadowBlur = unit * 0.07; ctx.shadowOffsetX = -env2.dir * unit * 0.035; ctx.shadowOffsetY = unit * 0.04;
+      try { ctx.filter = 'brightness(' + br + ') saturate(' + sat + ')'; } catch (eF) {}
+      ctx.drawImage(e.c, -W / 2, -H / 2, W, H);
+    }
     ctx.restore();
   }
   function mid(p, q) { return p && q ? { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 } : null; }
