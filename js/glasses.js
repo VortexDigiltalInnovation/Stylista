@@ -560,6 +560,12 @@
       }
     }
 
+    /* 3b) riflessi del bordo interno: frammenti chiari incastrati tra pezzi scuri della montatura tornano scuri (chiusura morfologica dei pixel neri) */
+    try {
+      var Dk = new Uint8Array(n); for (i = 0; i < n; i++) if (op[i] && lumOf(i) < 60) Dk[i] = 1;
+      var rg = Math.max(2, Math.round(w * .008)), Dc = morph(morph(Dk, w, h, rg, false), w, h, rg, true);
+      for (i = 0; i < n; i++) if (op[i] && Dc[i] && !Dk[i] && lumOf(i) >= 60 && dd[i] < w * .03) { d[i * 4] = 24; d[i * 4 + 1] = 24; d[i * 4 + 2] = 26; }
+    } catch (e3b) { }
     /* 4) lenti appena trasparenti: i toni chiari lasciano vedere occhi e pelle, il nero della montatura resta pieno */
     var M4 = w * .075;
     for (i = 0; i < n; i++) {
@@ -578,7 +584,7 @@
     var o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1; o.getContext('2d').drawImage(cv, x0, y0, o.width, o.height, 0, 0, o.width, o.height); return o;
   }
   // La pulizia è pesante: il risultato si salva nella scheda del modello (versione CLEAN_V) e all'avvio si ricarica da lì invece di rielaborare la foto.
-  var CLEAN_V = '4.22.50';
+  var CLEAN_V = '4.22.51';
   function build(m) {
     return loadImg(m.src).then(function (img) {
       var sc = document.createElement('canvas'); sc.width = img.naturalWidth; sc.height = img.naturalHeight; sc.getContext('2d').drawImage(img, 0, 0); SRC[m.id] = sc;
