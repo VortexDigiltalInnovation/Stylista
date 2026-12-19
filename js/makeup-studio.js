@@ -304,7 +304,7 @@
     // Capelli vivaci (rame, rosso, rosa: tipici dell'AI): luce e ombra cambiano molto la luminosità e la somiglianza di colore con un solo campione non basta
     // (restavano mascherate solo poche ciocche). Per questi si accetta ogni pixel con tinta vicina e saturazione alta: la pelle è molto meno satura.
     const hsv = (r, g, b) => { const mx = Math.max(r, g, b), mn = Math.min(r, g, b), dl = mx - mn; let hh = 0; if (dl) { hh = mx === r ? ((g - b) / dl + 6) % 6 : mx === g ? (b - r) / dl + 2 : (r - g) / dl + 4; hh *= 60; } return [hh, mx ? dl / mx : 0, mx]; };
-    const hh0 = hsv(hair[0], hair[1], hair[2]), vivid = hh0[1] >= 0.5 && hh0[2] >= 60, satMin = Math.max(0.42, hh0[1] * 0.55);
+    const hh0 = hsv(hair[0], hair[1], hair[2]), vivid = hh0[1] >= 0.5 && hh0[2] >= 60, satMin = Math.max(0.36, hh0[1] * 0.5);
     const out = tc.createImageData(w, h), od = out.data;
     // zona plausibile: ellisse intorno alla testa con bordo morbido
     const ecx = cx - x0, ecy = top.y + fw * 0.42 - y0, erx = fw * 0.98, ery = fw * 0.92;
@@ -315,17 +315,21 @@
       for (let xx = 0; xx < w; xx++) {
         const k = (yy * w + xx) * 4;
         if (ov[k + 3] > 100) continue;
-        let env;
-        if ((yy + y0) > top.y + fw * 0.6) {          // dagli zigomi in giù i capelli stanno ai lati del viso: fascia laterale, non l'ellisse
-          const dx = Math.abs(xx + x0 - cx);
-          if ((yy + y0) > chinY - fw * 0.25 && dx < fw * 0.45) continue;   // mascella, collo e petto: mai tinta
-          const rx = dx / (fw * 1.25);
-          env = rx < 0.85 ? 1 : Math.max(0, 1 - (rx - 0.85) / 0.15);
-          if (env <= 0) continue;
-        } else {
+        let env = 0;
+        { // ellisse intorno alla testa e fascia laterale si fondono in modo graduale (niente tagli netti)
+          const Y = yy + y0, dx = Math.abs(xx + x0 - cx);
           const nx = (xx - ecx) / erx, ny = (yy - ecy) / ery, rr = Math.sqrt(nx * nx + ny * ny);
-          if (rr >= 1) continue;
-          env = rr < 0.82 ? 1 : 1 - (rr - 0.82) / 0.18;
+          const envE = rr >= 1 ? 0 : (rr < 0.82 ? 1 : 1 - (rr - 0.82) / 0.18);
+          const rx = dx / (fw * 1.25);
+          const envB = rx < 0.85 ? 1 : Math.max(0, 1 - (rx - 0.85) / 0.15);
+          const t = clamp((Y - (top.y + fw * 0.4)) / (fw * 0.4), 0, 1);
+          env = envE * (1 - t) + envB * t;
+          if (t > 0) { // mascella, collo e petto: mai tinta, con bordo morbido
+            const jt = clamp((Y - (chinY - fw * 0.45)) / (fw * 0.2), 0, 1);
+            const jx = clamp((dx - fw * 0.36) / (fw * 0.16), 0, 1);
+            env *= 1 - jt * (1 - jx);
+          }
+          if (env <= 0) continue;
         }
         // i capelli si scuriscono verso le punte: la differenza di luminosità conta meno del colore vero e proprio
         const dl = (0.299 * d[k] + 0.587 * d[k + 1] + 0.114 * d[k + 2]) - (0.299 * hair[0] + 0.587 * hair[1] + 0.114 * hair[2]);
@@ -335,7 +339,7 @@
         if (ds < dh) a *= 0.12;
         if (vivid) {
           const q = hsv(d[k], d[k + 1], d[k + 2]);
-          if (q[2] >= 40) { let dhu = Math.abs(q[0] - hh0[0]); if (dhu > 180) dhu = 360 - dhu; const ah = (1 - clamp((dhu - 22) / 12, 0, 1)) * clamp((q[1] - satMin) / 0.1, 0, 1); if (ah > a) a = ah; }
+          if (q[2] >= 40) { let dhu = Math.abs(q[0] - hh0[0]); if (dhu > 180) dhu = 360 - dhu; const ah = (1 - clamp((dhu - 30) / 15, 0, 1)) * clamp((q[1] - satMin) / 0.1, 0, 1); if (ah > a) a = ah; }
         }
         A[yy * w + xx] = a * env * fade;
       }
@@ -361,6 +365,12 @@
       if (px < w - 1 && !keep[p + 1] && A[p + 1] > 0.3) { keep[p + 1] = 1; stack.push(p + 1); }
       if (py > 0 && !keep[p - w] && A[p - w] > 0.3) { keep[p - w] = 1; stack.push(p - w); }
       if (py < h - 1 && !keep[p + w] && A[p + w] > 0.3) { keep[p + w] = 1; stack.push(p + w); }
+    }
+    if (vivid) { // chiusura dei buchi: ciocche in ombra, tra le ciocche o vicine alla riga, restano arancioni se la maschera le salta
+      const rr = Math.max(2, Math.round(fw * 0.012)), tmpA = new Float32Array(w * h), B2 = new Float32Array(w * h);
+      for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) { let m = 0; for (let t = -rr; t <= rr; t++) { const x2 = xx + t; if (x2 >= 0 && x2 < w) { const v = A[yy * w + x2]; if (v > m) m = v; } } tmpA[yy * w + xx] = m; }
+      for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) { let m = 0; for (let t = -rr; t <= rr; t++) { const y2 = yy + t; if (y2 >= 0 && y2 < h) { const v = tmpA[y2 * w + xx]; if (v > m) m = v; } } B2[yy * w + xx] = m; }
+      for (let i = 0; i < A.length; i++) { const k = i * 4; if (ov[k + 3] > 100 || B2[i] <= A[i]) continue; if (dist(d[k], d[k + 1], d[k + 2], skin) < 60) continue; A[i] = Math.max(A[i], B2[i] * 0.9); }
     }
     let kept = 0; for (let i = 0; i < keep.length; i++) kept += keep[i];
     const useKeep = kept > w * h * 0.01;
@@ -449,11 +459,12 @@
     S.hairDE = Math.round(dE); // diagnostica: distanza tra il colore uscito dall'AI e lo swatch
     if (dE <= HAIR_DE_OK) return; // l'AI ha rispettato il colore: niente da correggere
     const strength = Math.min(1, (dE - HAIR_DE_OK) / (HAIR_DE_FULL - HAIR_DE_OK));
+    const vivA = (() => { const mx = Math.max(sr, sg, sb) / sw, mn = Math.min(sr, sg, sb) / sw; return mx > 60 && (mx - mn) / mx >= 0.5; })();   // capelli rame/rossi dell'AI: contrasto luce-ombra ampio, da conservare
     for (let i = 0; i < d.length; i += 4) {
       const a = G ? G[i >> 2] * 255 : m[i + 3]; if (!a) continue;
       const l = L(i), gate = Math.min(1, Math.max(0, (l - 0.03) / 0.09)); // ombre profonde e sfondo nero restano com'erano
       const w = (a / 255) * gate * 0.96 * strength; if (w <= 0) continue;
-      const k = G ? Math.min(1.25, Math.max(0.75, l / mean)) : Math.min(1.5, Math.max(0.55, l / mean)); // sui colori chiari un rapporto più stretto: niente bianco bruciato
+      const k = vivA ? Math.min(1.9, Math.max(0.3, Math.pow(l / mean, 1.15))) : G ? Math.min(1.25, Math.max(0.75, l / mean)) : Math.min(1.5, Math.max(0.55, l / mean)); // sui colori chiari un rapporto più stretto: niente bianco bruciato
       d[i] += (Math.min(255, tr * k) - d[i]) * w; d[i + 1] += (Math.min(255, tg * k) - d[i + 1]) * w; d[i + 2] += (Math.min(255, tb * k) - d[i + 2]) * w;
     }
     x.putImageData(img, 0, 0);
