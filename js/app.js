@@ -1973,7 +1973,7 @@ ${window.stylistaShoppingPrompt ? window.stylistaShoppingPrompt(occasion) : ''}
         const k=m.id+'|'+size;if(swatchCache.has(k))return swatchCache.get(k);
         // Prefer photorealistic texture if available
         if(m.img){
-          const u=m.img+(m.img.indexOf('?')>=0?'&':'?')+'v=4.22.45';
+          const u=m.img+(m.img.indexOf('?')>=0?'&':'?')+'v=4.22.46';
           swatchCache.set(k,u);return u;
         }
         const c=document.createElement('canvas');c.width=c.height=size;paintMaterial(c.getContext('2d'),size,m);

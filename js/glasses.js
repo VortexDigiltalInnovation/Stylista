@@ -406,7 +406,7 @@
     // padding 2px per non tagliare il bordo feathered
     x0 = Math.max(0, x0 - 2); y0 = Math.max(0, y0 - 2); x1 = Math.min(w - 1, x1 + 2); y1 = Math.min(h - 1, y1 + 2);
     var cw = x1 - x0 + 1, ch = y1 - y0 + 1; if (cw < w * .06 || ch < h * .025) return null;
-    var o2 = document.createElement('canvas'); o2.width = cw; o2.height = ch; o2.getContext('2d').drawImage(c, x0, y0, cw, ch, 0, 0, cw, ch); try { cleanLensArms(o2); } catch (eC) { } try { cleanProductPhoto(o2); o2 = trimCanvas(o2); } catch (eD) { } return o2;
+    var o2 = document.createElement('canvas'); o2.width = cw; o2.height = ch; o2.getContext('2d').drawImage(c, x0, y0, cw, ch, 0, 0, cw, ch); if (!cut) { try { restoreHoles(o2, srcC, x0, y0); } catch (eR) { } } try { cleanLensArms(o2); } catch (eC) { } try { cleanProductPhoto(o2); o2 = trimCanvas(o2); } catch (eD) { } return o2;
   }
 
   /* Foto prodotto: le stanghette si vedono in trasparenza dietro le lenti. Le riconosco (tratti scuri sottili, circondati da lente su entrambi i lati)
@@ -460,6 +460,26 @@
     for (x = 0; x < w; x++) for (y = 0; y < h; y++) { v = isMin ? 1 : 0; for (k = -r; k <= r; k++) { var yy = y + k; if (yy < 0 || yy >= h) continue; q = tmp[yy * w + x]; if (isMin ? !q : q) { v = isMin ? 0 : 1; break; } } out[y * w + x] = v; }
     return out;
   }
+  // i riflessi chiari sulla montatura (borchie, lucido del bordo) il ritaglio li scambia per sfondo e lascia buchi: i buchi racchiusi dalla montatura si ripristinano dalla foto
+  function restoreHoles(o2, srcC, x0, y0) {
+    var w = o2.width, h = o2.height, n = w * h, cx = o2.getContext('2d', { willReadFrequently: true }), im = cx.getImageData(0, 0, w, h), d = im.data, i, x, y;
+    var sd = srcC.getContext('2d', { willReadFrequently: true }).getImageData(x0, y0, w, h).data, S = new Uint8Array(n);
+    for (i = 0; i < n; i++) if (d[i * 4 + 3] > 40) S[i] = 1;
+    var G = boxGrow(S, w, h, 3), reach = new Uint8Array(n), st = [], push = function (j) { if (!reach[j] && !G[j]) { reach[j] = 1; st.push(j); } };
+    for (x = 0; x < w; x++) { push(x); push((h - 1) * w + x); } for (y = 0; y < h; y++) { push(y * w); push(y * w + w - 1); }
+    while (st.length) { var p = st.pop(), px = p % w; if (px > 0) push(p - 1); if (px < w - 1) push(p + 1); if (p >= w) push(p - w); if (p < n - w) push(p + w); }
+    var near = boxGrow(reach, w, h, 4), cnt = 0;
+    var bgc = [255, 255, 255]; try { var sw = srcC.width, sh = srcC.height, sdt = srcC.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, sw, sh).data, rg = [[], [], []]; for (var bx = 0; bx < sw; bx += 3) for (var by = 0; by < sh; by += 3) if (bx < 4 || by < 4 || bx >= sw - 4 || by >= sh - 4) { var bk = (by * sw + bx) * 4; rg[0].push(sdt[bk]); rg[1].push(sdt[bk + 1]); rg[2].push(sdt[bk + 2]); } bgc = rg.map(function (a) { a.sort(function (p, q) { return p - q; }); return a[a.length >> 1] || 255; }); } catch (eB) { }
+    var seen = new Uint8Array(n), nS = 0, lim; for (i = 0; i < n; i++) if (S[i]) nS++; lim = Math.max(40, nS * .004);   // solo buchi piccoli (borchie, lucido): quelli grandi, come lo spazio sotto una stanghetta ripiegata, sono sfondo vero
+    for (i = 0; i < n; i++) {
+      if (S[i] || near[i] || seen[i]) continue;
+      var comp = [i], cs = [i]; seen[i] = 1;
+      while (cs.length) { var q = cs.pop(), qx = q % w, nb = [qx > 0 ? q - 1 : -1, qx < w - 1 ? q + 1 : -1, q >= w ? q - w : -1, q < n - w ? q + w : -1]; for (var k = 0; k < 4; k++) { var j = nb[k]; if (j >= 0 && !S[j] && !near[j] && !seen[j]) { seen[j] = 1; cs.push(j); comp.push(j); } } }
+      if (comp.length > lim) { for (var m2 = 0; m2 < comp.length; m2++) { var t2 = comp[m2], dr = sd[t2 * 4] - bgc[0], dg = sd[t2 * 4 + 1] - bgc[1], db = sd[t2 * 4 + 2] - bgc[2]; if (dr * dr + dg * dg + db * db > 2800) { d[t2 * 4] = sd[t2 * 4]; d[t2 * 4 + 1] = sd[t2 * 4 + 1]; d[t2 * 4 + 2] = sd[t2 * 4 + 2]; d[t2 * 4 + 3] = 255; cnt++; } } continue; }   // buco grande: si ripristina solo ciò che non è colore di sfondo (lente, bordo)
+      if (comp.length <= lim) for (var m = 0; m < comp.length; m++) { var t = comp[m]; d[t * 4] = sd[t * 4]; d[t * 4 + 1] = sd[t * 4 + 1]; d[t * 4 + 2] = sd[t * 4 + 2]; d[t * 4 + 3] = 255; cnt++; }
+    }
+    if (cnt) cx.putImageData(im, 0, 0);
+  }
   function cleanProductPhoto(cv) {
     var w = cv.width, h = cv.height, n = w * h; if (n > 2200000 || w < 40 || h < 20) return;
     var cx = cv.getContext('2d', { willReadFrequently: true }), im = cx.getImageData(0, 0, w, h), d = im.data, i, x, y;
@@ -474,8 +494,18 @@
     var Sf = new Uint8Array(S), hr = new Uint8Array(n), hs = [], hp = function (j) { if (!hr[j] && !S[j]) { hr[j] = 1; hs.push(j); } }, nSf = 0;
     for (x = 0; x < w; x++) { hp(x); hp((h - 1) * w + x); } for (y = 0; y < h; y++) { hp(y * w); hp(y * w + w - 1); }
     while (hs.length) { var hq = hs.pop(), hx = hq % w; if (hx > 0) hp(hq - 1); if (hx < w - 1) hp(hq + 1); if (hq >= w) hp(hq - w); if (hq < n - w) hp(hq + w); }
-    for (i = 0; i < n; i++) { if (!S[i] && !hr[i]) Sf[i] = 1; if (Sf[i]) nSf++; }
-    var r1 = Math.max(3, Math.round(w * .035)), O1 = morphEdge(morphEdge(Sf, w, h, r1, true), w, h, r1, false), O = new Uint8Array(n), nO = 0, L = Math.round(w * .1);
+    // si riempiono solo i buchi grandi (lenti svuotate dal ritaglio): quelli piccoli, come lo spazio sotto l'arco di una stanghetta ripiegata, restano vuoti
+    var lab = new Uint8Array(n), bigHole = Math.max(60, nS * .03), sTop = h, sBot = 0;
+    for (i = 0; i < n; i++) if (S[i]) { var yy9 = (i / w) | 0; if (yy9 < sTop) sTop = yy9; if (yy9 > sBot) sBot = yy9; }
+    for (i = 0; i < n; i++) {
+      if (S[i] || hr[i] || lab[i]) continue;
+      var comp = [i], cst = [i]; lab[i] = 1;
+      while (cst.length) { var cq = cst.pop(), cxq = cq % w, nb = [cxq > 0 ? cq - 1 : -1, cxq < w - 1 ? cq + 1 : -1, cq >= w ? cq - w : -1, cq < n - w ? cq + w : -1]; for (var nk = 0; nk < 4; nk++) { var nj = nb[nk]; if (nj >= 0 && !S[nj] && !hr[nj] && !lab[nj]) { lab[nj] = 1; cst.push(nj); comp.push(nj); } } }
+      var cyS = 0; for (var cy2 = 0; cy2 < comp.length; cy2++) cyS += (comp[cy2] / w) | 0; cyS /= comp.length;
+      if (comp.length >= bigHole && cyS >= sTop + (sBot - sTop) * .3) for (var ck = 0; ck < comp.length; ck++) Sf[comp[ck]] = 1;   // le lenti stanno in basso; lo spazio sotto un arco di stanghetta in alto no
+    }
+    for (i = 0; i < n; i++) if (Sf[i]) nSf++;
+    var r1 = Math.max(4, Math.round(w * .06)), O1 = morphEdge(morphEdge(Sf, w, h, r1, true), w, h, r1, false), O = new Uint8Array(n), nO = 0, L = Math.round(w * .18);
     for (y = 0; y < h; y++) { x = 0; while (x < w) { if (!Sf[y * w + x]) { x++; continue; } var x0 = x; while (x < w && Sf[y * w + x]) x++; if (x - x0 >= L) for (var q = x0; q < x; q++) O[y * w + q] = 1; } }
     for (i = 0; i < n; i++) { if (O1[i]) O[i] = 1; if (O[i]) nO++; }
     if (nO >= nSf * .85) {
@@ -496,46 +526,36 @@
       if (d[i * 4 + 3] < 200 || lumOf(i) > 105) { d[i * 4 + 3] = 0; op[i] = 0; }
     }
 
-    /* 3) stanghette viste attraverso le lenti: su ogni riga, un tratto scuro stretto con la lente più chiara da entrambi i lati.
-       Si ignorano il bordo (vicino al contorno) e la fascia centrale (ponte e bordi interni). Il tratto si ridipinge con i colori ai suoi lati. */
-    var dd = edgeDist(op, w, h), ddS = edgeDist(Sf, w, h), hist = new Uint32Array(Math.ceil(h / 2) + 2), nl = 0;
-    for (i = 0; i < n; i++) if (op[i] && lum[i] >= 105) { hist[Math.min(hist.length - 1, dd[i] | 0)]++; nl++; }
-    var M = w * .04; if (nl > nOp * .02) { var acc = 0; for (var hb = 0; hb < hist.length; hb++) { acc += hist[hb]; if (acc >= nl * .05) { M = hb; break; } } }
-    M = Math.max(w * .02, Math.min(w * .09, M));
-    var band = w * .18, cxm = w / 2, maxRun = Math.round(w * .12), T = new Uint8Array(n), nT = 0;
-    for (y = 0; y < h; y++) {
-      var cntH = new Uint16Array(256), tot = 0;
-      for (x = 0; x < w; x++) { i = y * w + x; if (op[i] && ddS[i] > M && Math.abs(x - cxm) > band) { cntH[lum[i]]++; tot++; } }
-      var med = 200;
-      if (tot >= w * .05) { var half = 0; for (var lv = 0; lv < 256; lv++) { half += cntH[lv]; if (half >= tot / 2) { med = lv; break; } } }
-      if (med < 90) continue;
-      // dentro la sagoma piena e lontano dal bordo; fuori dalla fascia centrale
-      var inside = function (xx) { if (xx < 0 || xx >= w) return false; var j = y * w + xx; return Sf[j] && ddS[j] > M && Math.abs(xx - cxm) > band; };
-      var light = function (xx) { var j = y * w + xx; return !op[j] || lum[j] >= med - 25; };
-      x = 0;
-      while (x < w) {
-        i = y * w + x;
-        if (!(inside(x) && op[i] && lum[i] < med - 35)) { x++; continue; }
-        var r0 = x; while (x < w && inside(x) && op[y * w + x] && lum[y * w + x] < med - 35) x++;
-        var r1x = x - 1, g = 4;
-        if (r1x - r0 + 1 <= maxRun && inside(r0 - g) && inside(r1x + g) && light(r0 - g) && light(r1x + g)) { for (var q2 = r0; q2 <= r1x; q2++) { T[y * w + q2] = 1; nT++; } }
+    /* 3) stanghette viste attraverso le lenti. La lente è la zona chiara (non bordo) racchiusa dalla montatura: ha un contorno liscio e quasi convesso,
+       la stanghetta le entra dentro come una rientranza. Una chiusura morfologica più larga della stanghetta riempie la rientranza, e quei pixel
+       scuri si ridipingono con il colore tipico della lente su quella riga (la sfumatura verticale resta). Anche il logo sulla lente sparisce. */
+    var dd = edgeDist(op, w, h), ddS = edgeDist(Sf, w, h), Lm = new Uint8Array(n), nLm = 0;
+    for (i = 0; i < n; i++) if (op[i] && lum[i] >= 45 && ddS[i] > w * .02) { Lm[i] = 1; nLm++; }
+    if (nLm > nOp * .08) {
+      var ro = Math.max(2, Math.round(w * .012)), Lo = morph(morph(Lm, w, h, ro, true), w, h, ro, false);      // toglie fili chiari sottili (riflessi sul bordo)
+      var Rc = Math.max(4, Math.round(w * .045)), Lc = morph(morph(Lo, w, h, Rc, false), w, h, Rc, true);       // chiusura
+      var cxm = w / 2, med = [[], []];
+      for (var hf = 0; hf < 2; hf++) for (y = 0; y < h; y++) {
+        var rs = [], gs = [], bs = [];
+        for (x = hf ? Math.ceil(cxm) : 0; x < (hf ? w : cxm); x++) { i = y * w + x; if (Lo[i]) { rs.push(d[i * 4]); gs.push(d[i * 4 + 1]); bs.push(d[i * 4 + 2]); } }
+        if (rs.length < 5) { med[hf][y] = null; continue; }
+        var mid = function (a) { a.sort(function (p, q) { return p - q; }); return a[a.length >> 1]; };
+        med[hf][y] = [mid(rs), mid(gs), mid(bs)];
       }
-    }
-    if (nT >= 20) {
-      var T2 = boxGrow(T, w, h, 2), orig = new Uint8ClampedArray(d);
-      var side = function (xx, yy) { if (xx < 0 || xx >= w) return null; var j = yy * w + xx; return op[j] && !T2[j] && ddS[j] > M ? [orig[j * 4], orig[j * 4 + 1], orig[j * 4 + 2]] : null; };
-      for (y = 0; y < h; y++) {
-        x = 0;
-        while (x < w) {
-          if (!T2[y * w + x] || !op[y * w + x]) { x++; continue; }
-          var xa = x; while (x < w && T2[y * w + x]) x++; var xb = x - 1;
-          if (xb - xa + 1 > w * .16) continue;
-          var Lc = side(xa - 3, y), Rc = side(xb + 3, y);
-          for (var q3 = xa; q3 <= xb; q3++) {
-            var o = (y * w + q3) * 4; if (!op[y * w + q3]) continue;
-            if (!Lc && !Rc) { d[o + 3] = 0; op[y * w + q3] = 0; continue; }          // niente lente intorno (zona già svuotata): la stanghetta sparisce
-            var t = xb > xa ? (q3 - xa) / (xb - xa) : .5; for (var ch = 0; ch < 3; ch++) d[o + ch] = Math.round(Lc && Rc ? Lc[ch] + (Rc[ch] - Lc[ch]) * t : (Lc || Rc)[ch]);
-          }
+      var nFill = 0, Pm = new Uint8Array(n);
+      for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+        i = y * w + x; if (!Lc[i] || Lo[i] || !op[i] || Math.abs(x - cxm) < w * .18) continue;   // fascia centrale (ponte tra le lenti) mai toccata
+        var hh = x >= cxm ? 1 : 0, col = med[hh][y];
+        for (var dy = 1; !col && dy <= 12; dy++) col = (y - dy >= 0 && med[hh][y - dy]) || (y + dy < h && med[hh][y + dy]) || null;
+        if (!col) continue;
+        d[i * 4] = col[0]; d[i * 4 + 1] = col[1]; d[i * 4 + 2] = col[2]; nFill++; Pm[i] = 1;
+      }
+      if (nFill) {   // il filo scuro antialiasing lungo il bordo della stanghetta: si allarga di 2 px, sempre dentro la lente chiusa
+        var Pg = boxGrow(Pm, w, h, 2);
+        for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+          i = y * w + x; if (!Pg[i] || Pm[i] || !Lc[i] || !op[i] || Math.abs(x - cxm) < w * .18) continue;
+          var hh2 = x >= cxm ? 1 : 0, col2 = med[hh2][y]; if (!col2) continue;
+          d[i * 4] = col2[0]; d[i * 4 + 1] = col2[1]; d[i * 4 + 2] = col2[2];
         }
       }
     }
@@ -557,7 +577,16 @@
     if (x1 < 0 || (x0 === 0 && y0 === 0 && x1 === w - 1 && y1 === h - 1)) return cv;
     var o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1; o.getContext('2d').drawImage(cv, x0, y0, o.width, o.height, 0, 0, o.width, o.height); return o;
   }
-  function build(m) { return loadImg(m.src).then(function (img) { var sc = document.createElement('canvas'); sc.width = img.naturalWidth; sc.height = img.naturalHeight; sc.getContext('2d').drawImage(img, 0, 0); SRC[m.id] = sc; var k = keyOut(sc, m.tol, m.cut); CACHE[m.id] = k ? { c: k } : null; }); }
+  // La pulizia è pesante: il risultato si salva nella scheda del modello (versione CLEAN_V) e all'avvio si ricarica da lì invece di rielaborare la foto.
+  var CLEAN_V = '4.22.46';
+  function build(m) {
+    return loadImg(m.src).then(function (img) {
+      var sc = document.createElement('canvas'); sc.width = img.naturalWidth; sc.height = img.naturalHeight; sc.getContext('2d').drawImage(img, 0, 0); SRC[m.id] = sc;
+      if (m.clean && m.cv === CLEAN_V) return loadImg(m.clean).then(function (ci) { var cc = document.createElement('canvas'); cc.width = ci.naturalWidth; cc.height = ci.naturalHeight; cc.getContext('2d').drawImage(ci, 0, 0); CACHE[m.id] = { c: cc }; }, function () { m.clean = null; var k0 = keyOut(sc, m.tol, m.cut); CACHE[m.id] = k0 ? { c: k0 } : null; });
+      var k = keyOut(sc, m.tol, m.cut); CACHE[m.id] = k ? { c: k } : null;
+      if (k) { try { m.clean = k.toDataURL('image/png'); m.cv = CLEAN_V; dbDo('readwrite', function (st) { return st.put(m); }).catch(function () { }); } catch (eK) { } }
+    });
+  }
   function ready() { if (!readyP) readyP = dbDo('readonly', function (st) { return st.getAll(); }).then(function (all) { MODELS = (all || []).sort(function (a, b) { return a.t - b.t; }); return Promise.all(MODELS.map(build)); }).then(function () { fire(); }, function () { }); return readyP; }
   function importFile(file) {
     var url = URL.createObjectURL(file);
@@ -573,7 +602,7 @@
   }
   function removeModel(id) { MODELS = MODELS.filter(function (m) { return m.id !== id; }); delete CACHE[id]; delete SRC[id]; fire(); return dbDo('readwrite', function (st) { return st.delete(id); }).catch(function () { }); }
   var tolT = 0;
-  function setTol(id, tol) { var m = MODELS.filter(function (q) { return q.id === id; })[0]; if (!m || !SRC[id]) return; m.tol = tol; var k = keyOut(SRC[id], tol, m.cut); if (k) CACHE[id] = { c: k }; clearTimeout(tolT); tolT = setTimeout(function () { dbDo('readwrite', function (st) { return st.put(m); }).catch(function () { }); }, 600); }
+  function setTol(id, tol) { var m = MODELS.filter(function (q) { return q.id === id; })[0]; if (!m || !SRC[id]) return; m.tol = tol; var k = keyOut(SRC[id], tol, m.cut); if (k) { CACHE[id] = { c: k }; try { m.clean = k.toDataURL('image/png'); m.cv = CLEAN_V; } catch (eT) { m.clean = null; } } clearTimeout(tolT); tolT = setTimeout(function () { dbDo('readwrite', function (st) { return st.put(m); }).catch(function () { }); }, 600); }
   function modelThumb(canvas, id) {
     var W = canvas.width = 150, H = canvas.height = 70, x = canvas.getContext('2d'); x.clearRect(0, 0, W, H); var e = CACHE[id]; if (!e) return;
     var k = Math.min((W - 10) / e.c.width, (H - 10) / e.c.height); x.drawImage(e.c, (W - e.c.width * k) / 2, (H - e.c.height * k) / 2, e.c.width * k, e.c.height * k);
