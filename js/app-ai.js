@@ -176,7 +176,7 @@
       document.querySelectorAll('.ai-usage-line').forEach(el=>{el.textContent=text;});
     }
     async function runAiChain({prompt,dataUrl=null,systemPrompt='',responseSchema=null,stageLabel='Analisi',onProgress=null}){
-      // 4.22.54: con il Worker, Groq legge anche le foto e rispetta lo schema JSON. Richieste brevi e senza foto (consigli, chat dello stylist, didascalie):
+      // 4.22.55: con il Worker, Groq legge anche le foto e rispetta lo schema JSON. Richieste brevi e senza foto (consigli, chat dello stylist, didascalie):
       // prima Groq (risposta in frazioni di secondo, e si risparmia la quota gratuita di Gemini per le foto). Richieste lunghe (guardaroba intero, regole di stile)
       // o con foto: prima Gemini, che regge meglio contesti grandi; Groq resta subito dopo. Si forza con localStorage 'stylista_ai_first' = 'groq' | 'gemini'.
       let pref='auto';try{pref=localStorage.getItem('stylista_ai_first')||'auto';}catch(e){}

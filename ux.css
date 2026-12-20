@@ -1282,3 +1282,10 @@ html body a.hv2-avatar::after,html body #morningSpeakBtn::after{content:"";posit
 html body .tabs .tab-btn span,html body .tab-btn>span{font-size:.7rem}
 html body .mks-links a{font-size:.72rem}
 html body .st-chip-f b,html body .mk-cat span{font-size:.72rem}
+
+/* Home più armonica (4.22.54): una sola famiglia di colori (crema · nero caldo · oro champagne) e una sola forma (angoli 18 px).
+   La fascia «Installa l'app» non è più un ocra pieno e spento ma una carta chiara con filo oro, come le altre carte chiare. */
+html body #panel-home .hv2-hero:not(#_),html body #panel-home .hv2-try:not(#_){border-radius:18px!important;overflow:hidden}
+html body #panel-home > .install-invitation:not(#_){background:var(--surface-2);color:var(--text);border:1px solid var(--gold-line);border-radius:18px!important;box-shadow:none}
+html body #panel-home > .install-invitation:not(#_) :is(p,span,strong,div,small){color:var(--muted)}
+html body #panel-home > .install-invitation:not(#_) :is(strong,b,h3,h4,.install-title){color:var(--text)}
