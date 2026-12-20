@@ -1,11 +1,11 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.22.55';
+  const VERSION = '4.22.57-hub';
   const LOG = [
-    { v: '4.22.55', date: '20 dicembre 2026', items: ['Home: palette unica (crema, nero caldo, oro champagne) e angoli uguali su tutte le carte; la fascia «Installa l’app» non è più ocra pieno', 'Musica di sottofondo rifatta: piano elettrico caldo, pad morbidi, basso più udibile sul telefono, riverbero scuro, stereo più largo, accordi con nona e melodia più rada'] },
-    { v: '4.22.54', date: '20 dicembre 2026', items: ['Leggibilità: etichette, badge e link «indietro» più grandi (nessun testo sotto ~11 px); area di tocco da 44 px per avatar e pulsante vocale'] },
-    { v: '4.22.55', date: '19 dicembre 2026', items: ['Capelli: il tono della fronte AI si corregge per pixel (pelle chiara e poco satura) anche dove sale molto sopra l’ovale del viso; niente blocchi o bordi netti'] },
+    { v: '4.22.57-hub', date: '20 dicembre 2026', items: ['Ponte con Jarvis v2: riepilogo sempre aggiornato, esito delle azioni, più affidabile all’apertura'] },
+    { v: '4.22.57-hub', date: '20 dicembre 2026', items: ['Versione «hub»: collegata a Jarvis (Super AI Hub), nessun altro cambiamento'] },
+    { v: '4.22.53', date: '19 dicembre 2026', items: ['Capelli: il tono della fronte AI si corregge per pixel (pelle chiara e poco satura) anche dove sale molto sopra l’ovale del viso; niente blocchi o bordi netti'] },
     { v: '4.22.52', date: '19 dicembre 2026', items: ['Capelli: la fronte generata dall’AI (sopra le sopracciglia) viene riportata al tono della pelle vera: meno schiarita e meno rosata'] },
     { v: '4.22.51', date: '19 dicembre 2026', items: ['Occhiali: frammenti chiari sul bordo interno delle lenti (101901) tornano scuri'] },
     { v: '4.22.50', date: '19 dicembre 2026', items: ['Occhiali più reali: bordi morbidi come la foto, ombra ampia e ombra di contatto sul volto, riflesso di luce e dominante dell’ambiente sulla montatura, lenti più trasparenti'] },
@@ -13,9 +13,9 @@
     { v: '4.22.48', date: '19 dicembre 2026', items: ['Tinta capelli: via i tagli netti (rettangolo a sinistra, taglio verticale a destra), chiusi i buchi della maschera, più luce e ombra nei capelli ricolorati (meno effetto «dipinto»)'] },
     { v: '4.22.47', date: '19 dicembre 2026', items: ['Tinta capelli: se l’AI genera capelli rame/rossi la correzione ora copre tutta la chioma (prima ricolorava solo poche ciocche) e porta davvero al biondo scelto'] },
     { v: '4.22.46', date: '19 dicembre 2026', items: ['Occhiali: provati sulle foto vere (98844 e 101901). Via stanghette nelle lenti, ganci e stanghette ripiegate sopra la montatura, riflessi sotto; borchie e lucido del bordo non si bucano più'] },
-    { v: '4.22.55', date: '18 dicembre 2026', items: ['Occhiali con foto: alla scansione si tolgono cerniere e stanghette che sporgono, riflessi sotto le lenti e stanghette viste in trasparenza; la montatura viene ricentrata'] },
-    { v: '4.22.55', date: '18 dicembre 2026', items: ['Tinta capelli: il biondo non diventa più rosa/salmone (colore finale calcolato e dato all’AI, correzione locale anche sulle ciocche laterali)', 'Occhiali con foto: via i riflessi sotto le lenti, lenti leggermente trasparenti per integrarsi col viso'] },
-    { v: '4.22.55', date: '17 dicembre 2026', items: ['Tinta capelli scura: niente più chiazze chiare su fronte, collo e spalle'] },
+    { v: '4.22.53', date: '18 dicembre 2026', items: ['Occhiali con foto: alla scansione si tolgono cerniere e stanghette che sporgono, riflessi sotto le lenti e stanghette viste in trasparenza; la montatura viene ricentrata'] },
+    { v: '4.22.53', date: '18 dicembre 2026', items: ['Tinta capelli: il biondo non diventa più rosa/salmone (colore finale calcolato e dato all’AI, correzione locale anche sulle ciocche laterali)', 'Occhiali con foto: via i riflessi sotto le lenti, lenti leggermente trasparenti per integrarsi col viso'] },
+    { v: '4.22.53', date: '17 dicembre 2026', items: ['Tinta capelli scura: niente più chiazze chiare su fronte, collo e spalle'] },
     { v: '4.22.41', date: '17 dicembre 2026', items: ['Home: banner «Il look di oggi» con i pezzi scelti e i colori del trucco', 'Avatar del Profilo in alto, saluto più compatto con il meteo a destra'] },
     { v: '4.22.40', date: '16 dicembre 2026', items: ['Home riordinata: saluto con data, nome e meteo; «Il look di oggi» come blocco principale; «Prova con l\'AI»', 'Saluto al maschile o al femminile secondo il Profilo', 'Le azioni secondarie sono in «Altre opzioni»', 'Anteprima colore dei capi: ora il capo cambia davvero colore'] },
     { v: '4.22.7', date: '13 dicembre 2026', items: ['Capelli: riga «Si applica: taglio · colore %» e intensità della tinta rispettata', 'Tolta la correzione attaccatura che lasciava un blocco sulla fronte'] },
