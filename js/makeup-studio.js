@@ -1098,37 +1098,39 @@
     const pc = newCanvas(w, h); pc.getContext('2d').putImageData(out, 0, 0);
     ax.save(); try { ax.filter = 'blur(0.8px)'; } catch (e) {} ax.globalCompositeOperation = 'source-over'; ax.globalAlpha = 1; ax.drawImage(pc, xL, yTop); ax.restore();
   }
-  /* La fronte sopra le sopracciglia arriva dall'AI e di solito è più chiara/rosata della pelle vera (guance e resto del viso restano originali).
-     Si riporta il tono della fronte AI a quello delle guance originali: solo sui pixel che sono pelle (i capelli non si toccano), con bordo morbido. */
+  /* La fronte sopra le sopracciglia arriva dall'AI e di solito è più chiara/biancastra della pelle vera (guance e resto del viso restano originali),
+     e può salire molto sopra l'ovale del viso. Si lavora per pixel: dove il colore è pelle (poco saturo e chiaro: i capelli sono saturi o scuri) si riporta
+     il tono a quello delle guance originali, in una fascia larga quanto il viso dalle sopracciglia in su, con bordi morbidi. */
   function matchForeheadTone(out, orig, P, fw) {
     const W = out.width, H = out.height, ox = out.getContext('2d', { willReadFrequently: true });
-    const by = (P[9] || P[151] || P[10]).y;
-    const up = FACE_OVAL_IDX.map(i => P[i]).filter(p => p && p.y <= by - fw * 0.02);
-    if (up.length < 6) return;
-    const xs = up.map(p => p.x), ys = up.map(p => p.y);
-    const xL = Math.max(0, Math.floor(Math.min(...xs))), xR = Math.min(W, Math.ceil(Math.max(...xs))), yT = Math.max(0, Math.floor(Math.min(...ys) - fw * 0.5)), yB = Math.min(H, Math.ceil(by));
+    const by = (P[9] || P[151] || P[10]).y, xl = P[234].x + fw * 0.03, xr = P[454].x - fw * 0.03;
+    const xL = Math.max(0, Math.floor(xl)), xR = Math.min(W, Math.ceil(xr)), yT = Math.max(0, Math.floor(by - fw * 1.5)), yB = Math.min(H, Math.ceil(by - fw * 0.02));
     const w = xR - xL, h = yB - yT; if (w < 20 || h < 10) return;
-    const mc = newCanvas(w, h), mx = mc.getContext('2d', { willReadFrequently: true }); mx.filter = 'blur(' + Math.max(2, fw * 0.02).toFixed(1) + 'px)'; mx.fillStyle = '#fff'; mx.beginPath();
-    up.forEach((p, k) => k ? mx.lineTo(p.x - xL, p.y - yT) : mx.moveTo(p.x - xL, p.y - yT)); mx.closePath(); mx.fill();
+    const mc = newCanvas(w, h), mx = mc.getContext('2d', { willReadFrequently: true }); const fe = Math.max(2, fw * 0.025);
+    mx.filter = 'blur(' + fe.toFixed(1) + 'px)'; mx.fillStyle = '#fff'; mx.fillRect(fe * 1.5, fe * 1.5, w - fe * 3, h - fe * 1.5 - fw * 0.05); // niente bordi netti (in basso la sfumatura è più lunga)
     const md = mx.getImageData(0, 0, w, h).data, img = ox.getImageData(xL, yT, w, h), d = img.data;
     const med = a => { a.sort((p, q) => p - q); return a[a.length >> 1] || 0; };
-    const dist = (r, g, b, ref) => { const dr = r - ref[0], dg = g - ref[1], db = b - ref[2]; return Math.sqrt(2 * dr * dr + 4 * dg * dg + 3 * db * db); };
     const ocx = orig.getContext('2d', { willReadFrequently: true });
     const patch = p => { const r = Math.max(3, Math.round(fw * 0.03)), x = Math.max(0, Math.round(p.x) - r), y = Math.max(0, Math.round(p.y) - r), dd = ocx.getImageData(x, y, 2 * r + 1, 2 * r + 1).data, R = [], G = [], B = []; for (let i = 0; i < dd.length; i += 4) { R.push(dd[i]); G.push(dd[i + 1]); B.push(dd[i + 2]); } return [med(R), med(G), med(B)]; };
     const cl = patch(P[205] || P[50]), cr = patch(P[425] || P[280]);
     const cheek = [0, 1, 2].map(j => (cl[j] + cr[j]) / 2);
-    // tono attuale della fronte AI: mediana dei pixel interni alla maschera, scartando i più scuri (capelli)
+    // pelle = chiara e poco satura; capelli = saturi (rame, biondo) o scuri. Peso 0..1 con passaggio morbido
+    const skinW = k => {
+      const r = d[k], g = d[k + 1], b = d[k + 2], mx2 = Math.max(r, g, b), mn = Math.min(r, g, b), sat = mx2 ? (mx2 - mn) / mx2 : 0, l = .299 * r + .587 * g + .114 * b;
+      const sS = 1 - Math.max(0, Math.min(1, (sat - 0.40) / 0.12)), sL = Math.max(0, Math.min(1, (l - 85) / 35));
+      return (r >= g * 0.98 && g >= b * 0.9) ? sS * sL : 0;
+    };
     const R = [], G = [], B = [];
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x, k = i * 4; if (md[k + 3] < 230) continue; const l = .299 * d[k] + .587 * d[k + 1] + .114 * d[k + 2]; if (dist(d[k], d[k + 1], d[k + 2], cheek) > 110) continue; R.push(d[k]); G.push(d[k + 1]); B.push(d[k + 2]); }
-    if (R.length < 80) return;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = (y * w + x) * 4; if (md[k + 3] > 200 && skinW(k) > .9) { R.push(d[k]); G.push(d[k + 1]); B.push(d[k + 2]); } }
+    if (R.length < 150) return;
     const cur = [med(R), med(G), med(B)];
-    // la fronte è di norma poco più chiara delle guance (+3%); il guadagno è limitato per non esagerare
-    const g = [0, 1, 2].map(j => Math.max(.7, Math.min(1.08, cheek[j] * 1.03 / Math.max(1, cur[j]))));
+    // la fronte è di norma poco più chiara delle guance (+3%)
+    const gl = Math.max(.78, Math.min(1.08, (.299 * cheek[0] + .587 * cheek[1] + .114 * cheek[2]) * 1.03 / Math.max(1, .299 * cur[0] + .587 * cur[1] + .114 * cur[2])));
+    const g = [0, 1, 2].map(j => { const gj = Math.max(.7, Math.min(1.08, cheek[j] * 1.03 / Math.max(1, cur[j]))); return gl + (gj - gl) * 0.5; }); // luce piena, colore a metà: niente dominanti arancioni
     if (g.every(v => v > .97)) return;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const k = (y * w + x) * 4, a = md[k + 3] / 255; if (a <= 0) continue;
-      const dk = dist(d[k], d[k + 1], d[k + 2], cur); const sk = 1 - Math.max(0, Math.min(1, (dk - 45) / 45)); // 1 = pelle, 0 = altro (capelli, ombre forti)
-      const w2 = a * sk; if (w2 <= 0) continue;
+      const w2 = a * skinW(k); if (w2 <= 0) continue;
       for (let j = 0; j < 3; j++) d[k + j] = Math.max(0, Math.min(255, d[k + j] + (d[k + j] * g[j] - d[k + j]) * w2));
     }
     ox.putImageData(img, xL, yT);
