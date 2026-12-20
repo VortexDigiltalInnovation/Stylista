@@ -1269,3 +1269,16 @@ html body #panel-wardrobe #addFab{position:fixed;right:16px;bottom:calc(80px + e
 #mkControls .mk-hair-cols button{border:1px solid var(--gold-line,#c9b27a);background:transparent;color:inherit;border-radius:999px;padding:.4rem .8rem;font:inherit;min-height:32px}
 #mkControls .mk-hair-cols button.on{background:#0a0908;color:#e8d9b0;border-color:#0a0908}
 #mkControls .mk-hair-presets .mk-look b{font-size:.8rem}
+
+/* Leggibilità e tocco (4.22.54): niente testo sotto ~11,5 px e bersagli di tocco da almeno 44 px senza cambiare il layout */
+html body label{font-size:.72rem}
+html body .st-sw-l{font-size:.72rem}
+html body .hc-new{font-size:.64rem}
+html body .back-home{font-size:.7rem;padding:10px 0;min-height:44px}
+html body .ui-kicker,html body .dc-kicker{font-size:.68rem}
+html body #dailyGapBox .gap-card .gap-kicker,html body #dailyGapBox .gap-card .ui-kicker{font-size:.66rem}
+html body a.hv2-avatar,html body #morningSpeakBtn{position:relative}
+html body a.hv2-avatar::after,html body #morningSpeakBtn::after{content:"";position:absolute;inset:-6px}
+html body .tabs .tab-btn span,html body .tab-btn>span{font-size:.7rem}
+html body .mks-links a{font-size:.72rem}
+html body .st-chip-f b,html body .mk-cat span{font-size:.72rem}

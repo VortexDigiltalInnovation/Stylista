@@ -1,6 +1,3 @@
-# Stylista 4.22.54
-- Collegamento con Super AI Hub (Jarvis): l'app pubblica un riepilogo in sola lettura (numero di capi e outfit salvati) e Jarvis può aprire Oggi, Prova/Trucco e Guardaroba. Nessun dato esce dal dispositivo e nessuna azione modifica i dati.
-
 # Stylista 4.22.43
 - Groq sfruttato davvero dal Worker: le richieste brevi senza foto (consigli, chat dello stylist, didascalie) partono da Groq, in frazioni di secondo, e risparmiano la quota gratuita di Gemini per le foto. Richieste lunghe o con foto: prima Gemini, poi Groq.
 - Groq ora legge anche le foto (cataloga un capo, analizza un look) e rispetta lo schema JSON dell'app; prima il Worker lo usava solo per il testo.
