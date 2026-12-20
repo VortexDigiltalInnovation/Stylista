@@ -1,3 +1,6 @@
+# Stylista 4.22.58-hub
+- Gesto Indietro di Android: chiude la finestra o il pannello aperto (modifica capo, pannelli dello stilista) invece di cambiare schermata.
+
 # Stylista 4.22.57-hub
 - Ponte con Jarvis v2: riepilogo aggiornato appena l'app salva, esito delle azioni, parametri ripuliti, nuovi tentativi se l'app non è pronta.
 

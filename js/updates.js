@@ -1,10 +1,11 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.22.57-hub';
+  const VERSION = '4.22.58-hub';
   const LOG = [
-    { v: '4.22.57-hub', date: '20 dicembre 2026', items: ['Ponte con Jarvis v2: riepilogo sempre aggiornato, esito delle azioni, più affidabile all’apertura'] },
-    { v: '4.22.57-hub', date: '20 dicembre 2026', items: ['Versione «hub»: collegata a Jarvis (Super AI Hub), nessun altro cambiamento'] },
+    { v: '4.22.58-hub', date: '20 dicembre 2026', items: ['Gesto Indietro di Android: chiude la finestra o il pannello aperto invece di cambiare schermata'] },
+    { v: '4.22.58-hub', date: '20 dicembre 2026', items: ['Ponte con Jarvis v2: riepilogo sempre aggiornato, esito delle azioni, più affidabile all’apertura'] },
+    { v: '4.22.58-hub', date: '20 dicembre 2026', items: ['Versione «hub»: collegata a Jarvis (Super AI Hub), nessun altro cambiamento'] },
     { v: '4.22.53', date: '19 dicembre 2026', items: ['Capelli: il tono della fronte AI si corregge per pixel (pelle chiara e poco satura) anche dove sale molto sopra l’ovale del viso; niente blocchi o bordi netti'] },
     { v: '4.22.52', date: '19 dicembre 2026', items: ['Capelli: la fronte generata dall’AI (sopra le sopracciglia) viene riportata al tono della pelle vera: meno schiarita e meno rosata'] },
     { v: '4.22.51', date: '19 dicembre 2026', items: ['Occhiali: frammenti chiari sul bordo interno delle lenti (101901) tornano scuri'] },
