@@ -3,18 +3,18 @@
 .mk-tabs button{flex:1;padding:11px 8px;font:500 .78rem/1 'Jost',system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;background:transparent;color:inherit;border:0;cursor:pointer;min-height:44px}
 .mk-tabs button.on{background:var(--text,#1c1a17);color:var(--surface,#f6f2ea)}
 .mk-tab-hidden{display:none!important}
-.profile-summary-text{margin:10px 0 0;font-size:.92rem;line-height:1.5}
-.profile-rules{margin-top:10px;font-size:.86rem}
+.profile-summary-text{margin:10px 0 0;font-size:0.9rem;line-height:1.5}
+.profile-rules{margin-top:10px;font-size:0.9rem}
 .profile-rules summary{cursor:pointer;font-weight:500;min-height:32px}
 .profile-rules ul{margin:8px 0 0 18px;padding:0}
 #panel-settings .menu-card{margin-bottom:14px}
 /* Prova capi: nomi su due righe, mai troncati con puntini */
-#stGrid .st-name{white-space:normal;overflow:visible;text-overflow:clip;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.2;font-size:.66rem;padding-top:18px}
+#stGrid .st-name{white-space:normal;overflow:visible;text-overflow:clip;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.2;font-size:0.72rem;padding-top:18px}
 
 
 .profile-editor{padding:0}
 .profile-editor>summary{cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:14px 16px;margin:0;border:0;box-shadow:none;background:transparent;font:500 .8rem 'Jost',sans-serif;letter-spacing:.1em;text-transform:uppercase;list-style:none;min-height:48px}
-.profile-editor>summary::after{content:'+';font-size:1.2rem}.profile-editor[open]>summary::after{content:'–'}
+.profile-editor>summary::after{content:'+';font-size:1.25rem}.profile-editor[open]>summary::after{content:'–'}
 .profile-editor>summary::-webkit-details-marker{display:none}
 .profile-editor>*:not(summary){margin-left:16px;margin-right:16px}
 .profile-editor>*:last-child{margin-bottom:16px}
@@ -22,10 +22,10 @@
 .danger-zone{margin-top:18px;padding-top:12px;border-top:1px solid var(--border)}
 .danger-zone>summary{cursor:pointer;font-weight:500;min-height:36px}
 .danger-zone .danger{margin-top:10px}
-.mk-why{margin-top:8px;font-size:.86rem}.mk-why>summary{cursor:pointer;min-height:32px}
+.mk-why{margin-top:8px;font-size:0.9rem}.mk-why>summary{cursor:pointer;min-height:32px}
 
 /* Prova capi: sottotitolo al posto del banner, barra solo con azioni, anteprima compatta */
-.st-subtitle{margin:0 0 10px;font-size:.82rem;line-height:1.35}
+.st-subtitle{margin:0 0 10px;font-size:0.8rem;line-height:1.35}
 .st-subtitle.err{color:var(--err)}.st-subtitle.ok{color:var(--ok)}
 #panel-fitting .st-bar p{display:none}
 #panel-fitting .st-bar{grid-template-columns:1fr 1fr}
@@ -38,7 +38,7 @@
 .wd-chips button{flex:0 0 auto;padding:8px 12px;min-height:36px;font:500 .72rem 'Jost',sans-serif;letter-spacing:.06em;text-transform:uppercase;background:transparent;color:inherit;border:1px solid var(--border);border-radius:999px;cursor:pointer}
 .wd-chips button.on{background:var(--text);color:var(--surface);border-color:var(--text)}
 .item-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-.item-more{margin-top:8px}.item-more>summary{cursor:pointer;font-size:.8rem;min-height:36px;color:var(--gold)}
+.item-more{margin-top:8px}.item-more>summary{cursor:pointer;font-size:0.8rem;min-height:36px;color:var(--gold)}
 .item-more .card-actions{margin-top:10px}
 /* Oggi */
 .home-shortcuts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 14px}
@@ -56,7 +56,7 @@
   #mkEditor .mk-stage{position:relative!important;top:auto!important;width:min(100cqw,calc(100cqh * var(--r,.75)))!important;height:auto!important;max-height:100%!important;aspect-ratio:var(--r,.75)!important;flex:0 0 auto;border:0}
   #mkEditor .mk-dock{flex:0 0 auto;display:flex;flex-direction:column;max-height:52dvh;min-height:0;background:var(--surface);border-top:1px solid var(--border);box-shadow:0 -8px 24px -16px rgba(0,0,0,.4)}
   #mkEditor .mk-dock-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:4px 12px 0;touch-action:pan-y}
-  #mkEditor .mk-status{margin:.35rem 0 0;font-size:.74rem;min-height:0}
+  #mkEditor .mk-status{margin:.35rem 0 0;font-size:0.8rem;min-height:0}
   #mkEditor .mk-controls{margin-top:.2rem;overflow:visible}
   #mkEditor .mk-ctl-head{display:none!important}
   #mkEditor .mk-catwrap{flex:0 0 auto;margin:0;background:var(--surface);border-top:1px solid var(--border)}
@@ -68,8 +68,8 @@
 #mkControls .mk-hair-presets .mk-look{min-width:0!important;width:auto!important;padding:.5rem .3rem .55rem!important;align-items:center;text-align:center;gap:2px}
 .hc-th{display:block;width:100%}
 .hc-svg{display:block;width:50px;height:62px;margin:0 auto}
-#mkControls .mk-hair-presets .mk-look b{font-size:.74rem;line-height:1.15}
-#mkControls .mk-hair-presets .mk-look small{font-size:.62rem;line-height:1.2;opacity:.8}
+#mkControls .mk-hair-presets .mk-look b{font-size:0.8rem;line-height:1.15}
+#mkControls .mk-hair-presets .mk-look small{font-size:0.72rem;line-height:1.2;opacity:.8}
 #mkControls .mk-hair-tabs{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}
 #mkControls .mk-hair-tabs::-webkit-scrollbar{display:none}
 #mkControls .mk-hair-tabs .mk-pill{flex:0 0 auto}
@@ -105,7 +105,7 @@ button.primary,button.secondary,.st-solid,.st-line,.st-gen,.mk-ic,
 .home-shortcuts a,.onb2-actions .primary,.onb2-actions .secondary{
   min-height:var(--btn-h)!important;
   padding:10px 16px!important;
-  font-family:'Jost',system-ui,sans-serif!important;
+  font-family:var(--font-body)!important;
   font-size:var(--type-ui)!important;
   font-weight:500!important;
   letter-spacing:.04em!important;
@@ -114,9 +114,9 @@ button.primary,button.secondary,.st-solid,.st-line,.st-gen,.mk-ic,
   line-height:1.25!important;
 }
 button.primary,.st-solid,.st-gen{
-  background:linear-gradient(180deg,#e0c992 0%,#c9a96a 100%)!important;
+  background:linear-gradient(180deg,#e8cf98 0%,#c2a15f 100%)!important;
   color:#1a1612!important;
-  border:1px solid #b8955a!important;
+  border:1px solid #c2a15f!important;
   box-shadow:0 1px 0 rgba(255,255,255,.35) inset,0 6px 16px -8px rgba(0,0,0,.45)!important;
 }
 button.secondary,.st-line{
@@ -135,7 +135,7 @@ button.secondary,.st-line{
 .st-gen{height:42px!important;padding:0 14px!important;border-radius:12px!important}
 
 /* Testi più leggibili */
-body,button,input,select,textarea{font-family:'Jost',system-ui,sans-serif}
+body,button,input,select,textarea{font-family:var(--font-body)}
 .sub,p.sub,.st-hint,.st-bar p,.mk-status{font-size:var(--type-sm)!important;line-height:1.45!important;color:var(--muted)}
 h2,h3,.mk-ctl-head b{font-family:var(--font-display),'Bodoni Moda',serif;font-weight:500;letter-spacing:.02em}
 
@@ -158,7 +158,7 @@ h2,h3,.mk-ctl-head b{font-family:var(--font-display),'Bodoni Moda',serif;font-we
   padding:4px 8px 2px!important;margin:0!important;gap:8px;min-height:0
 }
 #panel-fitting .screen-intro.st-intro h2{
-  font-size:1.05rem!important;margin:0!important;line-height:1.2
+  font-size:1.1rem!important;margin:0!important;line-height:1.2
 }
 #panel-fitting .st-link{font-size:var(--type-label)!important;letter-spacing:.08em!important;padding:2px 0!important}
 #panel-fitting .st-zones{
@@ -191,9 +191,9 @@ h2,h3,.mk-ctl-head b{font-family:var(--font-display),'Bodoni Moda',serif;font-we
 .mk-top .mk-ic,
 .mk-tools .mk-pill,
 .mk-tools button{
-  background:linear-gradient(180deg,#e0c992 0%,#c9a96a 100%)!important;
+  background:linear-gradient(180deg,#e8cf98 0%,#c2a15f 100%)!important;
   color:#1a1612!important;
-  border:1px solid #b8955a!important;
+  border:1px solid #c2a15f!important;
   box-shadow:0 1px 0 rgba(255,255,255,.35) inset,0 4px 12px -8px rgba(0,0,0,.4)!important;
   border-radius:10px!important;
   font-weight:500!important;
@@ -220,9 +220,9 @@ h2,h3,.mk-ctl-head b{font-family:var(--font-display),'Bodoni Moda',serif;font-we
   color:#1a1612!important;
 }
 .mk-catbar .mk-cat.on{
-  background:linear-gradient(180deg,#e0c992 0%,#c9a96a 100%)!important;
+  background:linear-gradient(180deg,#e8cf98 0%,#c2a15f 100%)!important;
   border-radius:10px 10px 0 0;
-  box-shadow:inset 0 2px 0 #b8955a;
+  box-shadow:inset 0 2px 0 #c2a15f;
 }
 
 /* ===== Contieni solo l’overflow orizzontale, NON bloccare lo scroll verticale ===== */
@@ -253,28 +253,28 @@ body{
 /* ===== Profilo razionalizzato ===== */
 #panel-profile{display:flex;flex-direction:column;gap:10px}
 #panel-profile .screen-intro{padding:2px 2px 0;margin:0}
-#panel-profile .screen-intro h2{font-size:1.15rem;margin:0 0 2px}
-#panel-profile .screen-intro .sub{font-size:.86rem;margin:0;line-height:1.4}
+#panel-profile .screen-intro h2{font-size:1.1rem;margin:0 0 2px}
+#panel-profile .screen-intro .sub{font-size:0.9rem;margin:0;line-height:1.4}
 #panel-profile .card{padding:12px 14px;margin:0}
 #panel-profile #threadCard{order:0}
 #panel-profile #threadCard h3{font-size:1rem;margin:0 0 4px}
-#panel-profile #threadSummary{font-size:.86rem;line-height:1.4;margin:0 0 6px}
+#panel-profile #threadSummary{font-size:0.9rem;line-height:1.4;margin:0 0 6px}
 #panel-profile #threadBadges{gap:6px;margin:4px 0 8px!important}
 #panel-profile #threadBadges span,
 #panel-profile #threadBadges .badge,
 #panel-profile #threadBadges i{
   display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;
-  border:1px solid var(--border,rgba(180,160,130,.35));font-size:.72rem;letter-spacing:.04em
+  border:1px solid var(--border,rgba(180,160,130,.35));font-size:0.72rem;letter-spacing:.04em
 }
 #panel-profile #profileEditBtn{width:100%;margin-top:4px}
 #panel-profile #profileResultCard{order:1}
 #panel-profile #profileResultCard>h2{font-size:1rem;margin:0 0 8px}
-#panel-profile #profileSummary{font-size:.88rem;line-height:1.45}
+#panel-profile #profileSummary{font-size:0.9rem;line-height:1.45}
 #panel-profile #profileSummary .row-2,
 #panel-profile .profile-editor .row-2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #panel-profile .profile-editor{margin-top:10px;padding:0;border:1px solid var(--hair,rgba(180,160,130,.25));border-radius:12px;background:transparent}
 #panel-profile .profile-editor>summary{
-  list-style:none;cursor:pointer;padding:10px 12px;font-size:.78rem;letter-spacing:.08em;
+  list-style:none;cursor:pointer;padding:10px 12px;font-size:0.8rem;letter-spacing:.08em;
   text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:8px
 }
 #panel-profile .profile-editor>summary::-webkit-details-marker{display:none}
@@ -283,12 +283,12 @@ body{
 #panel-profile .profile-editor[open]>summary{border-bottom:1px solid var(--hair,rgba(180,160,130,.25))}
 #panel-profile .profile-editor>*:not(summary){padding-left:12px;padding-right:12px}
 #panel-profile .profile-editor>p.sub{padding-top:8px;margin:0 0 8px}
-#panel-profile .profile-editor label{font-size:.78rem;margin-top:8px;display:block}
+#panel-profile .profile-editor label{font-size:0.8rem;margin-top:8px;display:block}
 #panel-profile .profile-editor input,
-#panel-profile .profile-editor select{min-height:40px;width:100%;box-sizing:border-box;font-size:.9rem}
-#panel-profile .profile-editor .checkbox-row{margin-top:8px!important;font-size:.86rem;text-transform:none;letter-spacing:0}
+#panel-profile .profile-editor select{min-height:40px;width:100%;box-sizing:border-box;font-size:0.9rem}
+#panel-profile .profile-editor .checkbox-row{margin-top:8px!important;font-size:0.9rem;text-transform:none;letter-spacing:0}
 #panel-profile #analyzeProfileBtn{width:100%;margin:10px 0 8px}
-#panel-profile #profileStatus{margin:0 0 8px;font-size:.84rem}
+#panel-profile #profileStatus{margin:0 0 8px;font-size:0.8rem}
 #panel-profile .persona-host{margin:4px 0 8px}
 @media (max-width:400px){
   #panel-profile .profile-editor .row-2,
@@ -299,23 +299,23 @@ body{
 #panel-profile .pf-status{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
 #panel-profile .pf-dot{
   display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;
-  font-size:.72rem;letter-spacing:.04em;border:1px solid var(--border,rgba(180,160,130,.35));color:var(--muted)
+  font-size:0.72rem;letter-spacing:.04em;border:1px solid var(--border,rgba(180,160,130,.35));color:var(--muted)
 }
 #panel-profile .pf-dot[data-state="ok"]{
-  background:linear-gradient(180deg,#e0c992 0%,#c9a96a 100%);color:#1a1612;border-color:#b8955a;font-weight:500
+  background:linear-gradient(180deg,#e8cf98 0%,#c2a15f 100%);color:#1a1612;border-color:#c2a15f;font-weight:500
 }
 #panel-profile #threadBadges{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}
-#panel-profile .pf-effects{margin:0 0 10px;font-size:.86rem;line-height:1.4;color:var(--text)}
+#panel-profile .pf-effects{margin:0 0 10px;font-size:0.9rem;line-height:1.4;color:var(--text)}
 #panel-profile #profileEditBtn{width:100%}
 #panel-profile .pf-photos{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0}
 #panel-profile .pf-photo{display:flex;flex-direction:column;gap:4px;padding:10px;border:1px dashed var(--border,rgba(180,160,130,.4));border-radius:12px}
-#panel-profile .pf-photo label{margin:0;font-size:.78rem}
-#panel-profile .pf-photo input[type=file]{font-size:.78rem;width:100%}
-#panel-profile .pf-photo small{font-size:.72rem}
+#panel-profile .pf-photo label{margin:0;font-size:0.8rem}
+#panel-profile .pf-photo input[type=file]{font-size:0.8rem;width:100%}
+#panel-profile .pf-photo small{font-size:0.72rem}
 #panel-profile .pf-adv{margin:8px 0;border:0}
-#panel-profile .pf-adv>summary{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);cursor:pointer;padding:6px 0}
+#panel-profile .pf-adv>summary{font-size:0.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);cursor:pointer;padding:6px 0}
 #panel-profile .pf-badges{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
-#panel-profile #profileSummary .profile-summary-text{font-size:.88rem;line-height:1.45;margin:0 0 8px}
+#panel-profile #profileSummary .profile-summary-text{font-size:0.9rem;line-height:1.45;margin:0 0 8px}
 @media (max-width:420px){
   #panel-profile .pf-photos{grid-template-columns:1fr}
 }
@@ -323,13 +323,13 @@ body{
 /* Onboarding allineato al Profilo */
 .onb2-pf-status{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
 .onb2-pf-dot{
-  display:inline-flex;padding:4px 10px;border-radius:999px;font-size:.72rem;
+  display:inline-flex;padding:4px 10px;border-radius:999px;font-size:0.72rem;
   border:1px solid var(--border,rgba(180,160,130,.35));color:var(--muted)
 }
 .onb2-pf-dot.ok{
-  background:linear-gradient(180deg,#e0c992 0%,#c9a96a 100%);color:#1a1612;border-color:#b8955a;font-weight:500
+  background:linear-gradient(180deg,#e8cf98 0%,#c2a15f 100%);color:#1a1612;border-color:#c2a15f;font-weight:500
 }
-.onb2-status.bad{color:var(--err,#c44);font-size:.86rem;line-height:1.4}
+.onb2-status.bad{color:var(--err,#c44);font-size:0.9rem;line-height:1.4}
 
 /* ===== 4.5.3 Fix scroll verticale pagina ===== */
 html,body{
@@ -378,7 +378,7 @@ html.mk-fs-open,html.mk-fs-open body{overflow:hidden!important}
 }
 /* intro pagine più corte */
 .screen-intro{padding:4px 2px 6px!important;margin:0 0 6px!important}
-.screen-intro h2{font-size:1.15rem!important;margin:0 0 2px!important;line-height:1.2!important}
+.screen-intro h2{font-size:1.1rem!important;margin:0 0 2px!important;line-height:1.2!important}
 .screen-intro p,.screen-intro .sub{font-size:var(--ux-body)!important;margin:0!important;line-height:1.35!important;color:var(--muted)}
 /* card compatte */
 .panel .card{padding:12px 14px!important;margin:0 0 var(--ux-gap)!important;border-radius:var(--ux-radius)!important}
@@ -389,7 +389,7 @@ html.mk-fs-open,html.mk-fs-open body{overflow:hidden!important}
 #panel-shopping .card>p.sub:last-of-type{display:none}
 /* bottoni più chiari */
 button.primary,button.secondary,.primary,.secondary{
-  min-height:44px;border-radius:10px;font-size:.86rem;letter-spacing:.02em;text-transform:none!important;font-weight:500
+  min-height:44px;border-radius:10px;font-size:0.9rem;letter-spacing:.02em;text-transform:none!important;font-weight:500
 }
 /* makeup editor: barra superiore leggera, status corto */
 #mkEditor .mk-top{padding:6px 8px!important;gap:6px!important}
@@ -399,18 +399,18 @@ button.primary,button.secondary,.primary,.secondary{
 }
 #mkEditor .mk-dock{padding-top:4px}
 #mkEditor .mk-tabs button,#mkEditor .mk-dock [data-cat]{
-  font-size:.68rem!important;letter-spacing:.04em!important;text-transform:none!important
+  font-size:0.72rem!important;letter-spacing:.04em!important;text-transform:none!important
 }
 /* home: meno rumore */
 #panel-home .shopping-mode-hint,#shoppingModeHint{display:none!important}
-#panel-home .ui-stats span{font-size:.62rem}
+#panel-home .ui-stats span{font-size:0.72rem}
 /* profilo già razionalizzato: conferma densità */
 #panel-profile .card{padding:12px 14px!important}
 /* fitting: intro corta */
 #panel-fitting .screen-intro{padding-bottom:2px!important}
 #panel-fitting .st-intro{min-height:0!important;padding:4px 0!important}
 /* armadio */
-#panel-wardrobe .screen-intro a.makeup-entry{font-size:.82rem}
+#panel-wardrobe .screen-intro a.makeup-entry{font-size:0.8rem}
 /* rimuovi eccessi di uppercase UI */
 .event-chip,.wd-chips button,.tab-btn span{text-transform:none!important;letter-spacing:.02em!important}
 
@@ -440,7 +440,7 @@ button.primary,button.secondary,.primary,.secondary{
 #mkEditor .mk-top .mk-save,
 #mkEditor #mkTopBar .mk-save{
   flex:0 0 auto;min-height:36px!important;height:36px!important;padding:0 12px!important;
-  font-size:.78rem!important;margin:0!important;border-radius:10px!important
+  font-size:0.8rem!important;margin:0!important;border-radius:10px!important
 }
 #mkEditor .mk-top .mk-grow{flex:1 1 auto;min-width:4px}
 /* spazio gesture bordo sinistro (safe visual) */
@@ -496,7 +496,7 @@ button.primary,button.secondary,.primary,.secondary{
   border-radius:8px;
 }
 #stGrid .st-name{
-  font-size:.62rem!important;
+  font-size:0.72rem!important;
   line-height:1.2!important;
   padding:4px 2px 0!important;
   -webkit-line-clamp:2!important;
@@ -533,7 +533,7 @@ button.primary,button.secondary,.primary,.secondary{
 }
 #wardrobeGrid[data-view="icons"] .pt-label,
 #wardrobeGrid .photo-tile-icon .pt-label{
-  font-size:.58rem!important;
+  font-size:0.72rem!important;
   line-height:1.15!important;
   text-align:center;
   max-width:100%;
@@ -545,7 +545,7 @@ button.primary,button.secondary,.primary,.secondary{
 }
 #wardrobeGrid[data-view="icons"] .pt-cat{display:none}
 #wardrobeGrid[data-view="icons"] .pt-flag{
-  position:absolute;top:2px;right:2px;font-size:.7rem
+  position:absolute;top:2px;right:2px;font-size:0.72rem
 }
 #wardrobeGrid[data-view="photos"]{
   display:grid!important;
@@ -584,13 +584,13 @@ button.primary,button.secondary,.primary,.secondary{
   overflow:auto;
 }
 .tutor-progress{
-  font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;
+  font-size:0.72rem;letter-spacing:.12em;text-transform:uppercase;
   color:var(--muted,#7a7166);margin:0 0 6px;
 }
-.tutor-title{margin:0 0 6px;font-size:1.05rem;line-height:1.25}
-.tutor-body{margin:0 0 12px;font-size:.9rem;line-height:1.4;color:var(--muted,#5c554c)}
+.tutor-title{margin:0 0 6px;font-size:1.1rem;line-height:1.25}
+.tutor-body{margin:0 0 12px;font-size:0.9rem;line-height:1.4;color:var(--muted,#5c554c)}
 .tutor-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
-.tutor-actions button{min-height:40px;padding:0 14px;font-size:.82rem}
+.tutor-actions button{min-height:40px;padding:0 14px;font-size:0.8rem}
 .tutor-target{
   position:relative;z-index:12001;
   animation:tutorPulse 1.6s ease-in-out infinite;
@@ -655,14 +655,14 @@ html.tutor-open{overflow:hidden}
 
 /* Dove comprare · singolo prodotto */
 .mks.mks-one{margin:10px 0 4px;padding:10px 12px;border:1px solid var(--border,#e5ddd0);border-radius:12px;background:var(--surface-2,rgba(0,0,0,.03))}
-.mks.mks-one h4{margin:0 0 8px;font-size:.78rem;letter-spacing:.06em;text-transform:none}
+.mks.mks-one h4{margin:0 0 8px;font-size:0.8rem;letter-spacing:.06em;text-transform:none}
 
 .mks-list li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--border,#e8e0d4)}
 .mks-list li:first-child{border-top:0;padding-top:0}
-.mks-list b{display:block;font-size:.85rem}
-.mks-list span{display:block;font-size:.72rem;color:var(--muted)}
+.mks-list b{display:block;font-size:0.9rem}
+.mks-list span{display:block;font-size:0.72rem;color:var(--muted)}
 .mks-links{display:flex;flex-wrap:wrap;gap:6px}
-.mks-links a{font-size:.72rem;padding:6px 10px;border-radius:999px;border:1px solid var(--gold-line,rgba(180,140,70,.4));color:var(--text);text-decoration:none;background:var(--surface,#fff)}
+.mks-links a{font-size:0.72rem;padding:6px 10px;border-radius:999px;border:1px solid var(--gold-line,rgba(180,140,70,.4));color:var(--text);text-decoration:none;background:var(--surface,#fff)}
 .mks-tiers{margin-bottom:6px}
 
 /* ===== Dock trucco: stage con aspect-ratio corretto (niente faccia allargata) + scroll controlli ===== */
@@ -816,15 +816,15 @@ main,
 /* dialogo di conferma interno (sostituisce confirm(), che bloccava l'app con il gesto indietro) */
 .mk-confirm{position:fixed;inset:0;z-index:10050;display:grid;place-items:center;background:rgba(15,12,8,.45);padding:24px}
 .mk-confirm-box{max-width:340px;width:100%;background:var(--surface,#fff);border:1px solid var(--border,#e5ddd0);padding:20px 18px 14px;box-shadow:0 18px 50px -18px rgba(0,0,0,.5)}
-.mk-confirm-box p{margin:0 0 14px;font-size:.95rem;line-height:1.4}
+.mk-confirm-box p{margin:0 0 14px;font-size:0.9rem;line-height:1.4}
 .mk-confirm-row{display:flex;gap:8px;justify-content:flex-end}
-.mk-confirm-row button{min-height:42px;padding:0 14px;font-size:.8rem}
+.mk-confirm-row button{min-height:42px;padding:0 14px;font-size:0.8rem}
 
 /* barra inferiore a scomparsa */
 #mkEditor .mk-catwrap{max-height:120px;transition:max-height .28s ease,opacity .2s ease}
 #mkEditor.mk-bar-hidden .mk-catwrap{max-height:0!important;opacity:0;overflow:hidden!important;border-top-width:0!important;padding:0!important;pointer-events:none}
 .mk-bar-handle{display:none;flex:0 0 auto;width:100%;height:22px;border:0;border-top:1px solid var(--border,#e5ddd0);background:var(--surface,#fff);padding:0;min-height:0!important;cursor:pointer;place-items:center}
-.mk-bar-handle span{display:block;width:44px;height:4px;border-radius:4px;background:var(--gold-line,#b39a58);opacity:.8}
+.mk-bar-handle span{display:block;width:44px;height:4px;border-radius:4px;background:var(--gold-line,#c2a15f);opacity:.8}
 #mkEditor.mk-bar-hidden .mk-bar-handle{display:grid;padding-bottom:env(safe-area-inset-bottom,0)}
 
 /* pannello Capelli: lo scorrimento verticale parte anche da sopra le miniature */
@@ -837,7 +837,7 @@ main,
 
 /* «Applica taglio AI»: pulsante compatto, non copre più le miniature */
 #mkEditor .mk-hair-actions{position:sticky;bottom:6px;z-index:2;display:flex;flex-wrap:nowrap;justify-content:flex-end;gap:6px;background:transparent!important;padding:0!important;margin:8px 0 0!important;pointer-events:none}
-#mkEditor .mk-hair-actions button{pointer-events:auto;flex:0 0 auto!important;width:auto!important;min-height:34px!important;padding:0 14px!important;font-size:.72rem!important;letter-spacing:.06em;border-radius:999px;box-shadow:0 6px 16px -8px rgba(0,0,0,.5)}
+#mkEditor .mk-hair-actions button{pointer-events:auto;flex:0 0 auto!important;width:auto!important;min-height:34px!important;padding:0 14px!important;font-size:0.72rem!important;letter-spacing:.06em;border-radius:999px;box-shadow:0 6px 16px -8px rgba(0,0,0,.5)}
 
 /* cursore intensità nella foto: sottile, quasi trasparente, si evidenzia solo mentre lo trascini */
 #mkEditor .mk-vs{right:0;top:30%;bottom:34%;width:30px;opacity:.3;transition:opacity .25s}
@@ -860,7 +860,7 @@ main,
 
 /* Matita occhi: selettore modelli con miniature */
 #mkEditor #mkControls .mk-liners{display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto}
-.mk-liners .mk-liner{flex:0 0 88px;min-height:72px;padding:4px;display:flex;flex-direction:column;align-items:center;gap:2px;background:#fff;color:#2b2626;border:2px solid #d4cfcc;border-radius:10px;font-size:11px;line-height:1.2}
+.mk-liners .mk-liner{flex:0 0 88px;min-height:72px;padding:4px;display:flex;flex-direction:column;align-items:center;gap:2px;background:#fff;color:#2b2626;border:2px solid #d4cfcc;border-radius:10px;font-size:0.72rem;line-height:1.2}
 .mk-liners .mk-liner canvas{width:76px;height:43px}
 .mk-liners .mk-liner.on{border-color:#d6407a;color:#b02a60;font-weight:700}
 /* 4 schede, Prova con selettore, Oggi con l'outfit in primo piano, attese AI */
@@ -930,7 +930,7 @@ html body #panel-wardrobe #addFab{position:fixed;right:16px;bottom:calc(80px + e
 #addHub .add-tiles::-webkit-scrollbar{display:none}
 #addHub .add-tile{min-width:0;flex-direction:row;justify-content:center;align-items:center;gap:6px;min-height:40px;padding:6px 12px;border-radius:999px;border-width:1px;white-space:nowrap}
 #addHub .add-tile .at-icon{margin:0}#addHub .add-tile .at-icon svg{width:18px;height:18px}
-#addHub .add-tile strong{font-size:.82rem}#addHub .add-tile small{display:none}
+#addHub .add-tile strong{font-size:0.8rem}#addHub .add-tile small{display:none}
 /* galleria / fotocamera e miniature */
 #addHub input.add-native{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;overflow:hidden;pointer-events:none;padding:0!important;border:0!important}
 #addHub label[for="wardrobePhotosInput"]{display:none!important}
@@ -938,9 +938,9 @@ html body #panel-wardrobe #addFab{position:fixed;right:16px;bottom:calc(80px + e
 .add-pick button{margin:0;min-height:48px}
 .add-thumbs-row{display:flex;gap:6px;overflow-x:auto;padding:2px 0;scrollbar-width:none}
 .add-thumbs-row img{flex:0 0 auto;width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid var(--hair,rgba(120,110,95,.3))}
-.add-more{flex:0 0 auto;display:grid;place-items:center;width:56px;height:56px;border-radius:8px;background:var(--surface-2);font-size:.8rem}
-.add-count{margin:4px 0 6px;font-size:.82rem;color:var(--muted)}
-.add-clear{all:unset;cursor:pointer;color:var(--gold);text-decoration:underline;font-size:.82rem}
+.add-more{flex:0 0 auto;display:grid;place-items:center;width:56px;height:56px;border-radius:8px;background:var(--surface-2);font-size:0.8rem}
+.add-count{margin:4px 0 6px;font-size:0.8rem;color:var(--muted)}
+.add-clear{all:unset;cursor:pointer;color:var(--gold);text-decoration:underline;font-size:0.8rem}
 /* azione fissa in fondo */
 .add-foot{position:sticky;bottom:0;z-index:4;margin:10px -16px 0;padding:10px 16px;background:var(--surface,#fffdf9);border-top:1px solid var(--hair,rgba(120,110,95,.25))}
 .add-actions{display:flex;gap:8px}
@@ -988,7 +988,7 @@ html body #panel-wardrobe #addFab{position:fixed;right:16px;bottom:calc(80px + e
   height:34px!important;
   min-height:34px!important;
   padding:0 10px!important;
-  font-size:.72rem!important;
+  font-size:0.72rem!important;
   letter-spacing:.04em!important;
   margin:0 0 0 2px!important;
   border-radius:9px!important;
@@ -1029,7 +1029,7 @@ html body #panel-wardrobe #addFab{position:fixed;right:16px;bottom:calc(80px + e
 }
 #mkEditor .mk-stagebox > .mk-before span{
   display:block!important;
-  font-size:.45rem!important;
+  font-size:0.72rem!important;
   letter-spacing:.12em!important;
   padding:5px 0 2px!important;
 }
@@ -1060,7 +1060,7 @@ html body #panel-wardrobe #addFab{position:fixed;right:16px;bottom:calc(80px + e
 .whatif-box{margin-top:18px;padding-top:16px;border-top:1px solid var(--hair,rgba(0,0,0,.12))}
 .whatif-box .whatif-swatches{display:flex;flex-wrap:wrap;gap:12px;margin:14px 0}
 .whatif-box button.whatif-swatch{width:40px;height:40px;min-width:40px;min-height:40px!important;padding:0!important;margin:0;border-radius:50%!important;border:2px solid var(--hair,rgba(0,0,0,.18))!important;box-shadow:inset 0 0 0 2px rgba(255,255,255,.55);cursor:pointer;flex:0 0 auto}
-.whatif-box button.whatif-swatch:active,.whatif-box button.whatif-swatch.active{outline:2px solid var(--gold,#b8975a);outline-offset:2px}
+.whatif-box button.whatif-swatch:active,.whatif-box button.whatif-swatch.active{outline:2px solid var(--gold,#c2a15f);outline-offset:2px}
 .whatif-box canvas.whatif-canvas{display:block;width:100%;max-width:320px;height:auto;aspect-ratio:1/1;margin:8px auto 4px;border-radius:16px;background:transparent}
 .whatif-box canvas.whatif-canvas[hidden],.whatif-box [hidden]{display:none!important}
 
@@ -1097,7 +1097,7 @@ html body #panel-wardrobe #addFab{position:fixed;right:16px;bottom:calc(80px + e
   border-radius:9px!important;
   background:transparent!important;
   color:#e8cf98!important;
-  font-size:.84rem!important;
+  font-size:0.8rem!important;
   font-weight:500!important;
   text-align:left;
   cursor:pointer;
@@ -1268,4 +1268,4 @@ html body #panel-wardrobe #addFab{position:fixed;right:16px;bottom:calc(80px + e
 #mkControls .mk-hair-cols span{opacity:.7;margin-right:2px;text-transform:uppercase;letter-spacing:.08em}
 #mkControls .mk-hair-cols button{border:1px solid var(--gold-line,#c9b27a);background:transparent;color:inherit;border-radius:999px;padding:.4rem .8rem;font:inherit;min-height:32px}
 #mkControls .mk-hair-cols button.on{background:#0a0908;color:#e8d9b0;border-color:#0a0908}
-#mkControls .mk-hair-presets .mk-look b{font-size:.8rem}
+#mkControls .mk-hair-presets .mk-look b{font-size:0.8rem}

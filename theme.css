@@ -1,0 +1,50 @@
+/* Stylista · tema unico (v4.22.59): caratteri e colori in un solo posto.
+   Caratteri: Bodoni Moda per i titoli, Jost per tutto il resto. Scala: 0,72 · 0,8 · 0,9 · 1 · 1,1 · 1,25 rem.
+   Colori: avorio e nero con tre oro (profondo per il testo su chiaro, linea, tenue per il testo su scuro). */
+:root{
+  --t-xs:.72rem;--t-sm:.8rem;--t-md:.9rem;--t-base:1rem;--t-lg:1.1rem;--t-xl:1.25rem;--t-title:1.5rem;
+  --gold-soft:#e8cf98;
+  --accent:var(--gold);--accent-hover:#6b5226;
+  --ok:#3d6b4a;--warn:#8a5a14;--err:#a3322a;
+  --ok-bg:#e6efe7;--warn-bg:#f4ead6;--err-bg:#f5e1de;
+}
+html.dark-theme,body.dark-theme{
+  --accent:var(--gold);--accent-hover:#f0dcae;
+  --ok:#8fcf9f;--warn:#e6b862;--err:#ec958b;
+  --ok-bg:#1c2b21;--warn-bg:#2d2414;--err-bg:#2e1a17;
+}
+
+/* Base tipografica */
+html{font-family:var(--font-body);-webkit-text-size-adjust:100%}
+body{font-family:var(--font-body);font-size:var(--t-md);font-weight:400;line-height:1.5;color:var(--text)}
+button,input,select,textarea,summary{font-family:var(--font-body)}
+h1,h2,h3,h4{font-family:var(--font-display);font-weight:500;letter-spacing:.01em;line-height:1.2;color:var(--text)}
+h1{font-size:var(--t-title)}
+.screen-intro h2{font-size:var(--t-title)!important}
+.panel .card>h2,.panel .card>h3,.card>h2,.card>h3{font-size:var(--t-lg)!important}
+h4{font-size:var(--t-base)}
+p,li,label{font-size:var(--t-md)}
+.sub,p.sub,small,.hint,.st-hint{font-size:var(--t-sm);color:var(--muted);font-weight:400}
+
+/* Etichette in maiuscoletto: stesso stile ovunque */
+.eyebrow,.st-ai-h,.badge,.pt-cat,.mk-tab-label,legend{font-family:var(--font-body);font-size:var(--t-xs);font-weight:500;letter-spacing:.14em;text-transform:uppercase}
+.st-ai-h{color:var(--gold)}
+
+/* Numeri e cifre allineati */
+.ui-stats,.badge,#wardrobeCount{font-variant-numeric:tabular-nums}
+
+/* Link e fuoco da tastiera */
+a{color:var(--text);text-decoration-color:var(--gold-line);text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--gold-line);outline-offset:2px}
+
+/* Esiti: tinte coerenti con il tema chiaro e scuro */
+.status.ok,.ok{color:var(--ok)}.status.warn,.warn{color:var(--warn)}.status.err,.status.error,.err,.error{color:var(--err)}
+.status.ok{background:var(--ok-bg)}.status.warn{background:var(--warn-bg)}.status.err,.status.error{background:var(--err-bg)}
+button.danger,.danger{color:var(--err);border-color:var(--err)}
+
+/* Testo oro: profondo su chiaro, tenue su scuro */
+.gold,.sx-head::after{color:var(--gold)}
+
+/* Avviso di installazione: nero e oro come il resto */
+#installInvitation{background:var(--noir,#0b0a09)!important;color:var(--ivory,#f3ecdf)!important;border:1px solid var(--gold-line)!important;border-radius:var(--radius-btn,14px)!important}
+#installInvitation strong,#installInvitation .sx-close{color:var(--gold-soft)!important}
