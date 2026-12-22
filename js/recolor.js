@@ -42,6 +42,7 @@
     const W = imageData.width, H = imageData.height, d = imageData.data, N = W * H;
     const tol = o.bgTolerance || 14;          // scala per sfumare il bordo del capo
     const contrast = o.contrast == null ? 0.85 : o.contrast;
+    const ext = o.weights && o.weights.length === N ? o.weights : null;
     const lab = new Float32Array(N * 3), tmp = [0, 0, 0];
     for (let p = 0, i = 0; p < N; p++, i += 4) {
       rgb2lab(d[i], d[i + 1], d[i + 2], tmp);
@@ -99,9 +100,11 @@
       wgt[p] = w;
     }
 
+    if (ext) { nGar = 0; for (let p = 0; p < N; p++) { wgt[p] = d[p * 4 + 3] < 20 ? 0 : ext[p]; if (wgt[p] > 0.5) nGar++; } }
+
     // luminosità media del capo
     let sum = 0, cnt = 0;
-    for (let p = 0; p < N; p++) if (wgt[p] > 0.99) { sum += lab[p * 3]; cnt++; }
+    for (let p = 0; p < N; p++) if (wgt[p] > 0.9) { sum += lab[p * 3]; cnt++; }
     if (!cnt) return { garment: 0, masked };
     const Lmean = sum / cnt;
 
@@ -119,7 +122,7 @@
       d[i + 1] = Math.round(d[i + 1] * (1 - w) + out[1] * w);
       d[i + 2] = Math.round(d[i + 2] * (1 - w) + out[2] * w);
     }
-    return { garment: nGar / N, masked };
+    return { garment: nGar / N, masked: !!ext || masked };
   }
 
   const api = { recolorImageData, rgb2lab, lab2rgb, hexRGB };

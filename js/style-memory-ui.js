@@ -399,7 +399,16 @@
         return;
       }
       if (!window.StylistaRecolor) throw new Error('recolor.js non caricato');
-      window.StylistaRecolor.recolorImageData(imageData, color.hex);
+      // con una persona nella foto si tingono solo i vestiti, mai pelle, capelli e sfondo
+      let found = null;
+      try { found = await window.StylistaGarmentMask.segment(canvas); }
+      catch (e) {
+        if (note) note.textContent = 'Non riesco a distinguere i vestiti dalla pelle: la prima volta serve la connessione. Riprova tra poco.';
+        window.__whatIfCurrent = { item, color };
+        if (aiBtn) aiBtn.hidden = false;
+        return;
+      }
+      window.StylistaRecolor.recolorImageData(imageData, color.hex, found.person ? { weights: found.weights } : {});
       ctx.putImageData(imageData, 0, 0);
       if (note) {
         note.hidden = false;

@@ -80,3 +80,7 @@ body[data-persona="uomo"] .makeup-cta{display:none!important}
 #panel-makeup .makeup-palette-buttons button,#panel-makeup .makeup-artist-buttons button{min-height:50px;margin:0}
 #panel-makeup .mk-sw{min-width:44px;min-height:44px}
 .mk-colorname{margin:0 4px 8px;font-size:14px;color:var(--muted)}.mk-colorname b{color:var(--text);font-weight:600;letter-spacing:.02em}
+
+/* Solo colore nella scheda Tessuto / Materiale */
+.st-tint-row{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:10px 0 16px}
+.st-tint-dot{aspect-ratio:1;min-height:44px;width:100%;padding:0;border:1px solid rgba(128,128,128,.4)!important;border-radius:14px}

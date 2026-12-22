@@ -1973,7 +1973,7 @@ ${window.stylistaShoppingPrompt ? window.stylistaShoppingPrompt(occasion) : ''}
         const k=m.id+'|'+size;if(swatchCache.has(k))return swatchCache.get(k);
         // Prefer photorealistic texture if available
         if(m.img){
-          const u=m.img+(m.img.indexOf('?')>=0?'&':'?')+'v=4.22.58';
+          const u=m.img+(m.img.indexOf('?')>=0?'&':'?')+'v=4.22.59';
           swatchCache.set(k,u);return u;
         }
         const c=document.createElement('canvas');c.width=c.height=size;paintMaterial(c.getContext('2d'),size,m);
@@ -1982,7 +1982,7 @@ ${window.stylistaShoppingPrompt ? window.stylistaShoppingPrompt(occasion) : ''}
 
       // ---------- Foto e versioni ----------
       const cur=()=>S.versions[S.idx]||null;
-      const hasUnsaved=()=>S.versions.some(v=>v.kind==='ai'&&!v.saved);
+      const hasUnsaved=()=>S.versions.some(v=>v.kind!=='base'&&!v.saved);
       async function readPhoto(file){
         if(!file)return null;
         if(!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size>15*1024*1024)throw new Error('Usa un\u2019immagine JPEG, PNG o WebP di massimo 15 MB.');
@@ -2014,7 +2014,7 @@ ${window.stylistaShoppingPrompt ? window.stylistaShoppingPrompt(occasion) : ''}
       // ---------- Render ----------
       function placeFx(){
         const img=$('stPhoto'),fx=$('stFx');
-        if(img.hidden||!img.naturalWidth||!(S.tab==='material'||S.mat)){fx.hidden=true;return;}
+        if(img.hidden||!img.naturalWidth||!(S.tab==='material'||S.mat)||(!S.mat&&cur()&&cur().kind==='color')){fx.hidden=true;return;}
         const vr=$('stView').getBoundingClientRect(),ir=img.getBoundingClientRect(),z=ZONES[S.zone];
         const w=ir.width*z.w,h=ir.height*(z.y[1]-z.y[0]);
         fx.style.left=(ir.left-vr.left+(ir.width-w)/2)+'px';fx.style.top=(ir.top-vr.top+ir.height*z.y[0])+'px';fx.style.width=w+'px';fx.style.height=h+'px';
@@ -2022,7 +2022,7 @@ ${window.stylistaShoppingPrompt ? window.stylistaShoppingPrompt(occasion) : ''}
         if(S.mat){tex.style.backgroundImage='url('+swatchUrl(S.mat,128)+')';tex.hidden=false;}else{tex.hidden=true;}
         fx.hidden=false;
       }
-      function updBar(){ const bar=$('stConfirm')&&$('stConfirm').closest('.st-bar'); if(!bar) return; const pending=!!(S.sel&&S.sel.length)||!!S.mat||!!S.controller||S.versions.some(x=>x.kind==='ai'&&!x.saved); bar.classList.toggle('ux-idle',!pending); }
+      function updBar(){ const bar=$('stConfirm')&&$('stConfirm').closest('.st-bar'); if(!bar) return; const pending=!!(S.sel&&S.sel.length)||!!S.mat||!!S.controller||S.versions.some(x=>x.kind!=='base'&&!x.saved); bar.classList.toggle('ux-idle',!pending); }
       window.__stUpdBar=updBar;
       function render(){
         const v=cur(),img=$('stPhoto'),has=!!v;
@@ -2030,7 +2030,7 @@ ${window.stylistaShoppingPrompt ? window.stylistaShoppingPrompt(occasion) : ''}
         $('stEmpty').hidden=has;$('stToolsL').hidden=!has;$('stToolsR').hidden=!has;
         const n=S.versions.length;
         $('stPrev').hidden=!(has&&n>1&&S.idx>0);$('stNext').hidden=!(has&&n>1&&S.idx<n-1);
-        const ver=$('stVer');ver.hidden=!(has&&n>1);if(has&&n>1)ver.textContent=v.label+(v.saved&&v.kind==='ai'?' · salvata':'')+'  '+(S.idx+1)+'/'+n;
+        const ver=$('stVer');ver.hidden=!(has&&n>1);if(has&&n>1)ver.textContent=v.label+(v.saved&&v.kind!=='base'?' · salvata':'')+'  '+(S.idx+1)+'/'+n;
         root.querySelectorAll('.st-zones button').forEach(b=>{const on=b.dataset.zone===S.zone;b.classList.toggle('on',on);b.setAttribute('aria-selected',String(on));});
         $('stGen').disabled=!!S.controller;
         updBar();
@@ -2217,8 +2217,57 @@ ${window.stylistaShoppingPrompt ? window.stylistaShoppingPrompt(occasion) : ''}
         box.append(row);
       }
 
+      // ---------- Solo colore (sul dispositivo, senza AI) ----------
+      const TINTS=[['Navy','#1e3a5f'],['Nero','#1a1a1a'],['Bianco','#f4f1ea'],['Beige','#d9c3a3'],['Oliva','#5c6b4a'],['Bordeaux','#6e2a32'],['Cammello','#c49a6c'],['Ardesia','#6b7280'],['Crema','#f0e6d2'],['Verde bosco','#2f5d50']];
+      let tintZone='full',tintBusy=false;
+      async function waistLine(canvas){
+        try{
+          const p=await window.StylistaMakeupEngine.detectPose(canvas,()=>{}),L=p&&p.landmarks;
+          if(L&&L[11]&&L[12]&&L[23]&&L[24]){const sh=(L[11].y+L[12].y)/2,hp=(L[23].y+L[24].y)/2;if(hp-sh>0.05)return sh+0.78*(hp-sh);}
+        }catch(e){console.warn('Postura non disponibile:',e);}
+        return null;
+      }
+      async function applyTint(label,hex){
+        const v=cur();if(!v){status('Carica prima la tua foto.','err');pick('gallery');return;}
+        if(tintBusy||S.controller)return;tintBusy=true;
+        // si riparte sempre dalla foto senza tinta, così i colori non si sommano
+        const src=v.kind==='color'?v.from:v.src;
+        status('Cambio colore in '+label+'…');
+        try{
+          const img=await loadImg(src),c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;
+          const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0);
+          const found=await window.StylistaGarmentMask.segment(c);
+          if(!found.person||found.share<0.01){status('Non trovo vestiti su una persona in questa foto. Usa una foto in cui il capo è indossato e ben visibile.','err');return;}
+          let w=found.weights,approx='';
+          if(tintZone!=='full'){
+            let line=await waistLine(c);
+            if(line==null){line=0.5;approx=' Vita stimata a metà foto.';}
+            w=window.StylistaGarmentMask.clipZone(w,c.width,c.height,tintZone,line);
+          }
+          const data=x.getImageData(0,0,c.width,c.height);
+          window.StylistaRecolor.recolorImageData(data,hex,{weights:w});
+          x.putImageData(data,0,0);
+          const nv={src:c.toDataURL('image/jpeg',.92),from:src,label:'Colore '+label,kind:'color',saved:false,meta:{ids:[],material:'Colore '+label,zone:tintZone}};
+          if(v.kind==='color'&&!v.saved)S.versions[S.idx]=nv;else{S.versions.push(nv);S.idx=S.versions.length-1;}
+          S.mat=null;renderMaterials();renderTray();render();
+          status('Colore '+label+' applicato solo ai vestiti. Conferma con ✓ per salvarlo.'+approx,'ok');
+        }catch(e){console.warn(e);status('Cambio colore non riuscito: la prima volta serve la connessione per scaricare il riconoscimento dei vestiti.','err');}
+        finally{tintBusy=false;}
+      }
+      function renderTints(){
+        const pane=$('stPaneMaterial');let box=$('stTint');
+        if(!box){box=el('div','st-tint');box.id='stTint';pane.prepend(box);}
+        box.replaceChildren(el('p','st-ai-h','Solo colore'));
+        const zones=el('div','st-chips');
+        [['full','Tutto'],['top','Sopra'],['bottom','Sotto']].forEach(([k,l])=>{const b=el('button','st-chip-f'+(tintZone===k?' on':''));b.type='button';b.setAttribute('aria-pressed',String(tintZone===k));b.append(el('span','',l));b.addEventListener('click',()=>{tintZone=k;renderTints();});zones.append(b);});
+        const row=el('div','st-tint-row');
+        TINTS.forEach(([l,h])=>{const b=el('button','st-tint-dot');b.type='button';b.title=l;b.setAttribute('aria-label','Colora in '+l);b.style.setProperty('background',h,'important');b.addEventListener('click',()=>applyTint(l,h));row.append(b);});
+        box.append(zones,row,el('p','st-ai-h','Tessuto e materiale'));
+      }
+
       // ---------- Materiali ----------
       function renderMaterials(){
+        renderTints();
         const chips=$('stMatChips');chips.replaceChildren();
         MAT_GROUPS.forEach(([k,l])=>{const b=el('button','st-chip-f'+(S.matGroup===k?' on':''),null);b.type='button';b.setAttribute('aria-pressed',String(S.matGroup===k));b.append(el('span','',l));b.addEventListener('click',()=>{S.matGroup=k;renderMaterials();});chips.append(b);});
         const box=$('stSwatches');box.replaceChildren();
@@ -2471,7 +2520,7 @@ ${window.stylistaShoppingPrompt ? window.stylistaShoppingPrompt(occasion) : ''}
       $('stSave').addEventListener('click',()=>{const v=cur();if(!v)return;const a=document.createElement('a');a.href=v.src;a.download='stylista-studio-'+Date.now()+'.'+(v.src.startsWith('data:image/png')?'png':'jpg');document.body.appendChild(a);a.click();a.remove();});
       $('stConfirm').addEventListener('click',async()=>{
         const v=cur();
-        if(!v||v.kind!=='ai'){status('Niente da confermare: genera prima una prova con Genera AI.');return;}
+        if(!v||v.kind==='base'){status('Niente da confermare: genera prima una prova con Genera AI.');return;}
         if(v.saved){status('Questa prova è già nella cronologia.');return;}
         try{
           const id='st'+Date.now().toString(36);const imageId='studio_'+id;
@@ -2484,7 +2533,7 @@ ${window.stylistaShoppingPrompt ? window.stylistaShoppingPrompt(occasion) : ''}
       $('stDiscard').addEventListener('click',()=>{
         if(S.controller){S.controller.abort();return;}
         const hadSel=S.sel.length||S.mat;
-        if(hasUnsaved()){if(!confirm('Scartare le prove non confermate?'))return;S.versions=S.versions.filter(v=>v.kind!=='ai'||v.saved);}
+        if(hasUnsaved()){if(!confirm('Scartare le prove non confermate?'))return;S.versions=S.versions.filter(v=>v.kind==='base'||v.saved);}
         else if(!hadSel&&S.idx===0){status('Niente da annullare.');return;}
         S.sel=[];S.mat=null;S.idx=Math.min(S.idx,S.versions.length-1);if(S.idx<0)S.idx=0;
         renderGrid(true);renderTray();renderMaterials();render();status('Modifiche annullate. Scegli altri capi o materiali.');

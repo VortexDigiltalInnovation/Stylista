@@ -1,3 +1,7 @@
+# Stylista 4.22.59-hub
+- Cambio colore («E se fosse…» e Prova): con una persona nella foto si tingono solo i vestiti, non più pelle, capelli e sfondo.
+- Prova, scheda Tessuto / Materiale: nuova sezione «Solo colore» (Tutto, Sopra, Sotto), senza AI, sul dispositivo.
+
 # Stylista 4.22.58-hub
 - Gesto Indietro di Android: chiude la finestra o il pannello aperto (modifica capo, pannelli dello stilista) invece di cambiare schermata.
 
