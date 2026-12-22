@@ -1,6 +1,9 @@
 # Stylista 4.22.59-hub
 - Cambio colore («E se fosse…» e Prova): con una persona nella foto si tingono solo i vestiti, non più pelle, capelli e sfondo.
-- Prova, scheda Tessuto / Materiale: nuova sezione «Solo colore» (Tutto, Sopra, Sotto), senza AI, sul dispositivo.
+- Prova: riga di colori sempre sotto la foto (senza AI), applicati alla zona scelta in alto; scheda «Materiale» più semplice.
+- Oggi: avviso di installazione compatto e chiudibile; con l'armadio vuoto un solo invito «Aggiungi i tuoi capi»; tolti «Prova con l'AI» e il campo nome (si imposta in Profilo).
+- Trucco: «Trucco di oggi» spostato in «Consulenza & ricetta»; «Prova su foto» mostra solo il caricamento; selettore Capi / Trucco in cima con la scheda attiva evidenziata.
+- Profilo: «Cosa ha imparato» e «Tour guidato» ripiegati in fondo, «Modifica e analisi» chiuso.
 
 # Stylista 4.22.58-hub
 - Gesto Indietro di Android: chiude la finestra o il pannello aperto (modifica capo, pannelli dello stilista) invece di cambiare schermata.

@@ -68,11 +68,12 @@
 <input accept="image/jpeg,image/png,image/webp" capture="user" hidden="" id="stFileCamera" type="file"/>
 <input accept="image/jpeg,image/png,image/webp" hidden="" id="stFileGarment" multiple="" type="file"/>
 </div>
+<div aria-label="Cambia colore" class="st-tint" hidden="" id="stTint"></div>
 <div aria-label="Selezione in prova" class="st-tray" hidden="" id="stTray"></div>
 <div class="st-dock">
 <div class="st-tabs" role="tablist">
 <button aria-selected="true" class="on" data-tab="wardrobe" id="stTabWardrobe" role="tab" type="button">Guardaroba</button>
-<button aria-selected="false" data-tab="material" id="stTabMaterial" role="tab" type="button">Tessuto / Materiale</button>
+<button aria-selected="false" data-tab="material" id="stTabMaterial" role="tab" type="button">Materiale</button>
 </div>
 <div class="st-pane" id="stPaneWardrobe" role="tabpanel">
 <div aria-label="Macro-categorie dell'armadio" class="st-chips" id="stMacroChips"></div>
@@ -82,8 +83,8 @@
 <div class="st-pane" hidden="" id="stPaneMaterial" role="tabpanel">
 <div aria-label="Famiglie di materiali" class="st-chips" id="stMatChips"></div>
 <div class="st-swatches" id="stSwatches"></div>
-<label class="st-keep" for="stKeepColor"><input checked="" id="stKeepColor" type="checkbox"/><span>Mantieni il colore del capo, cambia solo il tessuto</span></label>
-<p class="st-hint" id="stMatHint">Scegli un materiale: la zona corpo viene riconosciuta automaticamente dal tipo di capo. Genera AI lo applica al capo vero.</p>
+<label class="st-keep" for="stKeepColor" hidden=""><input checked="" id="stKeepColor" type="checkbox"/><span>Mantieni il colore del capo, cambia solo il tessuto</span></label>
+<p class="st-hint" hidden="" id="stMatHint">Scegli un materiale: la zona corpo viene riconosciuta automaticamente dal tipo di capo. Genera AI lo applica al capo vero.</p>
 </div>
 
 </div>
@@ -465,7 +466,7 @@
 <script src="./js/app-ai.js?v=4.22.59"></script>
 <script src="./js/app-guardaroba.js?v=4.22.59"></script>
 <script src="./js/style-memory.js?v=4.22.59"></script>
-<script src="./js/recolor.js?v=4.22.59"></script><script src="./js/garment-mask.js?v=4.22.59"></script><script src="./js/style-memory-ui.js?v=4.22.59"></script>
+<script src="./js/recolor.js?v=4.22.59"></script><script src="./js/garment-mask.js?v=4.22.59"></script><script src="./js/simplify.js?v=4.22.59"></script><script src="./js/style-memory-ui.js?v=4.22.59"></script>
 <script src="./js/style-memory-ai.js?v=4.22.59"></script><script src="./js/home-v2.js?v=4.22.59"></script>
 <script src="./js/style-voice.js?v=4.22.59"></script>
 <script src="./js/app-outfit.js?v=4.22.59"></script>

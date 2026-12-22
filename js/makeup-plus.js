@@ -73,7 +73,7 @@
     var panel = document.getElementById('panel-makeup'); if (!panel) return null;
     var el = document.getElementById('mkpToday');
     if (!el) {
-      el = document.createElement('section'); el.id = 'mkpToday'; el.className = 'card mkp-card'; el.dataset.mktab = 'photo';
+      el = document.createElement('section'); el.id = 'mkpToday'; el.className = 'card mkp-card'; el.dataset.mktab = 'advice';
       el.innerHTML = '<h2>Trucco di oggi</h2><div id="mkpBody"></div>';
     }
     var anchor = document.getElementById('mkTabs') || panel.querySelector(':scope > .screen-intro');

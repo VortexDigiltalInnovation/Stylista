@@ -3,7 +3,7 @@
   'use strict';
   const VERSION = '4.22.59-hub';
   const LOG = [
-    { v: '4.22.59-hub', date: '21 dicembre 2026', items: ['Cambio colore: tinge solo i vestiti, non pelle, capelli e sfondo', 'Prova: nuovo «Solo colore» in Tessuto / Materiale, per tutto, sopra o sotto'] },
+    { v: '4.22.59-hub', date: '21 dicembre 2026', items: ['Cambio colore: tinge solo i vestiti, non pelle, capelli e sfondo', 'Prova: i colori sono sempre sotto la foto e usano la zona scelta in alto (Superiore, Inferiore, Corpo intero); scheda «Materiale» più semplice', 'Oggi: avviso di installazione compatto e chiudibile, niente blocchi vuoti (un solo invito ad aggiungere i capi), senza «Prova con l\'AI» e senza il campo nome (si imposta in Profilo)', 'Trucco: «Trucco di oggi» ora in «Consulenza & ricetta»; «Prova su foto» è solo caricamento e prova', 'Profilo: «Cosa ha imparato» e «Tour guidato» ripiegati in fondo, «Modifica e analisi» chiuso: la pagina è circa metà'] },
     { v: '4.22.59-hub', date: '20 dicembre 2026', items: ['Gesto Indietro di Android: chiude la finestra o il pannello aperto invece di cambiare schermata'] },
     { v: '4.22.59-hub', date: '20 dicembre 2026', items: ['Ponte con Jarvis v2: riepilogo sempre aggiornato, esito delle azioni, più affidabile all’apertura'] },
     { v: '4.22.59-hub', date: '20 dicembre 2026', items: ['Versione «hub»: collegata a Jarvis (Super AI Hub), nessun altro cambiamento'] },

@@ -41,7 +41,7 @@
     // il configuratore del trucco viene inserito in ritardo da makeup-studio.js: riclassifica quando compare
     new MutationObserver(function () { var cur = (tabs.querySelector('.on') || {}).dataset; show(cur ? cur.mktab : 'photo'); }).observe(panel, { childList: true });
     // «Applica la proposta alla mia foto» porta alla scheda della foto
-    document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#makeupApplySuggestion')) setTimeout(function () { show('photo'); }, 0); });
+    document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#makeupApplySuggestion, [data-mkp="apply"]')) setTimeout(function () { show('photo'); }, 0); });
     var start = 'photo'; try { start = sessionStorage.getItem(TAB_KEY) || 'photo'; } catch (e) {}
     show(start);
   }
