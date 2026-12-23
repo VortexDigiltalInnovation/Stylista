@@ -48,3 +48,8 @@ button.danger,.danger{color:var(--err);border-color:var(--err)}
 /* Avviso di installazione: nero e oro come il resto */
 #installInvitation{background:var(--noir,#0b0a09)!important;color:var(--ivory,#f3ecdf)!important;border:1px solid var(--gold-line)!important;border-radius:var(--radius-btn,14px)!important}
 #installInvitation strong,#installInvitation .sx-close{color:var(--gold-soft)!important}
+
+/* Barra in basso: icone a tratto unico, senza dettagli colorati */
+.tab-btn .nav-icon svg{stroke-width:1.6!important}
+.tab-btn.active .nav-icon svg{stroke-width:1.9!important}
+.tab-btn .nav-icon svg .icon-accent{stroke:currentColor}

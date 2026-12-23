@@ -169,7 +169,7 @@
       };
       load(); window.addEventListener('stylista:profile-face', load);
     }
-    if (!a.dataset.photo) { var n = userName(); setText(a, n ? n.trim().charAt(0).toUpperCase() : '✦'); }
+    if (!a.dataset.photo) { var n = userName(); setText(a, n ? n.trim().charAt(0).toUpperCase() : 'S'); }
   }
 
   function compose() {

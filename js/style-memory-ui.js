@@ -203,7 +203,7 @@
     html += '<div class="insight-stat"><strong>' + biasLabel + '</strong><span>tendenza formalità</span></div>';
 
     if (signals < 1 && withHistory.length === 0) {
-      html += '<p class="sub" style="margin-top:10px">Ancora pochi dati: salva un outfit o usa ♥ / ✕ / Indossato sotto un look, poi torna qui.</p>';
+      html += '<p class="sub" style="margin-top:10px">Ancora pochi dati: salva un outfit o usa Mi piace, Non fa per me o Indossato sotto un look, poi torna qui.</p>';
     }
 
     if (topColors.length) {
@@ -217,7 +217,7 @@
     if (loved.length) {
       html += '<h3 class="insight-h">Più in evidenza</h3><ul class="insight-list">';
       loved.forEach(x => {
-        html += '<li><strong>' + escapeHtml(x.name) + '</strong> <span class="sub">' + escapeHtml(x.color) + (x.used ? ' · usi ' + x.used : '') + (x.accepted ? ' · ♥ ' + x.accepted : '') + '</span></li>';
+        html += '<li><strong>' + escapeHtml(x.name) + '</strong> <span class="sub">' + escapeHtml(x.color) + (x.used ? ' · usi ' + x.used : '') + (x.accepted ? ' · graditi ' + x.accepted : '') + '</span></li>';
       });
       html += '</ul>';
     }
@@ -646,8 +646,8 @@
     bar.className = 'memory-feedback';
     bar.innerHTML = `
       <span class="memory-feedback-label">Ti piace?</span>
-      <button type="button" class="memory-btn memory-like" title="Mi piace" aria-label="Mi piace">♥</button>
-      <button type="button" class="memory-btn memory-dislike" title="Non fa per me" aria-label="Non fa per me">✕</button>
+      <button type="button" class="memory-btn memory-like" title="Mi piace" aria-label="Mi piace">${window.stylistaIcon?window.stylistaIcon('heart',18):''}</button>
+      <button type="button" class="memory-btn memory-dislike" title="Non fa per me" aria-label="Non fa per me">${window.stylistaIcon?window.stylistaIcon('close',18):''}</button>
       <button type="button" class="memory-btn memory-worn secondary" title="L’ho indossato" aria-label="L’ho indossato">Indossato</button>
     `;
 
@@ -685,7 +685,7 @@
       window.StylistaMemory.recordWorn(itemIds);
       lock();
       worn.classList.add('on');
-      worn.textContent = 'Indossato ✓';
+      worn.textContent = 'Indossato';
       toast('Registrato come indossato');
       renderUnderused();
       renderMemoryStatus();

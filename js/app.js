@@ -2252,7 +2252,7 @@ ${window.stylistaShoppingPrompt ? window.stylistaShoppingPrompt(occasion) : ''}
           const prev=S.versions.findIndex(x=>x.kind==='color'&&!x.saved);
           if(v.kind==='color'&&!v.saved)S.versions[S.idx]=nv;else if(prev>0){S.versions[prev]=nv;S.idx=prev;}else{S.versions.push(nv);S.idx=S.versions.length-1;}
           S.mat=null;renderMaterials();renderTray();render();
-          status('Colore '+label+' applicato solo ai vestiti. Conferma con ✓ per salvarlo.'+approx,'ok');
+          status('Colore '+label+' applicato solo ai vestiti. Conferma con la spunta per salvarlo.'+approx,'ok');
         }catch(e){console.warn(e);status('Cambio colore non riuscito: la prima volta serve la connessione per scaricare il riconoscimento dei vestiti.','err');}
         finally{tintBusy=false;}
       }
@@ -2492,7 +2492,7 @@ ${window.stylistaShoppingPrompt ? window.stylistaShoppingPrompt(occasion) : ''}
           S.versions.push({src:'data:'+outF.mime+';base64,'+outF.data,label:'Prova '+S.counter,kind:'ai',saved:false,meta:{ids:items.map(i=>String(i.id)),material:S.mat?S.mat.label:'',zone:S.zone}});
           if(S.versions.length>9){let k=S.versions.findIndex((v,i)=>i>0&&v.saved);if(k<1)k=1;S.versions.splice(k,1);}
           S.idx=S.versions.length-1;
-          status('Prova pronta. Conferma con ✓ per salvarla.','ok');
+          status('Prova pronta. Conferma con la spunta per salvarla.','ok');
           try{$('stView').scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});}catch(e){}
         }catch(e){
           if(e&&e.name==='AbortError')status('Generazione annullata o scaduta. Un invio già avvenuto non viene cancellato dal fornitore.');
@@ -2542,7 +2542,7 @@ ${window.stylistaShoppingPrompt ? window.stylistaShoppingPrompt(occasion) : ''}
         loadHistory();
         openSheet(c=>{
           c.append(el('h3','','Cronologia'));
-          if(!S.history.length){c.append(el('p','','Le prove confermate con ✓ compaiono qui, salvate solo su questo dispositivo.'));}
+          if(!S.history.length){c.append(el('p','','Le prove confermate con la spunta compaiono qui, salvate solo su questo dispositivo.'));}
           const list=el('div','st-hist');
           S.history.forEach(h=>{
             const row=el('div','st-hist-row');const im=el('img');im.alt='Prova salvata';getImageFromIDB(h.imageId).then(u=>{if(u=safeImageUrl(u))im.src=u;});

@@ -352,7 +352,7 @@ Capi capsule: ${JSON.stringify(items.map(compactItem))}
           <h2 id="morningTitle">Look di oggi</h2>
         </div>
         <div class="morning-top-actions">
-          <button type="button" class="secondary morning-ai-quiet" id="morningSpeakBtn" title="Ascolta il saluto">🔊</button>
+          <button type="button" class="secondary morning-ai-quiet" id="morningSpeakBtn" title="Ascolta il saluto" aria-label="Ascolta il saluto">${(window.stylistaIcon?window.stylistaIcon('volume',18):'')}</button>
           <button type="button" class="secondary morning-ai-quiet" id="morningAiLineBtn" title="Frase AI del mattino">AI</button>
         </div>
       </div>
@@ -1044,7 +1044,7 @@ Preferenze memoria: ${JSON.stringify(prefsBrief() || {})}
     return timeGreeting(getUserName()) + '.';
   }
 
-  // Interruttore «Saluto vocale» (Profilo). Vale per il benvenuto automatico e dopo il nome; il tasto 🔊 resta sempre attivo.
+  // Interruttore «Saluto vocale» (Profilo). Vale per il benvenuto automatico e dopo il nome; il tasto con l'altoparlante resta sempre attivo.
   const GREET_VOICE_KEY = 'stylista_greet_voice_off';
   function isGreetVoiceOn() { try { return localStorage.getItem(GREET_VOICE_KEY) !== '1'; } catch (e) { return true; } }
   function setGreetVoice(on) {

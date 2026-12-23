@@ -10,7 +10,7 @@
   function installBar() {
     var b = $('installInvitation'); if (!b || b.dataset.sx) return; b.dataset.sx = '1';
     try { var t = +localStorage.getItem(DISMISS) || 0; if (t && Date.now() - t < DAYS) { b.hidden = true; } } catch (e) { }
-    var x = document.createElement('button'); x.type = 'button'; x.className = 'sx-close'; x.setAttribute('aria-label', 'Nascondi'); x.textContent = '×';
+    var x = document.createElement('button'); x.type = 'button'; x.className = 'sx-close'; x.setAttribute('aria-label', 'Nascondi'); x.innerHTML = window.stylistaIcon ? window.stylistaIcon('close', 16) : '';
     x.addEventListener('click', function () { b.hidden = true; try { localStorage.setItem(DISMISS, String(Date.now())); } catch (e) { } });
     b.appendChild(x);
   }

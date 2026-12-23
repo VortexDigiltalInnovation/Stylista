@@ -149,7 +149,7 @@ input[type=range]{accent-color:var(--gold);border:0}
 .rules-note ul{list-style:none;margin:0;padding:0;display:grid;gap:.35rem}
 .rules-note li{font-size:0.8rem;line-height:1.45;padding-left:1.3rem;position:relative;color:var(--muted)}
 .rules-note li::before{position:absolute;left:0;top:0;font-weight:500}
-.rules-note .rule-ok{color:var(--ok)}.rules-note .rule-ok::before{content:'✓'}
+.rules-note .rule-ok{color:var(--ok)}.rules-note .rule-ok::before{content:"";display:inline-block;width:.9em;height:.9em;margin-right:.35em;vertical-align:-.1em;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/contain no-repeat}
 .rules-note .rule-hard{color:var(--err)}.rules-note .rule-hard::before{content:'×'}
 .rules-note .rule-soft{color:var(--warn)}.rules-note .rule-soft::before{content:'–'}
 .rules-note .rule-color{color:var(--gold)}.rules-note .rule-color::before{content:'◆';font-size:0.72rem;top:.3em}
@@ -584,12 +584,14 @@ html[data-shopping="on"] .shopping-toggle{border-top-color:var(--gold-line)}
 .mk-look.on::after,
 .st-item.on::after,
 .st-item.selected::after{
-  content:"✓";
+  content:"";
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2314110f' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:center;background-size:62%;
   position:absolute;
   top:4px;right:6px;
   width:18px;height:18px;
   border-radius:50%;
-  background:var(--gold-line);
+  background-color:var(--gold-line);
   color:#14110f;
   font-size:0.72rem;
   font-weight:700;
@@ -801,7 +803,7 @@ p.sub+button,p.sub+.card-actions{margin-top:.35rem}
 
 /* Swatch consigliati dalla stagione armocromia */
 .mk-sw-rec{box-shadow:0 0 0 2px var(--gold);position:relative}
-.mk-sw-rec::after{content:"★";position:absolute;top:-6px;right:-4px;font-size:0.72rem;color:var(--gold);text-shadow:0 0 2px #000}
+.mk-sw-rec::after{content:"";position:absolute;top:-6px;right:-4px;width:13px;height:13px;background:var(--gold);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolygon points='12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolygon points='12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26'/%3E%3C/svg%3E") center/contain no-repeat;filter:drop-shadow(0 0 1px #000)}
 .mk-hint{font-size:0.72rem;color:var(--muted);margin:.35rem 0 .2rem}
 
 

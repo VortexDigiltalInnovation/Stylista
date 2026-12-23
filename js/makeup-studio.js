@@ -460,11 +460,18 @@
     if (dE <= HAIR_DE_OK) return; // l'AI ha rispettato il colore: niente da correggere
     const strength = Math.min(1, (dE - HAIR_DE_OK) / (HAIR_DE_FULL - HAIR_DE_OK));
     const vivA = (() => { const mx = Math.max(sr, sg, sb) / sw, mn = Math.min(sr, sg, sb) / sw; return mx > 60 && (mx - mn) / mx >= 0.5; })();   // capelli rame/rossi dell'AI: contrasto luce-ombra ampio, da conservare
+    const kOf = (l) => vivA ? Math.min(1.9, Math.max(0.3, Math.pow(l / mean, 1.15))) : G ? Math.min(1.25, Math.max(0.75, l / mean)) : Math.min(1.5, Math.max(0.55, l / mean)); // sui colori chiari un rapporto più stretto: niente bianco bruciato
+    // Il rapporto luce/ombra serve solo per il rilievo: la media dei pixel deve restare quella dello swatch. Senza questa normalizzazione i rossi scuri
+    // (es. «Rosso mogano») uscivano arancioni e chiari perché i riflessi dell'AI li moltiplicavano fino a 1,9 volte.
+    let kSum = 0, kW = 0;
+    for (let i = 0; i < d.length; i += 4) { const a = G ? G[i >> 2] * 255 : m[i + 3]; if (!a) continue; const l = L(i), gate = Math.min(1, Math.max(0, (l - 0.03) / 0.09)); const w = (a / 255) * gate; if (w <= 0) continue; kSum += kOf(l) * w; kW += w; }
+    const kNorm = kW > 0 ? Math.min(1.35, Math.max(0.65, kSum / kW)) : 1;
+    const kMax = vivA ? 1.6 : 1.5;
     for (let i = 0; i < d.length; i += 4) {
       const a = G ? G[i >> 2] * 255 : m[i + 3]; if (!a) continue;
       const l = L(i), gate = Math.min(1, Math.max(0, (l - 0.03) / 0.09)); // ombre profonde e sfondo nero restano com'erano
       const w = (a / 255) * gate * 0.96 * strength; if (w <= 0) continue;
-      const k = vivA ? Math.min(1.9, Math.max(0.3, Math.pow(l / mean, 1.15))) : G ? Math.min(1.25, Math.max(0.75, l / mean)) : Math.min(1.5, Math.max(0.55, l / mean)); // sui colori chiari un rapporto più stretto: niente bianco bruciato
+      const k = Math.min(kMax, kOf(l) / kNorm);
       d[i] += (Math.min(255, tr * k) - d[i]) * w; d[i + 1] += (Math.min(255, tg * k) - d[i + 1]) * w; d[i + 2] += (Math.min(255, tb * k) - d[i + 2]) * w;
     }
     x.putImageData(img, 0, 0);
@@ -1616,7 +1623,7 @@
       const card = el('button', 'mk-look' + (on ? ' on' : ''));
       card.type = 'button';
       card.setAttribute('aria-pressed', on ? 'true' : 'false');
-      card.innerHTML = (HC ? '<span class="hc-th">' + HC.thumb(p) + '</span>' : '') + (p.isNew ? '<span class="hc-new">Nuovo</span>' : '') + '<b>' + esc(p.name) + '</b><small>' + esc(p.desc) + '</small>' + (on ? '<span class="mk-hair-check" aria-hidden="true">✓</span>' : '');
+      card.innerHTML = (HC ? '<span class="hc-th">' + HC.thumb(p) + '</span>' : '') + (p.isNew ? '<span class="hc-new">Nuovo</span>' : '') + '<b>' + esc(p.name) + '</b><small>' + esc(p.desc) + '</small>' + (on ? '<span class="mk-hair-check" aria-hidden="true">'+(window.stylistaIcon?window.stylistaIcon('check',14):'')+'</span>' : '');
       card.title = p.name + ' — ' + p.desc;
       card.addEventListener('click', () => {
         // cambio taglio durante l'anteprima: la foto (con il suo colore) resta com'è finché non premi «Applica»; l'AI riparte comunque dall'originale
@@ -1666,7 +1673,7 @@
       await applyHaircutViaAI();
     });
     if (preview) {
-      const acc = el('button', 'primary mk-small', '✓ Accetta taglio'); acc.type = 'button'; acc.id = 'mkHairAccept';
+      const acc = el('button', 'primary mk-small', 'Accetta taglio'); acc.type = 'button'; acc.id = 'mkHairAccept';
       acc.addEventListener('click', hairAccept);
       const rev = el('button', 'secondary mk-small', 'Foto originale'); rev.type = 'button'; rev.id = 'mkHairRevert';
       rev.addEventListener('click', () => hairRestore(false));

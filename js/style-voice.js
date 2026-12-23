@@ -37,7 +37,7 @@
     btn.className = 'stylista-voice-btn';
     btn.setAttribute('aria-label', 'Comando vocale');
     btn.title = 'Comando vocale';
-    btn.innerHTML = '<span class="stylista-voice-icon" aria-hidden="true">🎤</span>';
+    btn.innerHTML = '<span class="stylista-voice-icon" aria-hidden="true">'+(window.stylistaIcon?window.stylistaIcon('mic',20):'')+'</span>';
 
     // Preferisci header accanto al theme toggle
     const header = document.querySelector('header');

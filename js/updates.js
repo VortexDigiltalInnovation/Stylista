@@ -3,7 +3,7 @@
   'use strict';
   const VERSION = '4.22.59-hub';
   const LOG = [
-    { v: '4.22.59-hub', date: '21 dicembre 2026', items: ['Cambio colore: tinge solo i vestiti, non pelle, capelli e sfondo', 'Prova: i colori sono sempre sotto la foto e usano la zona scelta in alto (Superiore, Inferiore, Corpo intero); scheda «Materiale» più semplice', 'Oggi: avviso di installazione compatto e chiudibile, niente blocchi vuoti (un solo invito ad aggiungere i capi), senza «Prova con l\'AI» e senza il campo nome (si imposta in Profilo)', 'Trucco: «Trucco di oggi» ora in «Consulenza & ricetta»; «Prova su foto» è solo caricamento e prova', 'Stile unico: titoli in Bodoni, testi in Jost, sei misure di testo, tre toni di oro e colori di stato coerenti in chiaro e scuro', 'Profilo: «Cosa ha imparato» e «Tour guidato» ripiegati in fondo, «Modifica e analisi» chiuso: la pagina è circa metà'] },
+    { v: '4.22.59-hub', date: '21 dicembre 2026', items: ['Cambio colore: tinge solo i vestiti, non pelle, capelli e sfondo', 'Prova: i colori sono sempre sotto la foto e usano la zona scelta in alto (Superiore, Inferiore, Corpo intero); scheda «Materiale» più semplice', 'Oggi: avviso di installazione compatto e chiudibile, niente blocchi vuoti (un solo invito ad aggiungere i capi), senza «Prova con l\'AI» e senza il campo nome (si imposta in Profilo)', 'Trucco: «Trucco di oggi» ora in «Consulenza & ricetta»; «Prova su foto» è solo caricamento e prova', 'Tinta capelli: i rossi scuri (es. «Rosso mogano») non escono più arancioni e chiari, la media resta quella del campione', 'Barra in basso con icone nuove (sole, gruccia, specchio, profilo), niente più emoji: tutte le icone sono disegnate; avviso di installazione solo quando serve davvero', 'Stile unico: titoli in Bodoni, testi in Jost, sei misure di testo, tre toni di oro e colori di stato coerenti in chiaro e scuro', 'Profilo: «Cosa ha imparato» e «Tour guidato» ripiegati in fondo, «Modifica e analisi» chiuso: la pagina è circa metà'] },
     { v: '4.22.59-hub', date: '20 dicembre 2026', items: ['Gesto Indietro di Android: chiude la finestra o il pannello aperto invece di cambiare schermata'] },
     { v: '4.22.59-hub', date: '20 dicembre 2026', items: ['Ponte con Jarvis v2: riepilogo sempre aggiornato, esito delle azioni, più affidabile all’apertura'] },
     { v: '4.22.59-hub', date: '20 dicembre 2026', items: ['Versione «hub»: collegata a Jarvis (Super AI Hub), nessun altro cambiamento'] },
@@ -72,7 +72,7 @@
       'Uomo: l’Studio ora si apre come «Capelli e barba»; taglio e barba si possono applicare insieme'
     ] },
     { v: '4.20.24', date: '12 dicembre 2026', items: [
-      'Profilo: interruttore «Saluto vocale» (il tasto 🔊 in Home resta sempre attivo)',
+      'Profilo: interruttore «Saluto vocale» (il tasto altoparlante in Home resta sempre attivo)',
       'Nuovo test che controlla le miniature dei capelli'
     ] },
     { v: '4.20.23', date: '12 dicembre 2026', items: [
@@ -100,7 +100,7 @@
     ] },
     { v: '4.20.17', date: '11 dicembre 2026', items: [
       'Saluto in base all’orario e al nome (campo in Home)',
-      'Ascolto vocale del saluto (🔊) e comandi «mi chiamo…» / «ascolta»'
+      'Ascolto vocale del saluto (altoparlante) e comandi «mi chiamo…» / «ascolta»'
     ] },
     { v: '4.20.16', date: '11 dicembre 2026', items: [
       'Profilo insights: nomi leggibili al posto degli id, conteggio solo capi davvero usati/valutati',
@@ -122,7 +122,7 @@
     { v: '4.20.8', date: '11 dicembre 2026', items: ['Style check: analizza una foto del look con AI vision'] },
     { v: '4.20.7', date: '11 dicembre 2026', items: ['Indossa di più: «Come reinserirlo» con 3 look dall’armadio'] },
     { v: '4.20.6', date: '11 dicembre 2026', items: ['Approfondisci outfit e Piano AI della capsule (on-demand)'] },
-    { v: '4.20.0–5', date: '11 dicembre 2026', items: ['Style Memory locale, ranking, feedback ♥/✕, capsule, perché questo look'] },
+    { v: '4.20.0–5', date: '11 dicembre 2026', items: ['Style Memory locale, ranking, feedback Mi piace/Non fa per me, capsule, perché questo look'] },
     { v: '4.19.0', date: '11 dicembre 2026', items: ['Aggiungi capi: il gesto indietro chiude il pannello, che si può anche trascinare giù', 'Metodi a pillole, pulsanti «Scegli dalla galleria» e «Scatta foto» con miniature', 'Pulsante Cataloga e avanzamento sempre visibili in fondo'] },
     { v: '4.18.1', date: '11 dicembre 2026', items: ['Aggiungi capi: il pannello mostra di nuovo i metodi di inserimento'] },
     { v: '4.18.0', date: '11 dicembre 2026', items: ['Chiudi non copre più i campi'] },
@@ -293,7 +293,7 @@
     { v: '3.9.9', date: '7 dicembre 2026', items: [
       'Capelli: cambiando taglio la foto torna all\u2019originale e il nuovo taglio parte sempre dalla foto originale, non dal precedente. Il risultato è un\u2019anteprima: «Accetta taglio» la conferma, «Foto originale» annulla.',
       'Prova capi: nuovo pulsante «Allarga foto / Mostra capi» per chiudere i menù e vedere la foto grande, come nel Trucco.',
-      'Prova capi: corretta la barra di conferma (✓ / ✕), che non compariva dopo una singola generazione; ora si vede solo quando c\u2019è qualcosa da confermare o annullare.'
+      'Prova capi: corretta la barra di conferma (spunta / Non fa per me), che non compariva dopo una singola generazione; ora si vede solo quando c\u2019è qualcosa da confermare o annullare.'
     ] },
     { v: '3.9.8', date: '7 dicembre 2026', items: [
       'Capelli: catalogo ampliato a 120 tagli e acconciature in 7 gruppi (Lunghi, Medi, Corti, Frange, Raccolti, Onde e ricci, Uomo), con nomi italiani dei cataloghi professionali e una miniatura per riconoscere subito il taglio.',

@@ -1,10 +1,12 @@
 (function(){
  'use strict';
- let deferred=null,installing=false,installed=window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;
+ let deferred=null,installing=false,installed=['standalone','fullscreen','minimal-ui','window-controls-overlay'].some(m=>window.matchMedia('(display-mode: '+m+')').matches)||window.navigator.standalone===true||localStorage.getItem('stylista_installed')==='1';
+ if(installed){try{localStorage.setItem('stylista_installed','1');}catch(e){}}
+ const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
  function byId(id){return document.getElementById(id);}
  function render(message){
   const banner=byId('installInvitation'),button=byId('pwaInstall'),status=byId('pwaStatus');
-  if(banner)banner.hidden=installed;
+  if(banner)banner.hidden=installed||(!deferred&&!isIOS);
   if(button){button.hidden=installed;button.disabled=installing||!deferred;}
   const accept=byId('installInvitationAccept');if(accept)accept.disabled=installing;
   if(status&&message)status.textContent=message;
@@ -13,7 +15,7 @@
   event.preventDefault();if(installed)return;deferred=event;
   render('Installazione disponibile: premi Installa e conferma nella finestra di Chrome.');
  });
- window.addEventListener('appinstalled',()=>{installed=true;deferred=null;render('Stylista installata. Aprila dall’icona nella schermata iniziale.');});
+ window.addEventListener('appinstalled',()=>{installed=true;deferred=null;try{localStorage.setItem('stylista_installed','1');}catch(e){}render('Stylista installata. Aprila dall’icona nella schermata iniziale.');});
  // senza la conferma automatica (iPhone, altri browser) il pulsante spiega come fare
  function manualSteps(){
   const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
