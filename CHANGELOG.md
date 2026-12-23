@@ -3,6 +3,7 @@
 - Prova: riga di colori sempre sotto la foto (senza AI), applicati alla zona scelta in alto; scheda «Materiale» più semplice.
 - Oggi: avviso di installazione compatto e chiudibile; con l'armadio vuoto un solo invito «Aggiungi i tuoi capi»; tolti «Prova con l'AI» e il campo nome (si imposta in Profilo).
 - Trucco: «Trucco di oggi» spostato in «Consulenza & ricetta»; «Prova su foto» mostra solo il caricamento; selettore Capi / Trucco in cima con la scheda attiva evidenziata.
+- Tolto l'invito «Installa l'app» da Oggi; in Impostazioni il pulsante compare solo se il browser offre l'installazione e il testo di stato è breve.
 - Tinta capelli: la luminosità dei riflessi è normalizzata, così i rossi scuri (es. «Rosso mogano») restano del colore del campione invece di diventare arancioni.
 - Barra in basso con icone nuove; emoji e simboli (microfono, altoparlante, cuore, spunte, stelle) sostituiti da icone disegnate; l'avviso di installazione compare solo se il browser offre l'installazione (e mai se l'app è già installata).
 - Stile unico: Bodoni Moda per i titoli e Jost per tutto il resto; 6 sole misure di testo (0,72 · 0,8 · 0,9 · 1 · 1,1 · 1,25 rem, niente più testi sotto 0,72); 8 sfumature di oro ridotte a 3; blu e verdi/rossi di sistema sostituiti da tinte della palette; nuovo theme.css.

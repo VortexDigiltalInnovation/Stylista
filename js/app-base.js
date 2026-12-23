@@ -944,7 +944,7 @@ async function perceptualHash(dataUrl) {
             if(!icons.some(src=>src.includes('icon-512.png')))missing.push('icona 512 mancante');
           }
           const swOk=!!pwaRegistration.active;
-          pwaStatus.textContent=window.matchMedia('(display-mode: standalone)').matches?'App aperta in modalità installata.':missing.length||!swOk?'Installazione non offerta da Chrome. Verifica: '+(missing.join(', ')||'service worker non attivo')+'. Ripubblica i file e ricarica.':'PWA pronta. Se Installa non compare: l’app può essere già installata, Chrome può essere in periodo di attesa dopo un rifiuto, oppure serve più interazione con la pagina. Alternativa: menu Chrome → Aggiungi a schermata Home. Prima di reinstallare o cancellare dati, esporta un backup. La causa va verificata dal messaggio completo di Chrome.';
+          pwaStatus.textContent=(window.matchMedia('(display-mode: standalone)').matches||localStorage.getItem('stylista_installed')==='1')?'Stylista è installata su questo dispositivo.':missing.length||!swOk?'Installazione non offerta da Chrome. Verifica: '+(missing.join(', ')||'service worker non attivo')+'. Ripubblica i file e ricarica.':'Stylista è pronta all’uso. Se non è già installata, usa il menu del browser e scegli «Installa app».';
         }
       }catch(e){pwaStatus.textContent='Preparazione offline non riuscita: '+e.message;}
     }

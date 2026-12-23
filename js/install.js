@@ -7,7 +7,7 @@
  function render(message){
   const banner=byId('installInvitation'),button=byId('pwaInstall'),status=byId('pwaStatus');
   if(banner)banner.hidden=installed||(!deferred&&!isIOS);
-  if(button){button.hidden=installed;button.disabled=installing||!deferred;}
+  if(button){button.hidden=installed||(!deferred&&!isIOS);button.disabled=installing||!deferred;}
   const accept=byId('installInvitationAccept');if(accept)accept.disabled=installing;
   if(status&&message)status.textContent=message;
  }
@@ -35,6 +35,6 @@
  document.addEventListener('DOMContentLoaded',()=>{
   byId('pwaInstall')?.addEventListener('click',install);
   byId('installInvitationAccept')?.addEventListener('click',install);
-  render(installed?'App aperta in modalità installata.':location.protocol==='file:'?'Per installare, apri la versione pubblicata su HTTPS: il file scaricato non basta.':deferred?'Installazione disponibile: premi Installa.':null);
+  render(installed?'Stylista è installata su questo dispositivo.':location.protocol==='file:'?'Per installare, apri la versione pubblicata su HTTPS: il file scaricato non basta.':deferred?'Installazione disponibile: premi Installa.':null);
  });
 })();
