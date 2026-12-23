@@ -382,6 +382,7 @@
       Object.values(LS_KEYS).forEach(k => localStorage.removeItem(k));
       localStorage.removeItem('wardrobe_mvp_wardrobe');
       localStorage.removeItem('stylista_studio_history');
+      localStorage.removeItem('stylista_worker_token');
       localStorage.removeItem('stylista-face-photo');
       ['stylista_profile_inputs_v1','stylista_persona','stylista_persona_locked','stylista_onboarding_done','stylista_onboarding_v2'].forEach(k => localStorage.removeItem(k));
       try { await clearAllImagesFromIDB(); } catch {}
