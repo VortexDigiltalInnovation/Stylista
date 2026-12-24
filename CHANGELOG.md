@@ -1,4 +1,7 @@
 # Stylista 4.22.60-hub
+
+## 4.23.0
+- Accesso con account Stylista (invito, maggiore età, recupero, esportazione, eliminazione, informativa privacy). Gli invitati usano l’IA con la propria sessione.
 - Cambio colore («E se fosse…» e Prova): con una persona nella foto si tingono solo i vestiti, non più pelle, capelli e sfondo.
 - Prova: riga di colori sempre sotto la foto (senza AI), applicati alla zona scelta in alto; scheda «Materiale» più semplice.
 - Oggi: avviso di installazione compatto e chiudibile; con l'armadio vuoto un solo invito «Aggiungi i tuoi capi»; tolti «Prova con l'AI» e il campo nome (si imposta in Profilo).

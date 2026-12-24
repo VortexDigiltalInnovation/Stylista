@@ -5,8 +5,8 @@ window.STYLISTA_CONFIG = (function () {
   function own() { try { return localStorage.getItem('stylista_worker_token') || ''; } catch (e) { return ''; } }
   return {
     defaultUrl: DEF, ownToken: own,
-    get proxyUrl() { return window.HubWorker ? HubWorker.url(DEF) : DEF; },
-    get token() { return window.HubWorker ? HubWorker.token(own()) : own(); }
+    get proxyUrl() { if (window.StylistaAccount && StylistaAccount.session()) return DEF; return window.HubWorker ? HubWorker.url(DEF) : DEF; },
+    get token() { var s = window.StylistaAccount ? StylistaAccount.session() : ''; if (s) return s; return window.HubWorker ? HubWorker.token(own()) : own(); }
   };
 })();
 document.addEventListener('DOMContentLoaded', function () {
