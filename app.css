@@ -90,7 +90,7 @@ body[data-persona="uomo"] .makeup-cta{display:none!important}
 .st-tint-none{background:linear-gradient(135deg,transparent 46%,rgba(128,128,128,.8) 47% 53%,transparent 54%),var(--surface,#fff)!important}
 #panel-fitting.st-collapsed .st-tint{display:none!important}
 
-/* Semplificazione (v4.22.59) */
+/* Semplificazione (v4.22.60) */
 .sx-hide{display:none!important}
 #installInvitation{display:flex!important;align-items:center;gap:10px;padding:8px 12px!important;position:relative}
 #installInvitation>div{flex:1;min-width:0}#installInvitation>div p{display:none}
