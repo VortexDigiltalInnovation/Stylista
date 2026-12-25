@@ -30,9 +30,15 @@
     clearInterval(timer); timer = 0; ui().hidden = false;
     q('.ai-wait-msg').textContent = text; q('.ai-wait-sk').hidden = true; q('small').textContent = ''; q('button').textContent = 'Chiudi';
   }
+  const denied = status => {
+    const m = window.STYLISTA_CONFIG && STYLISTA_CONFIG.mode ? STYLISTA_CONFIG.mode() : '';
+    if (m === 'none') return 'Per usare l’AI accedi oppure inserisci il token in Profilo, Impostazioni e dati.';
+    if (m === 'guest') return status === 403 ? 'Questa funzione non è inclusa nell’account invitato: serve il token del proprietario.' : 'Sessione scaduta: accedi di nuovo da Profilo, Impostazioni e dati.';
+    return status === 403 ? 'Il Worker non accetta l’indirizzo di questa app (403).' : 'Il token è stato rifiutato. Controllalo in Profilo, Impostazioni e dati.';
+  };
   const why = status => !navigator.onLine ? 'Sei offline. Controlla la connessione e riprova.'
     : status === 429 ? 'Limite di richieste raggiunto. Riprova tra qualche minuto.'
-    : status === 401 || status === 403 ? 'Il servizio AI ha rifiutato l’accesso. Controlla il token in Profilo, Impostazioni e dati.'
+    : status === 401 || status === 403 ? denied(status)
     : status >= 500 ? 'Il servizio AI non è disponibile ora. Riprova tra poco.'
     : 'L’AI non ha risposto. Riprova; con una foto più piccola è più veloce.';
   window.fetch = async function (input, init) {

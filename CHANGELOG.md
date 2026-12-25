@@ -1,3 +1,11 @@
+# Stylista 4.25.0-hub
+- Impostazioni mostra lo stato dell'AI (token, invitato, non attiva); errori di accesso diversi per ogni caso.
+- Occhiali: le aste si fermano dove inizia una zona non di pelle; ombra morbida sul naso.
+
+# Stylista 4.24.0-hub
+- Montature base ridisegnate: spessori variabili, ponti, naselli, aste affusolate, cerniere, acetato e metallo, tartaruga visibile, riflessi e antiriflesso.
+- Le miniature non riprendono più la foto dentro le lenti.
+
 # Stylista 4.23.1-hub
 - Il campo del token AI (Profilo, Impostazioni e dati) è visibile anche con un account invitato; un token inserito a mano ha la precedenza sulla sessione.
 - Messaggio di accesso rifiutato che indica dove controllare il token.

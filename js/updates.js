@@ -1,8 +1,10 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.23.1-hub';
+  const VERSION = '4.25.0-hub';
   const LOG = [
+    { v: '4.25.0-hub', date: '25 dicembre 2026', items: ['Stato dell’AI in Impostazioni ed errori più chiari', 'Occhiali: aste che spariscono sotto i capelli e ombra sul naso'] },
+    { v: '4.24.0-hub', date: '25 dicembre 2026', items: ['Occhiali disegnati più realistici: spessori veri, musetti, aste, naselli, acetato e metallo, riflessi sulle lenti'] },
     { v: '4.23.1-hub', date: '25 dicembre 2026', items: ['Il campo del token AI è visibile anche con un account invitato', 'Il token inserito a mano ha la precedenza sulla sessione'] },
     { v: '4.23.0-hub', date: '21 dicembre 2026', items: ['Cambio colore: tinge solo i vestiti, non pelle, capelli e sfondo', 'Prova: i colori sono sempre sotto la foto e usano la zona scelta in alto (Superiore, Inferiore, Corpo intero); scheda «Materiale» più semplice', 'Oggi: avviso di installazione compatto e chiudibile, niente blocchi vuoti (un solo invito ad aggiungere i capi), senza «Prova con l\'AI» e senza il campo nome (si imposta in Profilo)', 'Trucco: «Trucco di oggi» ora in «Consulenza & ricetta»; «Prova su foto» è solo caricamento e prova', 'Tolto l\'invito «Installa l\'app» da Oggi: l\'installazione resta solo in Profilo, Impostazioni e dati', 'Tinta capelli: i rossi scuri (es. «Rosso mogano») non escono più arancioni e chiari, la media resta quella del campione', 'Barra in basso con icone nuove (sole, gruccia, specchio, profilo), niente più emoji: tutte le icone sono disegnate; avviso di installazione solo quando serve davvero', 'Stile unico: titoli in Bodoni, testi in Jost, sei misure di testo, tre toni di oro e colori di stato coerenti in chiaro e scuro', 'Profilo: «Cosa ha imparato» e «Tour guidato» ripiegati in fondo, «Modifica e analisi» chiuso: la pagina è circa metà'] },
     { v: '4.23.0-hub', date: '20 dicembre 2026', items: ['Gesto Indietro di Android: chiude la finestra o il pannello aperto invece di cambiare schermata'] },
