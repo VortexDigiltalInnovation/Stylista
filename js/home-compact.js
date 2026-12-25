@@ -2,13 +2,6 @@
 (function () {
   'use strict';
   function $(s, r) { return (r || document).querySelector(s); }
-  function wrapWhy() {
-    var card = $('#dailyOutfitCard'), p = $('#dailyProfileNote'), w = $('#dailyWeatherNote');
-    if (!card || !p || !w || card.querySelector('details.why')) return;
-    var d = document.createElement('details'); d.className = 'why';
-    d.innerHTML = '<summary>Perché questo look</summary>';
-    p.parentNode.insertBefore(d, p); d.appendChild(p); d.appendChild(w);
-  }
   function moveWhy() {
     var body = $('#dailyOutfitBody'), why = $('#dailyOutfitCard details.why');
     if (!body || !why || !body.querySelector('.daily-piece')) return;
@@ -22,7 +15,6 @@
   function otherScreens() {
     var badges = $('#threadBadges'), sum = $('#threadSummary');
     if (badges && sum) sum.hidden = badges.children.length > 0;
-    var vs = $('#appVersionSettings'); if (vs) vs.hidden = true;
     var log = $('#updLog');
     if (log && !log.dataset.f && log.children.length > 3) {
       log.dataset.f = 1;
@@ -33,9 +25,7 @@
   }
   function tidy() {
     try {
-      wrapWhy(); moveWhy(); otherScreens();
-      var inp = $('#homeOccasionInput'); if (inp && !inp.dataset.ph) { inp.dataset.ph = 1; inp.placeholder = 'Oppure scrivi l’occasione (es. cena elegante)'; }
-      var tg = $('.shopping-toggle span'); if (tg && !tg.dataset.s) { tg.dataset.s = 1; tg.textContent = 'Suggerisci acquisti se manca qualcosa'; }
+      moveWhy(); otherScreens();
       var gap = $('#dailyGapBox .gap-box'); if (gap && !gap.dataset.c) { gap.dataset.c = 1; var h = gap.querySelector('.gap-heading'); if (h) h.addEventListener('click', function () { gap.classList.toggle('open'); }); }
       var sv = $('#savedHomeSection'), list = $('#savedOutfitsList');
       if (sv && list) sv.classList.toggle('is-empty', typeof state !== 'undefined' && Array.isArray(state.savedOutfits) ? state.savedOutfits.length === 0 : false);

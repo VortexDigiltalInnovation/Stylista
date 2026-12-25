@@ -1,14 +1,10 @@
-/* Stylista · semplificazione dell'interfaccia (v4.25.0)
+/* Stylista · semplificazione dell'interfaccia (v4.27.0)
    Oggi: avviso di installazione compatto e chiudibile, nessun campo nome (si imposta in Profilo), senza «Prova con l'AI» (c'è la scheda Prova);
          con l'armadio vuoto un solo invito «Aggiungi i tuoi capi» al posto di look, outfit e statistiche vuoti.
    Profilo: «Cosa ha imparato» e «Tour guidato» ripiegati e spostati in fondo; «Modifica e analisi» chiuso. */
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
-  var DISMISS = 'stylista_install_dismissed', DAYS = 30 * 864e5;
-
-  // L'invito all'installazione non sta più in Oggi: l'installazione si trova in Profilo, Impostazioni e dati, App.
-  function installBar() { var b = $('installInvitation'); if (b) b.remove(); }
 
   function hideNameField() {
     var home = $('panel-home'); if (!home) return;
@@ -54,7 +50,7 @@
   }
 
   function markSwitch() { document.querySelectorAll('#panel-makeup .prova-switch a').forEach(function (a) { if (a.dataset.route === 'makeup') a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }); }
-  function run() { markSwitch(); installBar(); hideNameField(); emptyCard(); walletEmpty(); profile(); }
+  function run() { markSwitch(); hideNameField(); emptyCard(); walletEmpty(); profile(); }
   function start() {
     run();
     var t = null, obs = new MutationObserver(function () { clearTimeout(t); t = setTimeout(run, 120); });

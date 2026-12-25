@@ -1,3 +1,9 @@
+# Stylista 4.27.0-hub
+- Le schede di Trucco sono nella pagina invece di essere create dagli script; tolte le scorciatoie di Oggi, sempre nascoste.
+
+# Stylista 4.26.0-hub
+- Prima parte dell'accorpamento: invito di installazione, riga versione, testi di Oggi e blocco «Perché questo look» sono nella pagina invece di essere modificati dagli script.
+
 # Stylista 4.25.0-hub
 - Impostazioni mostra lo stato dell'AI (token, invitato, non attiva); errori di accesso diversi per ogni caso.
 - Occhiali: le aste si fermano dove inizia una zona non di pelle; ombra morbida sul naso.

@@ -9,7 +9,6 @@
 #homeWeatherBox{order:1;padding:12px 14px}
 #dailyOutfitCard{order:2;padding:14px}
 #savedHomeSection{order:3}
-#panel-home .home-shortcuts,#panel-home #homeShortcuts{display:none!important}
 #panel-home h2,#panel-home h3,#panel-home .gap-heading{font:500 var(--h-title)/1.2 var(--font-display);letter-spacing:0;margin:0 0 6px;text-transform:none}
 #panel-home .sub,#panel-home p,#panel-home li,#panel-home small{font-size:var(--h-body);line-height:1.45}
 #panel-home .sub{margin:0}

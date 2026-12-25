@@ -41,8 +41,6 @@
 .item-more{margin-top:8px}.item-more>summary{cursor:pointer;font-size:0.8rem;min-height:36px;color:var(--gold)}
 .item-more .card-actions{margin-top:10px}
 /* Oggi */
-.home-shortcuts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 14px}
-.home-shortcuts a{display:flex;align-items:center;justify-content:center;min-height:44px;padding:10px;text-align:center;text-decoration:none;font:500 .74rem 'Jost',sans-serif;letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--border);color:inherit}
 
 /* Studio trucco: editor a tutto schermo su telefono (foto grande + controlli in basso) */
 @media (max-width:759px){

@@ -1,8 +1,10 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.25.0-hub';
+  const VERSION = '4.27.0-hub';
   const LOG = [
+    { v: '4.27.0-hub', date: '25 dicembre 2026', items: ['Pulizia interna di Oggi e Trucco'] },
+    { v: '4.26.0-hub', date: '25 dicembre 2026', items: ['Pulizia interna: meno correzioni applicate a ogni avvio'] },
     { v: '4.25.0-hub', date: '25 dicembre 2026', items: ['Stato dell’AI in Impostazioni ed errori più chiari', 'Occhiali: aste che spariscono sotto i capelli e ombra sul naso'] },
     { v: '4.24.0-hub', date: '25 dicembre 2026', items: ['Occhiali disegnati più realistici: spessori veri, musetti, aste, naselli, acetato e metallo, riflessi sulle lenti'] },
     { v: '4.23.1-hub', date: '25 dicembre 2026', items: ['Il campo del token AI è visibile anche con un account invitato', 'Il token inserito a mano ha la precedenza sulla sessione'] },

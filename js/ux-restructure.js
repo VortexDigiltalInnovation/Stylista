@@ -10,14 +10,8 @@
   /* ---------- 1. Trucco: due schede ---------- */
   function initMakeupTabs() {
     var panel = $('panel-makeup');
-    if (!panel || $('mkTabs')) return;
-    var intro = panel.querySelector('.screen-intro');
-    if (!intro) return;
-    var tabs = document.createElement('div');
-    tabs.className = 'mk-tabs'; tabs.id = 'mkTabs'; tabs.setAttribute('role', 'tablist');
-    tabs.innerHTML = '<button type="button" role="tab" data-mktab="photo" aria-selected="true" class="on">Prova su foto</button>' +
-                     '<button type="button" role="tab" data-mktab="advice" aria-selected="false">Consulenza &amp; ricetta</button>';
-    intro.insertAdjacentElement('afterend', tabs);
+    var tabs = $('mkTabs'), intro = panel && panel.querySelector('.screen-intro');
+    if (!tabs || !intro) return;
 
     function classify() {
       Array.prototype.forEach.call(panel.children, function (el) {
@@ -140,17 +134,6 @@
     }
   }
 
-  /* ---------- 6. Oggi: la proposta del giorno in apertura, 2 scorciatoie ---------- */
-  function initHome() {
-    var panel = $('panel-home'), daily = $('dailyOutfitCard'), stats = panel && panel.querySelector('.ui-stats'); if (!daily || !stats) return;
-    stats.insertAdjacentElement('afterend', daily);
-    if (!$('homeShortcuts')) {
-      var row = document.createElement('div'); row.className = 'home-shortcuts'; row.id = 'homeShortcuts';
-      row.innerHTML = '<a class="secondary" data-route="wardrobe" href="#panel-wardrobe">Apri armadio</a><a class="secondary" data-route="profile" href="#panel-profile">Aggiorna profilo</a>';
-      daily.insertAdjacentElement('afterend', row);
-    }
-  }
-
   /* ---------- 7. Studio trucco: editor a tutto schermo, controlli ancorati in basso (stile editor foto) ---------- */
   function initStudioDock() {
     function wire() {
@@ -195,7 +178,7 @@
     obs.observe(document.body, { childList: true, subtree: true });
   }
 
-  function boot() { initStudioDock(); initProfile(); initWardrobe(); initHome(); initMakeupTabs(); initFitting(); initScrub(); }
+  function boot() { initStudioDock(); initProfile(); initWardrobe(); initMakeupTabs(); initFitting(); initScrub(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
 
