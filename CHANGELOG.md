@@ -1,3 +1,7 @@
+# Stylista 4.23.1-hub
+- Il campo del token AI (Profilo, Impostazioni e dati) è visibile anche con un account invitato; un token inserito a mano ha la precedenza sulla sessione.
+- Messaggio di accesso rifiutato che indica dove controllare il token.
+
 # Stylista 4.22.60-hub
 
 ## 4.23.0

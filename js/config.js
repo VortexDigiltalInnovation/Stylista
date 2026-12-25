@@ -3,10 +3,12 @@
 window.STYLISTA_CONFIG = (function () {
   var DEF = 'https://bitter-lab-755f.vortexdigitalinnovation.workers.dev';
   function own() { try { return localStorage.getItem('stylista_worker_token') || ''; } catch (e) { return ''; } }
+  /* Un token inserito a mano in Impostazioni ha la precedenza sulla sessione dell'account. */
+  function manual() { return window.HubWorker ? HubWorker.token(own()) : own(); }
   return {
     defaultUrl: DEF, ownToken: own,
-    get proxyUrl() { if (window.StylistaAccount && StylistaAccount.session()) return DEF; return window.HubWorker ? HubWorker.url(DEF) : DEF; },
-    get token() { var s = window.StylistaAccount ? StylistaAccount.session() : ''; if (s) return s; return window.HubWorker ? HubWorker.token(own()) : own(); }
+    get proxyUrl() { if (!manual() && window.StylistaAccount && StylistaAccount.session()) return DEF; return window.HubWorker ? HubWorker.url(DEF) : DEF; },
+    get token() { var m = manual(); if (m) return m; var s = window.StylistaAccount ? StylistaAccount.session() : ''; return s || own(); }
   };
 })();
 document.addEventListener('DOMContentLoaded', function () {

@@ -32,7 +32,7 @@
   }
   const why = status => !navigator.onLine ? 'Sei offline. Controlla la connessione e riprova.'
     : status === 429 ? 'Limite di richieste raggiunto. Riprova tra qualche minuto.'
-    : status === 401 || status === 403 ? 'Il servizio AI ha rifiutato l’accesso. Aggiorna l’app e riprova.'
+    : status === 401 || status === 403 ? 'Il servizio AI ha rifiutato l’accesso. Controlla il token in Profilo, Impostazioni e dati.'
     : status >= 500 ? 'Il servizio AI non è disponibile ora. Riprova tra poco.'
     : 'L’AI non ha risposto. Riprova; con una foto più piccola è più veloce.';
   window.fetch = async function (input, init) {
