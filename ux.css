@@ -1303,3 +1303,12 @@ html body .tabs .tab-stylist-center .nav-icon-center svg *{
   color:inherit !important;
   opacity:1 !important;
 }
+html body .tabs .tab-stylist-center .nav-icon-center{
+  background:linear-gradient(160deg,#d4b87a 0%,#b08d57 55%,#8c6d3f 100%) !important;
+  color:#1a1610 !important;
+  border-radius:50% !important;
+}
+html body .stylist-chips .event-chip.active{
+  color:var(--text) !important;
+  border-color:var(--gold,#c2a15f) !important;
+}

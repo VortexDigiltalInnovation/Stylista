@@ -1767,8 +1767,24 @@ ${window.stylistaShoppingPrompt ? window.stylistaShoppingPrompt(occasion) : ''}
       if (stylistBusy) return;
       const input=document.getElementById('stylistQuestion');
       const status=document.getElementById('stylistStatus');
-      const question=input.value.trim();
+      let question=input.value.trim();
       if (!question) return;
+      try {
+        const so = document.getElementById('stylistOccasionInput');
+        const soVal = so && so.value.trim();
+        let evBit = '';
+        try {
+          const raw = localStorage.getItem('daily_outfit_event');
+          if (raw && raw !== 'auto') evBit = raw.replace(/\+/g, ' + ');
+        } catch(e){}
+        const ctxParts = [soVal, evBit].filter(Boolean);
+        if (ctxParts.length) {
+          const ctx = ctxParts.join(' · ');
+          if (!question.toLowerCase().includes(ctx.toLowerCase().slice(0, Math.min(12, ctx.length)))) {
+            question = question + (question.endsWith('?') ? ' ' : '. ') + 'Contesto: ' + ctx + '.';
+          }
+        }
+      } catch(e){}
       try {
         syncAiSettingsFromInputs();
         if (document.getElementById('stylistProvider').value==='local') {

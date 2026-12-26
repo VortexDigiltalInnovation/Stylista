@@ -590,35 +590,60 @@
     if (ks.length) { currentEvent = normalizeEventKeys(ks); try { localStorage.setItem('daily_outfit_event', currentEvent); localStorage.removeItem('daily_outfit_salt'); } catch {} renderChips(); }
     dailyOutfit();
   }
+
+  window.stylistaGetDailyContext = function(){
+    var occ = '';
+    try { if (typeof homeOccasionText === 'function') occ = homeOccasionText() || ''; } catch(e){}
+    var evKey = (typeof effectiveEvent !== 'undefined' && effectiveEvent) ? effectiveEvent : (typeof currentEvent !== 'undefined' ? currentEvent : 'auto');
+    var evLabel = '';
+    try { if (typeof evOf === 'function') evLabel = (evOf(evKey)||{}).label || ''; } catch(e){}
+    var ids = (lastPieces||[]).map(function(it){return it && it.id;}).filter(Boolean);
+    return { occasionText: occ, eventKey: evKey, eventLabel: evLabel, itemIds: ids };
+  };
+  window.stylistaSetDailyEvent = function(key){
+    try {
+      if (key === 'auto') currentEvent = 'auto';
+      else currentEvent = (typeof normalizeEventKeys === 'function') ? normalizeEventKeys(String(key).split('+')) : key;
+      try { localStorage.setItem('daily_outfit_event', currentEvent); } catch(e){}
+      if (typeof renderChips === 'function') renderChips();
+      if (typeof dailyOutfit === 'function') dailyOutfit();
+    } catch(e){}
+  };
+
   window.stylistaAskAboutOutfit = function(ids, occ){
     const byId = new Map(((typeof state !== 'undefined' && state.wardrobe) || []).map(i => [String(i.id), i]));
     const items = (ids || []).map(id => byId.get(String(id))).filter(Boolean);
     const names = items.map(i => (i.sub_category || i.category) + (i.primary_color ? ' ' + i.primary_color : ''));
-    let contextBits = [];
+    let occTxt = (occ && String(occ).trim()) ? String(occ).trim() : '';
+    let evLabel = '';
     try {
-      const snap = (typeof state !== 'undefined') ? state.weatherSnapshot : null;
-      if (snap && snap.current) {
-        const t = Number.isFinite(snap.current.temp) ? Math.round(snap.current.temp) + '°' : '';
-        const d = snap.current.desc || '';
-        if (t || d) contextBits.push('meteo ' + [d, t].filter(Boolean).join(' '));
+      if (typeof effectiveEvent !== 'undefined' && effectiveEvent && effectiveEvent !== 'auto' && typeof evOf === 'function') {
+        evLabel = (evOf(effectiveEvent) || {}).label || '';
       }
     } catch (e) {}
+    if (!occTxt && evLabel) occTxt = evLabel;
+    if (!occTxt) occTxt = 'oggi';
+    // sync stylist occasion fields
     try {
-      if (typeof effectiveEvent !== 'undefined' && effectiveEvent && effectiveEvent !== 'auto' && typeof EVENTS !== 'undefined' && EVENTS[effectiveEvent]) {
-        contextBits.push('occasione ' + EVENTS[effectiveEvent].label);
-      }
+      const so = document.getElementById('stylistOccasionInput');
+      if (so && !so.value.trim()) so.value = (occTxt !== 'oggi' ? occTxt : '');
+      if (typeof window.stylistaSyncStylistChips === 'function') window.stylistaSyncStylistChips();
     } catch (e) {}
     if (window.WardrobeNavigation) window.WardrobeNavigation.go('stylist');
     const q = document.getElementById('stylistQuestion');
     if (q) {
-      const occTxt = (occ && String(occ).trim()) ? String(occ).trim() : 'oggi';
-      const pieces = names.length ? ': ' + names.join(', ') : '';
-      const extra = contextBits.length ? ' (contesto: ' + contextBits.join(' · ') + ')' : '';
-      q.value = 'Che ne pensi di questo outfit per ' + occTxt + pieces + extra + '? Cosa cambieresti o aggiungeresti (scarpe, accessori, cappello)?';
+      const pieces = names.length ? names.join(', ') : '';
+      // short, human prompt — no weather essay, no item ids
+      if (pieces) {
+        q.value = 'Per ' + occTxt + ' con ' + pieces + ': cosa cambieresti o aggiungeresti?';
+      } else {
+        q.value = 'Per ' + occTxt + ', cosa mi consigli di indossare?';
+      }
       q.focus();
       try { q.setSelectionRange(q.value.length, q.value.length); } catch (e) {}
     }
   };
+
   const homeOccInput = document.getElementById('homeOccasionInput');
   if (homeOccInput) {
     homeOccInput.addEventListener('keydown', function(e){ if (e.key === 'Enter') { e.preventDefault(); applyTypedOccasion(); } });
@@ -1075,5 +1100,54 @@
     });
     renderMakeupRecipe(recipe);
   });
+
+
+  /* Chip occasione sullo stylist: stessi eventi di «Cosa mi metto oggi» */
+  (function initStylistChips(){
+    const box = document.getElementById('stylistEventChips');
+    if (!box || box.dataset.ready) return;
+    box.dataset.ready = '1';
+    const KEYS = ['giorno','sera','casual','lavoro','cerimonia'];
+    function currentKey(){
+      try {
+        const v = localStorage.getItem('daily_outfit_event') || 'auto';
+        return v;
+      } catch(e){ return 'auto'; }
+    }
+    function paint(){
+      const cur = currentKey();
+      box.querySelectorAll('.event-chip').forEach(function(b){
+        const on = b.dataset.event === 'auto' ? (cur === 'auto') : (cur === b.dataset.event || (cur.indexOf && cur.indexOf(b.dataset.event) >= 0));
+        b.classList.toggle('active', !!on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+    window.stylistaSyncStylistChips = paint;
+    const mk = function(key, label, icon){
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'event-chip'; b.dataset.event = key;
+      b.innerHTML = '<span aria-hidden="true">'+(window.stylistaIcon?window.stylistaIcon(icon||'sparkles',14):'')+'</span>'+label;
+      b.addEventListener('click', function(){
+        if (typeof window.stylistaSetDailyEvent === 'function') window.stylistaSetDailyEvent(key);
+        else {
+          try { localStorage.setItem('daily_outfit_event', key); } catch(e){}
+        }
+        paint();
+        const so = document.getElementById('stylistOccasionInput');
+        if (so && key !== 'auto' && !so.value.trim()) {
+          const lab = (typeof EVENTS !== 'undefined' && EVENTS[key]) ? EVENTS[key].label : label;
+          so.placeholder = 'es. dettaglio per ' + lab;
+        }
+      });
+      return b;
+    };
+    box.appendChild(mk('auto','Auto','sparkles'));
+    KEYS.forEach(function(k){
+      const ev = (typeof EVENTS !== 'undefined' && EVENTS[k]) ? EVENTS[k] : {label:k, icon:'sparkles'};
+      box.appendChild(mk(k, ev.label, ev.icon));
+    });
+    paint();
+    document.addEventListener('stylista:daily-rendered', paint);
+  })();
 
 })();

@@ -334,3 +334,47 @@
 #dailyOutfitCard #eventChips .event-chip-more{
   border-style:dashed;
 }
+
+/* FAB stilista: cerchio netto, icona gruccia+scintilla */
+.tabs .tab-stylist-center .nav-icon-center{
+  width:54px;height:54px;margin-top:-20px;
+  border-radius:50%;
+  background:linear-gradient(160deg,#d4b87a 0%,#b08d57 55%,#8c6d3f 100%);
+  color:#1a1610;
+  box-shadow:
+    0 8px 20px -6px rgba(0,0,0,.4),
+    0 0 0 3px color-mix(in srgb,var(--bg,#0b0a09) 94%,transparent),
+    inset 0 1px 0 rgba(255,255,255,.25);
+}
+.tabs .tab-stylist-center .nav-icon-center svg{
+  width:26px;height:26px;stroke-width:1.65;
+}
+.tabs .tab-stylist-center .tab-stylist-label{
+  font-size:0.66rem;font-weight:650;letter-spacing:.04em;
+  color:var(--text);opacity:.92;
+}
+
+/* Contesto occasione nello stylist */
+.stylist-context{
+  display:flex;flex-direction:column;gap:8px;
+  margin:0 0 12px;padding:12px 12px 10px;
+  border:1px solid var(--hair,rgba(0,0,0,.08));
+  border-radius:14px;
+  background:color-mix(in srgb,var(--surface,var(--bg)) 92%,var(--gold,#c2a15f) 8%);
+}
+.stylist-ctx-label,.stylist-occ-label{
+  margin:0;font-size:0.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);
+}
+.stylist-chips{
+  display:flex;flex-wrap:wrap;gap:6px;
+}
+.stylist-chips .event-chip{
+  flex:0 0 auto;min-height:36px;padding:6px 12px;
+  font-size:0.8rem;white-space:nowrap;
+}
+#stylistOccasionInput{
+  min-height:42px;width:100%;box-sizing:border-box;
+  font-size:0.95rem;padding:8px 12px;border-radius:10px;
+}
+.stylist-ctx-hint{margin:0;font-size:0.78rem}
+.stylist-msg p{white-space:pre-wrap;line-height:1.45}
