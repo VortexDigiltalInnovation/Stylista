@@ -1,3 +1,6 @@
+# Stylista 4.28.0-hub
+- Filtri rapidi dell'armadio, sottotitolo e pulsante di Prova capi e pulsanti fotocamera sono nella pagina invece di essere creati dagli script.
+
 # Stylista 4.27.0-hub
 - Le schede di Trucco sono nella pagina invece di essere create dagli script; tolte le scorciatoie di Oggi, sempre nascoste.
 

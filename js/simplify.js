@@ -1,4 +1,4 @@
-/* Stylista · semplificazione dell'interfaccia (v4.27.0)
+/* Stylista · semplificazione dell'interfaccia (v4.28.0)
    Oggi: avviso di installazione compatto e chiudibile, nessun campo nome (si imposta in Profilo), senza «Prova con l'AI» (c'è la scheda Prova);
          con l'armadio vuoto un solo invito «Aggiungi i tuoi capi» al posto di look, outfit e statistiche vuoti.
    Profilo: «Cosa ha imparato» e «Tour guidato» ripiegati e spostati in fondo; «Modifica e analisi» chiuso. */

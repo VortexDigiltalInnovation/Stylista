@@ -57,17 +57,13 @@
     var grid = $('stGrid'); if (grid) { new MutationObserver(fixGridLabels).observe(grid, { childList: true, subtree: true }); fixGridLabels(); }
     var st = $('stStatus'), bar = st && st.closest('.st-bar'), intro = panel.querySelector('.st-intro');
     /* sottotitolo sintetico sotto l'intestazione al posto del banner fisso */
-    var sub = document.createElement('p'); sub.className = 'sub st-subtitle'; sub.id = 'stSubtitle'; sub.setAttribute('role', 'status'); sub.setAttribute('aria-live', 'polite');
-    if (intro) intro.insertAdjacentElement('afterend', sub);
-    function sync() { if (!st) return; sub.textContent = st.textContent; sub.className = 'sub st-subtitle ' + (st.className || ''); }
+    var sub = $('stSubtitle');
+    function sync() { if (!st || !sub) return; sub.textContent = st.textContent; sub.className = 'sub st-subtitle ' + (st.className || ''); }
     if (st) { new MutationObserver(sync).observe(st, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['class'] }); sync(); }
     /* barra inferiore: la mostra/nasconde render() di app.js (solo se c'è qualcosa da confermare o annullare) */
     /* pulsante «comprimi menù / allarga foto», come nel Trucco */
-    var stage = panel.querySelector('.st-stage'), dock = panel.querySelector('.st-dock');
-    if (stage && dock && !$('stCollapse')) {
-      var hb = document.createElement('button'); hb.type = 'button'; hb.id = 'stCollapse'; hb.className = 'st-collapse'; hb.setAttribute('aria-expanded', 'true');
-      hb.innerHTML = '<span class="st-collapse-ico" aria-hidden="true"></span><span class="st-collapse-tx">Allarga foto</span>';
-      stage.insertAdjacentElement('afterend', hb);
+    var hb = $('stCollapse');
+    if (hb) {
       var setC = function (on) {
         panel.classList.toggle('st-collapsed', on); hb.setAttribute('aria-expanded', on ? 'false' : 'true');
         hb.querySelector('.st-collapse-tx').textContent = on ? 'Mostra capi' : 'Allarga foto';
@@ -119,15 +115,8 @@
   /* ---------- 5. Armadio: filtri rapidi, strumenti di aggiunta comprimibili ---------- */
   function initWardrobe() {
     var panel = $('panel-wardrobe'), sel = $('filterCategorySelect'); if (!panel) return;
-    if (sel && !$('wdChips')) {
-      var chips = document.createElement('div'); chips.className = 'wd-chips'; chips.id = 'wdChips'; chips.setAttribute('role', 'group'); chips.setAttribute('aria-label', 'Filtra per categoria');
-      Array.prototype.forEach.call(sel.options, function (o) {
-        var b = document.createElement('button'); b.type = 'button'; b.dataset.val = o.value;
-        b.textContent = o.value === 'all' ? 'Tutti' : o.textContent.replace(/^\s*\d+\s*·\s*/, '').replace(/\s+e\s+.*$/i, '').replace(/,.*$/, '');
-        chips.appendChild(b);
-      });
-      var card = sel.closest('.card'); var first = card && card.querySelector('h2, h3');
-      if (first) first.insertAdjacentElement('afterend', chips);
+    var chips = $('wdChips');
+    if (sel && chips) {
       var mark = function () { chips.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.dataset.val === sel.value); }); };
       chips.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; sel.value = b.dataset.val; sel.dispatchEvent(new Event('change', { bubbles: true })); sel.dispatchEvent(new Event('input', { bubbles: true })); mark(); });
       sel.addEventListener('change', mark); mark();
@@ -199,13 +188,11 @@
 
 /* 4.17.0: il campo file apre la galleria; la fotocamera ha un pulsante suo */
 (function () {
-  ['shoppingPhoto', 'manualPhoto'].forEach(function (id) {
-    var input = document.getElementById(id); if (!input) return;
-    var cam = document.createElement('button'); cam.type = 'button'; cam.className = 'secondary photo-camera'; cam.textContent = 'Scatta una foto';
+  Array.prototype.forEach.call(document.querySelectorAll('[data-camera]'), function (cam) {
+    var input = document.getElementById(cam.dataset.camera); if (!input) return;
     cam.addEventListener('click', function () {
       input.setAttribute('capture', 'environment'); input.click();
       setTimeout(function () { input.removeAttribute('capture'); }, 500);
     });
-    input.after(cam);
   });
 })();
