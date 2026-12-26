@@ -600,13 +600,32 @@
     var ids = (lastPieces||[]).map(function(it){return it && it.id;}).filter(Boolean);
     return { occasionText: occ, eventKey: evKey, eventLabel: evLabel, itemIds: ids };
   };
+  /* Toggle occasione: giorno/sera si combinano con casual/lavoro/cerimonia (come in Home) */
   window.stylistaSetDailyEvent = function(key){
     try {
-      if (key === 'auto') currentEvent = 'auto';
-      else currentEvent = (typeof normalizeEventKeys === 'function') ? normalizeEventKeys(String(key).split('+')) : key;
+      if (key === 'auto') {
+        currentEvent = 'auto';
+      } else if (key === 'giorno' || key === 'sera') {
+        var cur = (currentEvent === 'auto' || currentEvent === 'casuale') ? [] : String(currentEvent).split('+');
+        var i = cur.indexOf(key);
+        if (i >= 0) cur.splice(i, 1); else cur.push(key);
+        currentEvent = normalizeEventKeys(cur);
+      } else {
+        var cur2 = (currentEvent === 'auto' || currentEvent === 'casuale') ? [] : String(currentEvent).split('+');
+        var timeKeys = cur2.filter(function(k){ return k === 'giorno' || k === 'sera'; });
+        var j = cur2.indexOf(key);
+        if (j >= 0) { cur2.splice(j, 1); }
+        else {
+          // un solo "evento" non-orario alla volta, ma conserva giorno/sera
+          cur2 = timeKeys.concat([key]);
+        }
+        currentEvent = normalizeEventKeys(cur2);
+      }
       try { localStorage.setItem('daily_outfit_event', currentEvent); } catch(e){}
+      try { localStorage.removeItem('daily_outfit_salt'); } catch(e){}
       if (typeof renderChips === 'function') renderChips();
       if (typeof dailyOutfit === 'function') dailyOutfit();
+      if (typeof window.stylistaSyncStylistChips === 'function') window.stylistaSyncStylistChips();
     } catch(e){}
   };
 
@@ -1102,25 +1121,41 @@
   });
 
 
-  /* Chip occasione sullo stylist: stessi eventi di «Cosa mi metto oggi» */
+  /* Chip occasione sullo stylist: multi-selezione giorno/sera + evento (come Home) */
   (function initStylistChips(){
     const box = document.getElementById('stylistEventChips');
     if (!box || box.dataset.ready) return;
     box.dataset.ready = '1';
     const KEYS = ['giorno','sera','casual','lavoro','cerimonia'];
     function currentKey(){
-      try {
-        const v = localStorage.getItem('daily_outfit_event') || 'auto';
-        return v;
-      } catch(e){ return 'auto'; }
+      try { return localStorage.getItem('daily_outfit_event') || (typeof currentEvent !== 'undefined' ? currentEvent : 'auto') || 'auto'; }
+      catch(e){ return 'auto'; }
+    }
+    function partsOf(cur){
+      if (!cur || cur === 'auto') return [];
+      return String(cur).split('+').filter(Boolean);
     }
     function paint(){
       const cur = currentKey();
+      const parts = partsOf(cur);
       box.querySelectorAll('.event-chip').forEach(function(b){
-        const on = b.dataset.event === 'auto' ? (cur === 'auto') : (cur === b.dataset.event || (cur.indexOf && cur.indexOf(b.dataset.event) >= 0));
+        const k = b.dataset.event;
+        const on = k === 'auto' ? (cur === 'auto' || !parts.length) : parts.indexOf(k) >= 0;
         b.classList.toggle('active', !!on);
         b.setAttribute('aria-pressed', on ? 'true' : 'false');
       });
+      // etichetta dettaglio coerente con la combinazione
+      try {
+        const so = document.getElementById('stylistOccasionInput');
+        const hint = document.getElementById('stylistCtxHint');
+        if (cur && cur !== 'auto' && typeof evOf === 'function') {
+          const lab = (evOf(cur) || {}).label || cur.replace(/\+/g, ' + ');
+          if (so) so.placeholder = 'es. dettaglio per ' + lab;
+          if (hint) hint.textContent = 'Attivo: ' + lab + '. Giorno/Sera si combinano con Casual, Lavoro, Cerimonia.';
+        } else if (hint) {
+          hint.textContent = 'Giorno o Sera si possono unire a Casual, Lavoro o Cerimonia (es. Sera + Cerimonia).';
+        }
+      } catch(e){}
     }
     window.stylistaSyncStylistChips = paint;
     const mk = function(key, label, icon){
@@ -1133,11 +1168,6 @@
           try { localStorage.setItem('daily_outfit_event', key); } catch(e){}
         }
         paint();
-        const so = document.getElementById('stylistOccasionInput');
-        if (so && key !== 'auto' && !so.value.trim()) {
-          const lab = (typeof EVENTS !== 'undefined' && EVENTS[key]) ? EVENTS[key].label : label;
-          so.placeholder = 'es. dettaglio per ' + lab;
-        }
       });
       return b;
     };
