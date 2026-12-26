@@ -791,7 +791,7 @@ async function perceptualHash(dataUrl) {
       box.append(label, body);
       document.getElementById('stylistMessages').append(box);
     }
-    function persistStylistLog() { try { localStorage.setItem(STYLIST_LOG_KEY, JSON.stringify(stylistLog.slice(-20))); } catch (e) {} }
+    function persistStylistLog() { /* chat stilista: nessuna persistenza su dispositivo */ }
     async function runExtendedCollaboration({kind,prompt,dataUrl=null,responseSchema=null,validIds=[],onProgress=null}) {
       syncAiSettingsFromInputs();
       if(!document.getElementById('allowAiTransfer').checked) throw new Error('Autorizza prima l’invio ai servizi AI nel riquadro Controllo dati.');

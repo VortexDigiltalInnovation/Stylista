@@ -1746,21 +1746,37 @@ ${window.stylistaShoppingPrompt ? window.stylistaShoppingPrompt(occasion) : ''}
     const stylistHistory = [];
     let stylistBusy = false;
 
-    // Cronologia della chat salvata sul dispositivo (ultimi 20 messaggi)
+    // Chat stilista: solo sessione corrente. Nessuna cronologia persistente.
     const STYLIST_LOG_KEY = 'stylista_chat_history';
     let stylistLog = [];
-    try { stylistLog = JSON.parse(localStorage.getItem(STYLIST_LOG_KEY) || '[]'); if (!Array.isArray(stylistLog)) stylistLog = []; } catch (e) { stylistLog = []; }
-    stylistLog = stylistLog.filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.text === 'string');
-
-    stylistLog.slice(-12).forEach(m => addStylistMessage(m.role, m.text));
-    stylistLog.slice(-6).forEach(m => stylistHistory.push({ role: m.role, text: m.text }));
+    try { localStorage.removeItem(STYLIST_LOG_KEY); } catch (e) {}
+    function resetStylistChat(silent) {
+      stylistLog = [];
+      stylistHistory.length = 0;
+      try { localStorage.removeItem(STYLIST_LOG_KEY); } catch (e) {}
+      try { renderStylistContributions([]); } catch (e) {}
+      const msg = document.getElementById('stylistMessages');
+      if (msg) msg.replaceChildren();
+      const st = document.getElementById('stylistStatus');
+      if (st && !silent) st.textContent = '';
+      const q = document.getElementById('stylistQuestion');
+      // non azzerare la domanda se arriva già precompilata dal FAB
+    }
+    resetStylistChat(true);
     document.getElementById('stylistClear').addEventListener('click', () => {
       if (stylistBusy) return;
-      stylistLog = []; persistStylistLog();
-      stylistHistory.length=0;
-      renderStylistContributions([]);
-      document.getElementById('stylistMessages').replaceChildren();
-      document.getElementById('stylistStatus').textContent='Conversazione cancellata da questa pagina; eventuali dati già inviati restano soggetti alle regole del fornitore.';
+      resetStylistChat(false);
+      const q = document.getElementById('stylistQuestion');
+      if (q) q.value = '';
+      document.getElementById('stylistStatus').textContent = 'Conversazione cancellata.';
+    });
+    // Ogni ingresso nello stylist = pagina pulita (niente vecchi messaggi)
+    document.addEventListener('wardrobe:navigate', function (ev) {
+      try {
+        if (ev && ev.detail && ev.detail.screen === 'stylist') {
+          if (!stylistBusy) resetStylistChat(true);
+        }
+      } catch (e) {}
     });
     document.getElementById('stylistForm').addEventListener('submit', async event => {
       event.preventDefault();
