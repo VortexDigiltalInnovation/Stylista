@@ -6,17 +6,12 @@
   // dimensioni lente (w,h) in unità di distanza pupillare; t = spessore montatura
   var STYLES = [
     { id: 'round', name: 'Tondi', w: .88, h: .88, t: .055, shapes: ['quadrato', 'lungo', 'cuore'] },
-    { id: 'panto', name: 'Panto', w: .92, h: .78, t: .065, shapes: ['quadrato', 'ovale'] },
     { id: 'square', name: 'Quadrati', w: .88, h: .78, t: .085, shapes: ['rotondo', 'ovale'] },
     { id: 'rect', name: 'Rettangolari', w: .94, h: .62, t: .07, shapes: ['rotondo', 'ovale'] },
-    { id: 'oversize', name: 'Oversize', w: 1.0, h: .92, t: .1, shapes: ['lungo', 'ovale', 'cuore'] },
     { id: 'cat', name: 'Cat-eye', w: .94, h: .74, t: .085, shapes: ['rotondo', 'ovale', 'cuore'] },
-    { id: 'butterfly', name: 'Farfalla', w: 1.0, h: .84, t: .095, shapes: ['quadrato', 'ovale'] },
     { id: 'aviator', name: 'Aviator', w: .98, h: .9, t: .035, shapes: ['cuore', 'ovale', 'quadrato'] },
     { id: 'browline', name: 'Browline', w: .9, h: .7, t: .05, shapes: ['rotondo', 'ovale'] },
-    { id: 'hex', name: 'Esagonali', w: .88, h: .78, t: .05, shapes: ['rotondo', 'ovale'] },
-    { id: 'rimless', name: 'Senza montatura', w: .9, h: .74, t: .012, shapes: ['ovale', 'quadrato', 'rotondo'] },
-    { id: 'shield', name: 'Mascherina', w: 1.12, h: .62, t: .0, shapes: ['ovale', 'lungo'], single: true }
+    { id: 'wayfarer', name: 'Wayfarer', w: .92, h: .74, t: .07, shapes: ['rotondo', 'ovale', 'cuore'] }
   ];
   var FRAMES = [
     ['nero', 'Nero', '#15110f'], ['tartaruga', 'Tartaruga', 'tort'], ['oro', 'Oro', 'gold'], ['argento', 'Argento', 'silver'],
@@ -42,8 +37,78 @@
       return 'ovale';
     } catch (e) { return 'ovale'; }
   }
-  var SHAPE_TIP = { rotondo: 'Montature con angoli (rettangolari, quadrate, cat-eye) allungano e definiscono.', quadrato: 'Forme morbide (tondi, panto, aviator) ammorbidiscono la mascella.', lungo: 'Montature alte e larghe (oversize, tondi) accorciano otticamente il viso.', cuore: 'Montature più larghe in basso (aviator, tondi, cat-eye leggeri) bilanciano la fronte.', ovale: 'Il tuo viso porta quasi ogni forma: scegli in base allo stile.' };
+  var SHAPE_TIP = { rotondo: 'Montature con angoli (rettangolari, quadrate, cat-eye) allungano e definiscono.', quadrato: 'Forme morbide (tondi, aviator) ammorbidiscono la mascella.', lungo: 'Montature alte e larghe (oversize, tondi) accorciano otticamente il viso.', cuore: 'Montature più larghe in basso (aviator, tondi, cat-eye leggeri) bilanciano la fronte.', ovale: 'Il tuo viso porta quasi ogni forma: scegli in base allo stile.' };
   function recommend(shape) { return STYLES.filter(function (s) { return s.shapes.indexOf(shape) >= 0; }).map(function (s) { return s.id; }); }
+
+  /* ---------- montature fotografiche (assets/glasses, licenza MIT) ---------- */
+  var FILES = { round: 'round', square: 'square', rect: 'rectangle', cat: 'cateye', aviator: 'aviator', browline: 'browline', wayfarer: 'wayfarer' };
+  var PHOTO = {}, TORT = new Image(), waiting = [];
+  function redraw() { waiting.splice(0).forEach(function (w) { thumb.apply(null, w); }); }
+  TORT.onload = redraw; TORT.src = 'assets/glasses/tortoise.webp';
+  Object.keys(FILES).forEach(function (id) {
+    var p = PHOTO[id] = { img: new Image(), mask: new Image(), n: 0, col: {} };
+    var done = function () { if (++p.n === 2) { measure(p); redraw(); } };
+    p.img.onload = p.mask.onload = done;
+    p.img.src = 'assets/glasses/' + FILES[id] + '.webp'; p.mask.src = 'assets/glasses/' + FILES[id] + '-lens.webp';
+  });
+  function canvasOf(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+  function measure(p) {   // altezza delle lenti (per la linea degli occhi) e punto di attacco delle aste
+    var W = p.img.naturalWidth, H = p.img.naturalHeight, c = canvasOf(W, H), x = c.getContext('2d');
+    x.drawImage(p.mask, 0, 0); var m = x.getImageData(0, 0, W, H).data, top = H, bot = 0, i;
+    for (i = 3; i < m.length; i += 4) if (m[i] > 128) { var y = (i / 4 / W) | 0; if (y < top) top = y; if (y > bot) bot = y; }
+    p.eye = top + .43 * (bot - top);
+    x.clearRect(0, 0, W, H); x.drawImage(p.img, 0, 0); var d = x.getImageData(3, 0, 4, H).data;
+    for (i = 3; i < d.length; i += 4) if (d[i] > 128) { p.hinge = ((i / 16) | 0) + 6; break; }
+    p.hinge = p.hinge || p.eye;
+    // le foto sono tagliate dove stavano le aste: ricordo i due monconi di cerchio da ricongiungere su ogni lato
+    p.lugs = [5, W - 6].map(function (cx) {
+      var col = x.getImageData(cx, 0, 1, H).data, runs = [], start = -1;
+      for (var y = 0; y <= H; y++) { var on = y < H && col[y * 4 + 3] > 128; if (on && start < 0) start = y; else if (!on && start >= 0) { runs.push([start, y]); start = -1; } }
+      return runs.length > 1 ? { x: cx, y0: (runs[0][0] + runs[0][1]) / 2, y1: (runs[1][0] + runs[1][1]) / 2, w: Math.max(6, Math.min(16, runs[0][1] - runs[0][0])) } : null;
+    });
+    p.ready = true;
+  }
+  // ricolora la foto conservandone luci e ombre
+  function recolor(p, key) {
+    if (p.col[key]) return p.col[key];
+    var W = p.img.naturalWidth, H = p.img.naturalHeight, c = canvasOf(W, H), x = c.getContext('2d');
+    if (key === 'tort') { x.fillStyle = TORT.complete && TORT.naturalWidth ? x.createPattern(TORT, 'repeat') : '#6f3f17'; }
+    else if (key === 'gold' || key === 'silver') x.fillStyle = frameFill(x, key, p.eye - 190, p.eye + 190);
+    else x.fillStyle = key === 'clear' ? '#e8eef4' : key;
+    x.fillRect(0, 0, W, H); var col = x.getImageData(0, 0, W, H).data;
+    x.clearRect(0, 0, W, H); x.drawImage(p.img, 0, 0);
+    p.lugs.forEach(function (l) { if (!l) return; x.strokeStyle = '#2a2624'; x.lineCap = 'round'; x.lineWidth = l.w; x.beginPath(); x.moveTo(l.x, l.y0); x.lineTo(l.x + (l.x < W / 2 ? 2 : -2), l.y1); x.stroke(); });
+    var src = x.getImageData(0, 0, W, H), d = src.data, i, sum = 0, n = 0;
+    for (i = 0; i < d.length; i += 4) if (d[i + 3] > 128) { sum += .299 * d[i] + .587 * d[i + 1] + .114 * d[i + 2]; n++; }
+    var mean = sum / (n || 1);
+    for (i = 0; i < d.length; i += 4) {
+      if (!d[i + 3]) continue;
+      var L = .299 * d[i] + .587 * d[i + 1] + .114 * d[i + 2], sh = Math.max(.6, Math.min(1.25, .55 + .45 * L / mean)), hi = Math.max(0, L - mean) * .6;
+      for (var k = 0; k < 3; k++) d[i + k] = col[i + k] * sh + hi;
+      if (key === 'clear') d[i + 3] *= .55;
+    }
+    x.putImageData(src, 0, 0);
+    if (key !== 'tort' || TORT.naturalWidth) p.col[key] = c;
+    return c;
+  }
+  function drawPhoto(ctx, p, key, tn, k, env, sxL, sxR) {
+    var W = p.img.naturalWidth, H = p.img.naturalHeight, frame = recolor(p, key), lens = canvasOf(W, H), x = lens.getContext('2d');
+    var g = x.createLinearGradient(0, p.eye - 130, 0, p.eye + 160), add = function (l) { l.forEach(function (s) { g.addColorStop(s[0], s[1]); }); x.fillStyle = g; };
+    if (tn[3] === 'grad') add([[0, 'rgba(24,24,28,.82)'], [.5, 'rgba(40,36,38,.45)'], [1, 'rgba(60,50,45,.06)']]);
+    else if (tn[3] === 'mirror') add([[0, 'rgba(190,230,250,.92)'], [.45, 'rgba(70,115,170,.82)'], [1, 'rgba(205,165,215,.78)']]);
+    else if (tn[2]) { x.fillStyle = tn[2]; x.globalAlpha = Math.min(1, tn[3] * 1.1); }
+    else add([[0, 'rgba(205,230,225,.10)'], [1, 'rgba(200,195,240,.05)']]);
+    x.fillRect(0, 0, W, H); x.globalAlpha = 1;
+    x.globalCompositeOperation = 'source-atop';
+    var r = x.createLinearGradient(W * .2, p.eye - 150, W * .55, p.eye + 120), al = (.08 + .14 * env.lum) * (tn[3] ? 1.3 : .7);
+    r.addColorStop(0, 'rgba(255,255,255,0)'); r.addColorStop(.45, 'rgba(255,255,255,' + al.toFixed(3) + ')'); r.addColorStop(.6, 'rgba(255,255,255,0)'); x.fillStyle = r; x.fillRect(0, 0, W, H);
+    x.globalCompositeOperation = 'destination-in'; x.drawImage(p.mask, 0, 0);
+    var half = function (img, side, sx) { var sw = W / 2, left = side < 0 ? 0 : sw; ctx.drawImage(img, left, 0, sw, H, (side < 0 ? -sw * sx : 0) * k, -p.eye * k, sw * sx * k, H * k); };
+    [[-1, sxL], [1, sxR]].forEach(function (s) { half(lens, s[0], s[1]); });
+    ctx.save(); ctx.shadowColor = 'rgba(20,10,5,' + (.2 + .2 * env.lum).toFixed(3) + ')'; ctx.shadowBlur = Math.abs(ctx.getTransform().a) * .035; ctx.shadowOffsetY = Math.abs(ctx.getTransform().a) * .025;
+    [[-1, sxL], [1, sxR]].forEach(function (s) { half(frame, s[0], s[1]); });
+    ctx.restore();
+  }
 
   /* ---------- geometria: lente come poligono (origine al centro, lato esterno = +x) ---------- */
   var SHAPES = {   // partenza + curve di Bézier in unità di semiassi
@@ -175,6 +240,9 @@
     var line = function (path, width, style) { ctx.lineWidth = width; ctx.strokeStyle = style; ctx.beginPath(); path(); ctx.stroke(); };
     var sides = shield ? [0] : [-1, 1];
 
+    var ph = PHOTO[st.id], pk = 0;
+    if (ph && ph.ready) { pk = 2.08 * sz / ph.img.naturalWidth; hx = 1.02 * sz; hy = (ph.hinge - ph.eye) * pk; wire = true; }
+
     // aste: partono dal musetto, si assottigliano e sfumano dietro l'orecchio
     var hx = spacing + w / 2 + (shield ? -.01 : T.side * .6), hy = -h * (shield ? .22 : .27);
     if (ears) [-1, 1].forEach(function (s) {
@@ -188,6 +256,8 @@
       line(function () { ctx.moveTo(x0, hy - t0 * .22); ctx.quadraticCurveTo(mx, my - t1 * .2, e.x, e.y); }, t0 * .16, sh);
       ctx.restore();
     });
+
+    if (pk) { drawPhoto(ctx, ph, key, tn, pk, env, sxL, sxR); ctx.restore(); return; }
 
     // naselli in silicone (solo montature a filo)
     if (wire) [-1, 1].forEach(function (s) {
@@ -825,7 +895,7 @@
   /* miniatura di stile: frame su fondo neutro */
   function thumb(canvas, styleId, frame, tint) {
     var W = canvas.width = 150, H = canvas.height = 70, x = canvas.getContext('2d'); x.clearRect(0, 0, W, H);
-    var st = styleOf(styleId); ENV = { lum: .6, dir: 0, rgb: [255, 255, 255] }; SNAP = null; drawGlasses(x, st, { frame: frame || 'nero', tint: tint || 'chiare', size: 0 }, W / 2, H / 2 + 2, 52, 0, 1, 1, null);
+    var st = styleOf(styleId), p = PHOTO[st.id]; if (p && !p.ready) waiting.push([canvas, styleId, frame, tint]); ENV = { lum: .6, dir: 0, rgb: [255, 255, 255] }; SNAP = null; drawGlasses(x, st, { frame: frame || 'nero', tint: tint || 'chiare', size: 0 }, W / 2, H / 2 + 2, 52, 0, 1, 1, null);
   }
   window.StylistaGlasses = { get models() { return MODELS; }, ready: ready, importFile: importFile, removeModel: removeModel, setTol: setTol, modelThumb: modelThumb, hasModel: function (id) { return !!CACHE[id]; }, onChange: function (f) { listeners.push(f); }, STYLES: STYLES, FRAMES: FRAMES, TINTS: TINTS, apply: apply, autoFit: autoFit, thumb: thumb, faceShape: faceShape, recommend: recommend, SHAPE_TIP: SHAPE_TIP, styleOf: styleOf };
   ready();

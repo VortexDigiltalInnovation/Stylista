@@ -1,8 +1,9 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.28.0-hub';
+  const VERSION = '4.29.0-hub';
   const LOG = [
+    { v: '4.29.0-hub', date: '26 dicembre 2026', items: ['Occhiali: sette montature fotografiche', 'Aggiunta l’icona Occhiali'] },
     { v: '4.28.0-hub', date: '26 dicembre 2026', items: ['Pulizia interna di Armadio e Prova capi'] },
     { v: '4.27.0-hub', date: '25 dicembre 2026', items: ['Pulizia interna di Oggi e Trucco'] },
     { v: '4.26.0-hub', date: '25 dicembre 2026', items: ['Pulizia interna: meno correzioni applicate a ogni avvio'] },

@@ -1,3 +1,7 @@
+# Stylista 4.29.0-hub
+- Occhiali: le forme disegnate sono sostituite da sette montature fotografiche (MIT, zoeehuang/glasses-tryon), ricolorabili.
+- Aggiunta l'icona della categoria Occhiali.
+
 # Stylista 4.28.0-hub
 - Filtri rapidi dell'armadio, sottotitolo e pulsante di Prova capi e pulsanti fotocamera sono nella pagina invece di essere creati dagli script.
 

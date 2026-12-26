@@ -30,6 +30,7 @@
     eyeColor: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M12 4v2M12 18v2M4 12h2M18 12h2"/>', transfer: '<path d="M5 19L16 8"/><path d="M15 5l.8 1.7 1.7.8-1.7.8L15 10l-.8-1.7-1.7-.8 1.7-.8z"/><path d="M19 12l.5 1 1 .5-1 .5-.5 1-.5-1-1-.5 1-.5z"/>',
     paint: '<path d="M15 4l5 5-8 8-5-5z"/><path d="M7 12c-3 1-3 5-4 7 3 0 6-1 7-4"/>', camera: '<path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
     upload: '<path d="M12 16V5M7 9l5-5 5 5"/><path d="M5 19h14"/>', chev: '<path d="M14 6l-6 6 6 6"/>',
+    glasses: '<circle cx="6.5" cy="14" r="4"/><circle cx="17.5" cy="14" r="4"/><path d="M10.5 13c1-1.2 2-1.2 3 0M2.5 13L4 7M21.5 13L20 7"/>',
     hair: '<path d="M12 3c-3 0-6 2.5-6 7 0 2 .8 3.5 2 4.5V20h8v-5.5c1.2-1 2-2.5 2-4.5 0-4.5-3-7-6-7z"/><path d="M9 20h6"/>',
     more: '<circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/>'
   };
