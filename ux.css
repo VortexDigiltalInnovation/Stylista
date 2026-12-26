@@ -1267,3 +1267,39 @@ html body #panel-wardrobe #addFab{position:fixed;right:16px;bottom:calc(80px + e
 #mkControls .mk-hair-cols button{border:1px solid var(--gold-line,#c9b27a);background:transparent;color:inherit;border-radius:999px;padding:.4rem .8rem;font:inherit;min-height:32px}
 #mkControls .mk-hair-cols button.on{background:#0a0908;color:#e8d9b0;border-color:#0a0908}
 #mkControls .mk-hair-presets .mk-look b{font-size:0.8rem}
+
+/* Override: chips a colonna (riga scroll + more sotto) + FAB stilista */
+html body #dailyOutfitCard #eventChips:not(#_){
+  display:flex !important;
+  flex-direction:column !important;
+  flex-wrap:nowrap !important;
+  overflow:visible !important;
+  -webkit-mask-image:none !important;
+  mask-image:none !important;
+}
+html body #dailyOutfitCard #eventChips .event-chips-row{
+  display:flex !important;
+  flex-wrap:nowrap !important;
+  overflow-x:auto !important;
+  overflow-y:hidden !important;
+  max-width:100%;
+  width:100%;
+  gap:6px;
+  -webkit-overflow-scrolling:touch;
+  overscroll-behavior-x:contain;
+}
+html body .tabs .tab-stylist-center{
+  background:transparent !important;
+  border:0 !important;
+  box-shadow:none !important;
+}
+html body .tabs .tab-stylist-center .nav-icon-center{
+  background:linear-gradient(145deg, color-mix(in srgb, var(--gold,#c2a15f) 88%, #fff), var(--gold,#b08d57)) !important;
+  color:#1a1612 !important;
+}
+html body .tabs .tab-stylist-center .nav-icon-center svg,
+html body .tabs .tab-stylist-center .nav-icon-center svg *{
+  stroke:currentColor !important;
+  color:inherit !important;
+  opacity:1 !important;
+}

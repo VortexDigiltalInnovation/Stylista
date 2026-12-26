@@ -273,35 +273,44 @@
           renderChips(); dailyOutfit();
         });
       };
+      /* Riga orizzontale unica (scroll) + secondaria a capo fuori dallo scroll */
+      const row = document.createElement('div');
+      row.className = 'event-chips-row';
+      row.setAttribute('role', 'presentation');
       const auto = document.createElement('button');
       auto.type='button'; auto.className='event-chip'; auto.dataset.event='auto';
       auto.innerHTML = '<span aria-hidden="true">'+window.stylistaIcon('sparkles',16)+'</span>Auto';
       auto.title = 'Suggerimento automatico in base a ora e meteo';
       bindChip(auto, 'auto');
-      chips.appendChild(auto);
+      row.appendChild(auto);
       const moreWrap = document.createElement('div');
       moreWrap.className = 'event-chips-more'; moreWrap.hidden = true;
+      moreWrap.setAttribute('role', 'group');
+      moreWrap.setAttribute('aria-label', 'Altre occasioni');
       for (const [key,ev] of Object.entries(EVENTS)) {
         const b = document.createElement('button');
         b.type='button'; b.className='event-chip'; b.dataset.event=key;
         b.innerHTML = '<span aria-hidden="true">'+window.stylistaIcon(ev.icon,16)+'</span>'+ev.label;
         bindChip(b, key);
-        if (PRIMARY.indexOf(key) >= 0) chips.appendChild(b);
+        if (PRIMARY.indexOf(key) >= 0) row.appendChild(b);
         else moreWrap.appendChild(b);
       }
       const moreBtn = document.createElement('button');
       moreBtn.type = 'button'; moreBtn.className = 'event-chip event-chip-more';
       moreBtn.textContent = 'Altro';
+      moreBtn.setAttribute('aria-expanded', 'false');
       moreBtn.addEventListener('click', function(){
         const open = moreWrap.hidden;
         moreWrap.hidden = !open;
         moreBtn.textContent = open ? 'Meno' : 'Altro';
+        moreBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
         if (open) {
           const inp = document.getElementById('homeOccasionInput');
           if (inp) { inp.focus(); }
         }
       });
-      chips.appendChild(moreBtn);
+      row.appendChild(moreBtn);
+      chips.appendChild(row);
       chips.appendChild(moreWrap);
       renderChips();
     } else if (chips) renderChips();
@@ -583,10 +592,32 @@
   }
   window.stylistaAskAboutOutfit = function(ids, occ){
     const byId = new Map(((typeof state !== 'undefined' && state.wardrobe) || []).map(i => [String(i.id), i]));
-    const names = (ids || []).map(id => byId.get(String(id))).filter(Boolean).map(i => (i.sub_category || i.category) + (i.primary_color ? ' ' + i.primary_color : ''));
+    const items = (ids || []).map(id => byId.get(String(id))).filter(Boolean);
+    const names = items.map(i => (i.sub_category || i.category) + (i.primary_color ? ' ' + i.primary_color : ''));
+    let contextBits = [];
+    try {
+      const snap = (typeof state !== 'undefined') ? state.weatherSnapshot : null;
+      if (snap && snap.current) {
+        const t = Number.isFinite(snap.current.temp) ? Math.round(snap.current.temp) + '°' : '';
+        const d = snap.current.desc || '';
+        if (t || d) contextBits.push('meteo ' + [d, t].filter(Boolean).join(' '));
+      }
+    } catch (e) {}
+    try {
+      if (typeof effectiveEvent !== 'undefined' && effectiveEvent && effectiveEvent !== 'auto' && typeof EVENTS !== 'undefined' && EVENTS[effectiveEvent]) {
+        contextBits.push('occasione ' + EVENTS[effectiveEvent].label);
+      }
+    } catch (e) {}
     if (window.WardrobeNavigation) window.WardrobeNavigation.go('stylist');
     const q = document.getElementById('stylistQuestion');
-    if (q) { q.value = 'Che ne pensi di questo outfit per ' + (occ || 'oggi') + (names.length ? ': ' + names.join(', ') : '') + '? Cosa cambieresti o aggiungeresti (scarpe, accessori, cappello)?'; q.focus(); }
+    if (q) {
+      const occTxt = (occ && String(occ).trim()) ? String(occ).trim() : 'oggi';
+      const pieces = names.length ? ': ' + names.join(', ') : '';
+      const extra = contextBits.length ? ' (contesto: ' + contextBits.join(' · ') + ')' : '';
+      q.value = 'Che ne pensi di questo outfit per ' + occTxt + pieces + extra + '? Cosa cambieresti o aggiungeresti (scarpe, accessori, cappello)?';
+      q.focus();
+      try { q.setSelectionRange(q.value.length, q.value.length); } catch (e) {}
+    }
   };
   const homeOccInput = document.getElementById('homeOccasionInput');
   if (homeOccInput) {
@@ -604,8 +635,29 @@
     target.click();
     const st = document.getElementById('outfitStatus'); if (st && st.scrollIntoView) st.scrollIntoView({ behavior: 'smooth', block: 'center' });
   });
+  function askStylistFromContext(){
+    var ids = (lastPieces || []).map(function(it){ return it && it.id; }).filter(Boolean);
+    var occ = (typeof homeOccasionText === 'function') ? homeOccasionText() : '';
+    if (!occ) {
+      try {
+        var active = document.querySelector('#eventChips .event-chip.active, #eventChips .event-chip[aria-pressed="true"]');
+        if (active && active.dataset && active.dataset.event && active.dataset.event !== 'auto') occ = active.textContent.trim();
+      } catch (e) {}
+    }
+    if (typeof window.stylistaAskAboutOutfit === 'function') {
+      window.stylistaAskAboutOutfit(ids, occ || 'oggi');
+    } else if (window.WardrobeNavigation) {
+      window.WardrobeNavigation.go('stylist');
+    }
+  }
   const homeAskBtn = document.getElementById('homeAskStylist');
-  if (homeAskBtn) homeAskBtn.addEventListener('click', function(){ window.stylistaAskAboutOutfit(lastPieces.map(it => it.id), homeOccasionText()); });
+  if (homeAskBtn) homeAskBtn.addEventListener('click', askStylistFromContext);
+  const navAskBtn = document.getElementById('navAskStylist');
+  if (navAskBtn) navAskBtn.addEventListener('click', function(e){
+    e.preventDefault();
+    e.stopPropagation();
+    askStylistFromContext();
+  });
   function weatherIconName(desc){ const d=String(desc||'').toLowerCase(); if(/(piogg|rovesc|temporal|pioviggine)/.test(d))return 'rain'; if(/neve/.test(d))return 'coat'; if(/(sereno|sole)/.test(d))return 'sun'; return 'cloud'; }
   function renderHomeWeather(){
     const body = document.getElementById('homeWeatherBody'); if (!body) return;

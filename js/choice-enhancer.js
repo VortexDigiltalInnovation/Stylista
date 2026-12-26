@@ -128,8 +128,12 @@
   }
   (function eventChipsScroll(){
     const box=document.getElementById('eventChips');if(!box)return;
-    const fit=()=>{box.classList.remove('is-scrollable');if(box.clientWidth&&box.scrollWidth>box.clientWidth+1)box.classList.add('is-scrollable');};
-    new MutationObserver(fit).observe(box,{childList:true});
+    const fit=()=>{
+      const row=box.querySelector('.event-chips-row')||box;
+      box.classList.remove('is-scrollable');
+      if(row.clientWidth&&row.scrollWidth>row.clientWidth+1)box.classList.add('is-scrollable');
+    };
+    new MutationObserver(fit).observe(box,{childList:true,subtree:true});
     if('ResizeObserver' in window)new ResizeObserver(fit).observe(box);
     fit();
   })();
