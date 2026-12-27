@@ -1312,3 +1312,7 @@ html body .stylist-chips .event-chip.active{
   color:var(--text) !important;
   border-color:var(--gold,#c2a15f) !important;
 }
+
+/* 4.33: icona Stilista più grande, etichetta leggibile sulla barra scura */
+html body .tabs .tab-stylist-center .nav-icon-center svg{width:32px !important;height:32px !important}
+html body .tabs .tab-stylist-center .tab-stylist-label{color:#ece6da !important;opacity:1 !important}

@@ -1,8 +1,11 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.29.0-hub';
+  const VERSION = '4.34.0-hub';
   const LOG = [
+    { v: '4.34.0-hub', date: '27 dicembre 2026', items: ['Stilista: prima Groq, e se un’AI non risponde entro 25 secondi si passa alla successiva'] },
+    { v: '4.33.0-hub', date: '26 dicembre 2026', items: ['Nuova icona per il pulsante Stilista'] },
+    { v: '4.32.0-hub', date: '26 dicembre 2026', items: ['Chiedi allo stilista accetta anche risposte in testo semplice', 'Occhiali: cinque montature da foto reali'] },
     { v: '4.29.0-hub', date: '26 dicembre 2026', items: ['Occhiali: sette montature fotografiche', 'Aggiunta l’icona Occhiali'] },
     { v: '4.28.0-hub', date: '26 dicembre 2026', items: ['Pulizia interna di Armadio e Prova capi'] },
     { v: '4.27.0-hub', date: '25 dicembre 2026', items: ['Pulizia interna di Oggi e Trucco'] },

@@ -401,8 +401,13 @@ async function perceptualHash(dataUrl) {
     async function callViaProxy(provider,payload){
       const data=await proxyJson(provider,payload);
       if(typeof data.answer!=='string'||!data.answer.trim())throw new Error('Risposta proxy non valida.');
-      return parseJsonLoose(data.answer);
+      try{const out=parseJsonLoose(data.answer);if(!isStylistChat(payload)||typeof out.answer==='string')return out;}
+      catch(err){if(!isStylistChat(payload))throw err;}
+      return {answer:chatText(data.answer)};
     }
+    // Nella chat dello stilista vale anche una risposta in testo semplice (o in un JSON troncato).
+    function isStylistChat(payload){return /^Sei un assistente di stile/.test(String((payload&&payload.prompt)||''));}
+    function chatText(t){return String(t).trim().replace(/^```(?:json)?\s*|\s*```$/g,'').replace(/^\{\s*"[a-z_]+"\s*:\s*"/i,'').replace(/"\s*\}?$/,'').replace(/\\n/g,'\n').replace(/\\"/g,'"').trim();}
     async function proxyJson(provider,payload,signal){
       const proxy=(state.aiProxyUrl||'').trim();
       if(!proxy)throw new Error('Proxy AI non configurato.');

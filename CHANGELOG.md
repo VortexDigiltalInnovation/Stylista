@@ -1,3 +1,12 @@
+# Stylista 4.34.0-hub
+- Chat dello stilista: Groq per primo; massimo 25 secondi per fornitore.
+
+# Stylista 4.33.0-hub
+- Nuova icona del pulsante Stilista: fumetto, gruccia e scintilla.
+
+# Stylista 4.32.0-hub
+- Unite alla versione stylist-combo le cinque montature fotografiche e la correzione della chat.
+
 # Stylista 4.29.0-hub
 - Occhiali: le forme disegnate sono sostituite da sette montature fotografiche (MIT, zoeehuang/glasses-tryon), ricolorabili.
 - Aggiunta l'icona della categoria Occhiali.

@@ -1,4 +1,4 @@
-Montature e texture da https://github.com/zoeehuang/glasses-tryon
+Texture tartaruga (tortoise.webp) da https://github.com/zoeehuang/glasses-tryon; le altre immagini sono ritagliate da foto fornite dal proprietario dell’app.
 
 MIT License
 

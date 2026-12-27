@@ -5,13 +5,11 @@
   'use strict';
   // dimensioni lente (w,h) in unità di distanza pupillare; t = spessore montatura
   var STYLES = [
-    { id: 'round', name: 'Tondi', w: .88, h: .88, t: .055, shapes: ['quadrato', 'lungo', 'cuore'] },
-    { id: 'square', name: 'Quadrati', w: .88, h: .78, t: .085, shapes: ['rotondo', 'ovale'] },
-    { id: 'rect', name: 'Rettangolari', w: .94, h: .62, t: .07, shapes: ['rotondo', 'ovale'] },
-    { id: 'cat', name: 'Cat-eye', w: .94, h: .74, t: .085, shapes: ['rotondo', 'ovale', 'cuore'] },
-    { id: 'aviator', name: 'Aviator', w: .98, h: .9, t: .035, shapes: ['cuore', 'ovale', 'quadrato'] },
-    { id: 'browline', name: 'Browline', w: .9, h: .7, t: .05, shapes: ['rotondo', 'ovale'] },
-    { id: 'wayfarer', name: 'Wayfarer', w: .92, h: .74, t: .07, shapes: ['rotondo', 'ovale', 'cuore'] }
+    { id: 'square', name: 'Geometrici', w: .9, h: .74, t: .08, shapes: ['rotondo', 'ovale'] },
+    { id: 'oversize', name: 'Oversize', w: .92, h: .8, t: .1, shapes: ['lungo', 'ovale', 'cuore', 'quadrato'] },
+    { id: 'rect', name: 'Rettangolari', w: .92, h: .68, t: .08, shapes: ['rotondo', 'cuore'] },
+    { id: 'cat', name: 'Cat-eye sottile', w: .9, h: .66, t: .06, shapes: ['quadrato', 'cuore'] },
+    { id: 'butterfly', name: 'Farfalla', w: .96, h: .8, t: .08, shapes: ['quadrato', 'ovale'] }
   ];
   var FRAMES = [
     ['nero', 'Nero', '#15110f'], ['tartaruga', 'Tartaruga', 'tort'], ['oro', 'Oro', 'gold'], ['argento', 'Argento', 'silver'],
@@ -41,7 +39,7 @@
   function recommend(shape) { return STYLES.filter(function (s) { return s.shapes.indexOf(shape) >= 0; }).map(function (s) { return s.id; }); }
 
   /* ---------- montature fotografiche (assets/glasses, licenza MIT) ---------- */
-  var FILES = { round: 'round', square: 'square', rect: 'rectangle', cat: 'cateye', aviator: 'aviator', browline: 'browline', wayfarer: 'wayfarer' };
+  var FILES = { square: 'square', oversize: 'oversize', rect: 'rect', cat: 'cat', butterfly: 'butterfly' };
   var PHOTO = {}, TORT = new Image(), waiting = [];
   function redraw() { waiting.splice(0).forEach(function (w) { thumb.apply(null, w); }); }
   TORT.onload = redraw; TORT.src = 'assets/glasses/tortoise.webp';
@@ -60,17 +58,18 @@
     x.clearRect(0, 0, W, H); x.drawImage(p.img, 0, 0); var d = x.getImageData(3, 0, 4, H).data;
     for (i = 3; i < d.length; i += 4) if (d[i] > 128) { p.hinge = ((i / 16) | 0) + 6; break; }
     p.hinge = p.hinge || p.eye;
-    // le foto sono tagliate dove stavano le aste: ricordo i due monconi di cerchio da ricongiungere su ogni lato
-    p.lugs = [5, W - 6].map(function (cx) {
-      var col = x.getImageData(cx, 0, 1, H).data, runs = [], start = -1;
-      for (var y = 0; y <= H; y++) { var on = y < H && col[y * 4 + 3] > 128; if (on && start < 0) start = y; else if (!on && start >= 0) { runs.push([start, y]); start = -1; } }
-      return runs.length > 1 ? { x: cx, y0: (runs[0][0] + runs[0][1]) / 2, y1: (runs[1][0] + runs[1][1]) / 2, w: Math.max(6, Math.min(16, runs[0][1] - runs[0][0])) } : null;
-    });
+    p.lugs = [];
     p.ready = true;
+  }
+  function meanLight(img) {
+    var c = canvasOf(90, 40), x = c.getContext('2d'); x.drawImage(img, 0, 0, 90, 40); var d = x.getImageData(0, 0, 90, 40).data, s = 0, n = 0;
+    for (var i = 0; i < d.length; i += 4) if (d[i + 3] > 128) { s += .299 * d[i] + .587 * d[i + 1] + .114 * d[i + 2]; n++; }
+    return s / (n || 1);
   }
   // ricolora la foto conservandone luci e ombre
   function recolor(p, key) {
     if (p.col[key]) return p.col[key];
+    if (key === '#141414' || key === byId(FRAMES, 'nero')[2]) { if (p.dark === undefined) p.dark = meanLight(p.img) < 70; if (p.dark) return p.img; }   // il nero della foto resta quello originale
     var W = p.img.naturalWidth, H = p.img.naturalHeight, c = canvasOf(W, H), x = c.getContext('2d');
     if (key === 'tort') { x.fillStyle = TORT.complete && TORT.naturalWidth ? x.createPattern(TORT, 'repeat') : '#6f3f17'; }
     else if (key === 'gold' || key === 'silver') x.fillStyle = frameFill(x, key, p.eye - 190, p.eye + 190);
@@ -241,7 +240,7 @@
     var sides = shield ? [0] : [-1, 1];
 
     var ph = PHOTO[st.id], pk = 0;
-    if (ph && ph.ready) { pk = 2.08 * sz / ph.img.naturalWidth; hx = 1.02 * sz; hy = (ph.hinge - ph.eye) * pk; wire = true; }
+    if (ph && ph.ready) { pk = 2.08 * sz / ph.img.naturalWidth; hx = 1.02 * sz; hy = (ph.hinge - ph.eye) * pk; wire = false; T.side = .06; }
 
     // aste: partono dal musetto, si assottigliano e sfumano dietro l'orecchio
     var hx = spacing + w / 2 + (shield ? -.01 : T.side * .6), hy = -h * (shield ? .22 : .27);

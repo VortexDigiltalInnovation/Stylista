@@ -16,7 +16,7 @@
       const controller=new AbortController();aiControllers.add(controller);
       const start=performance.now();
       const provider=options.label||(url.includes('googleapis')?'Gemini':url.includes('groq')?'Groq':url.includes('openrouter')?'OpenRouter':'AI');
-      const timeout=Number(document.getElementById('connectionTimeout')?.value)||60;
+      const timeout=aiStepTimeout||Number(document.getElementById('connectionTimeout')?.value)||60;
       const timer=setTimeout(()=>controller.abort(),timeout*1000);
       let status='errore di rete';renderConnectionHealth();
       try{
@@ -175,12 +175,13 @@
       if(u&&typeof u.used==='number'){text='Richieste AI di oggi: '+u.used+' su '+u.limit+' (ne restano '+u.remaining+').';try{localStorage.setItem(USAGE_KEY,JSON.stringify({day:romeDay(),usage:u}));}catch(e){}}
       document.querySelectorAll('.ai-usage-line').forEach(el=>{el.textContent=text;});
     }
+    let aiStepTimeout=0; // secondi per fornitore nella chat dello stilista: se non risponde si passa al successivo
     async function runAiChain({prompt,dataUrl=null,systemPrompt='',responseSchema=null,stageLabel='Analisi',onProgress=null}){
       // 4.22.53: con il Worker, Groq legge anche le foto e rispetta lo schema JSON. Richieste brevi e senza foto (consigli, chat dello stylist, didascalie):
       // prima Groq (risposta in frazioni di secondo, e si risparmia la quota gratuita di Gemini per le foto). Richieste lunghe (guardaroba intero, regole di stile)
       // o con foto: prima Gemini, che regge meglio contesti grandi; Groq resta subito dopo. Si forza con localStorage 'stylista_ai_first' = 'groq' | 'gemini'.
       let pref='auto';try{pref=localStorage.getItem('stylista_ai_first')||'auto';}catch(e){}
-      const groqFirst=hasProxy()&&(pref==='groq'||(pref==='auto'&&!dataUrl&&(String(prompt||'').length+String(systemPrompt||'').length)<3500));
+      const groqFirst=hasProxy()&&((stageLabel==='Stylist'&&pref!=='gemini')||pref==='groq'||(pref==='auto'&&!dataUrl&&(String(prompt||'').length+String(systemPrompt||'').length)<3500));
       const gemStep={provider:'Gemini',model:modelSelect.value||state.model,call:()=>callGemini({prompt,dataUrls:dataUrl?[dataUrl]:[],responseSchema})};
       const groqStep={provider:'Groq',model:groqModelSelect.value||state.groqModel,call:()=>callGroqFree({prompt,systemPrompt,dataUrl:hasProxy()?dataUrl:null,responseSchema:hasProxy()?responseSchema:null})};
       const steps=[];
@@ -191,7 +192,8 @@
       for(const st of steps){
         onProgress?.(stageLabel+': '+st.provider+'…');
         try{
-          const data=await st.call();
+          aiStepTimeout=stageLabel==='Stylist'?25:0;
+          const data=await st.call().finally(()=>{aiStepTimeout=0;});
           if(!data)throw new Error('risposta vuota');
           breakdown.push({provider:st.provider,model:st.model,status:'ok',stage:stageLabel,data});
           return {results:[{provider:st.provider,model:st.model,data}],failures:failed,breakdown,usedProvidersLabel:st.provider+' · '+st.model};
