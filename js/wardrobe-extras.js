@@ -1148,6 +1148,7 @@
       try {
         const so = document.getElementById('stylistOccasionInput');
         const hint = document.getElementById('stylistCtxHint');
+        if (so && /^((giorno|sera|casual|lavoro|cerimonia|auto|oggi)(\s*[+·]\s*)?)+$/i.test(so.value.trim())) so.value = '';
         if (cur && cur !== 'auto' && typeof evOf === 'function') {
           const lab = (evOf(cur) || {}).label || cur.replace(/\+/g, ' + ');
           if (so) so.placeholder = 'es. dettaglio per ' + lab;

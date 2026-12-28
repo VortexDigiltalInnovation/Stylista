@@ -1,8 +1,9 @@
 /* Stylista 3.9 · voce «Aggiornamenti»: versione, controllo nuova versione, pulizia cache, novità. */
 (function () {
   'use strict';
-  const VERSION = '4.36.0-hub';
+  const VERSION = '4.37.0-hub';
   const LOG = [
+    { v: '4.37.0-hub', date: '28 dicembre 2026', items: ['Occhiali: niente riga sul ponte; foto importate con bordi morbidi, lenti più trasparenti e colori della foto invariati', 'Stilista: occasione senza contraddizioni'] },
     { v: '4.36.0-hub', date: '27 dicembre 2026', items: ['Stilista: il campo di scrittura resta sopra la tastiera'] },
     { v: '4.35.0-hub', date: '27 dicembre 2026', items: ['Stilista: campo fisso in basso, Annulla ferma davvero la richiesta, risposta senza AI basata sui tuoi capi'] },
     { v: '4.34.0-hub', date: '27 dicembre 2026', items: ['Stilista: prima Groq, e se un’AI non risponde entro 25 secondi si passa alla successiva'] },

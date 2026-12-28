@@ -102,7 +102,7 @@
     var r = x.createLinearGradient(W * .2, p.eye - 150, W * .55, p.eye + 120), al = (.08 + .14 * env.lum) * (tn[3] ? 1.3 : .7);
     r.addColorStop(0, 'rgba(255,255,255,0)'); r.addColorStop(.45, 'rgba(255,255,255,' + al.toFixed(3) + ')'); r.addColorStop(.6, 'rgba(255,255,255,0)'); x.fillStyle = r; x.fillRect(0, 0, W, H);
     x.globalCompositeOperation = 'destination-in'; x.drawImage(p.mask, 0, 0);
-    var half = function (img, side, sx) { var sw = W / 2, left = side < 0 ? 0 : sw; ctx.drawImage(img, left, 0, sw, H, (side < 0 ? -sw * sx : 0) * k, -p.eye * k, sw * sx * k, H * k); };
+    var half = function (img, side, sx) { var sw = W / 2, left = side < 0 ? 0 : sw - 1; ctx.drawImage(img, left, 0, sw + 1, H, (side < 0 ? -sw : -1) * sx * k, -p.eye * k, (sw + 1) * sx * k, H * k); };
     [[-1, sxL], [1, sxR]].forEach(function (s) { half(lens, s[0], s[1]); });
     ctx.save(); ctx.shadowColor = 'rgba(20,10,5,' + (.2 + .2 * env.lum).toFixed(3) + ')'; ctx.shadowBlur = Math.abs(ctx.getTransform().a) * .035; ctx.shadowOffsetY = Math.abs(ctx.getTransform().a) * .025;
     [[-1, sxL], [1, sxR]].forEach(function (s) { half(frame, s[0], s[1]); });
@@ -763,7 +763,14 @@
       if (!op[i]) continue;
       var wgt = Math.max(0, Math.min(1, (dd[i] - M4 * .6) / (M4 * .4))); if (!wgt) continue;
       var l2 = .299 * d[i * 4] + .587 * d[i * 4 + 1] + .114 * d[i * 4 + 2], lt = Math.max(0, Math.min(1, (l2 - 40) / 140));
-      d[i * 4 + 3] = Math.round(d[i * 4 + 3] * (1 - wgt * .5 * lt));
+      d[i * 4 + 3] = Math.round(d[i * 4 + 3] * (1 - wgt * (l2 > 38 ? .3 + .2 * lt : 0)));
+    }
+    /* 5) bordo morbido: la trasparenza dei pixel di contorno è la media dei vicini, così spariscono i gradini */
+    var A = new Uint8Array(n); for (i = 0; i < n; i++) A[i] = d[i * 4 + 3];
+    for (y = 1; y < h - 1; y++) for (x = 1; x < w - 1; x++) {
+      i = y * w + x; var sum = 0, lo = 255, hi = 0;
+      for (var oy = -w; oy <= w; oy += w) for (var ox = -1; ox <= 1; ox++) { var v = A[i + oy + ox]; sum += v; if (v < lo) lo = v; if (v > hi) hi = v; }
+      if (hi - lo > 120) d[i * 4 + 3] = Math.round(sum / 9);
     }
     cx.putImageData(im, 0, 0);
   }
@@ -775,7 +782,7 @@
     var o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1; o.getContext('2d').drawImage(cv, x0, y0, o.width, o.height, 0, 0, o.width, o.height); return o;
   }
   // La pulizia è pesante: il risultato si salva nella scheda del modello (versione CLEAN_V) e all'avvio si ricarica da lì invece di rielaborare la foto.
-  var CLEAN_V = '4.22.51';
+  var CLEAN_V = '4.37.0';
   function build(m) {
     return loadImg(m.src).then(function (img) {
       var sc = document.createElement('canvas'); sc.width = img.naturalWidth; sc.height = img.naturalHeight; sc.getContext('2d').drawImage(img, 0, 0); SRC[m.id] = sc;
@@ -868,7 +875,7 @@
       var gy = cy - H / 2, gr = lc.createLinearGradient(0, gy, 0, gy + H);
       gr.addColorStop(0, 'rgba(255,255,255,' + (.07 + .08 * env2.lum).toFixed(3) + ')'); gr.addColorStop(.55, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(0,0,0,.10)');
       lc.fillStyle = gr; lc.fillRect(0, 0, cw, ch);
-      lc.globalCompositeOperation = 'multiply'; lc.globalAlpha = .1; lc.fillStyle = 'rgb(' + env2.rgb.join(',') + ')'; lc.fillRect(0, 0, cw, ch); lc.globalAlpha = 1;
+      lc.globalCompositeOperation = 'source-atop'; lc.globalAlpha = .08; lc.fillStyle = 'rgb(' + env2.rgb.join(',') + ')'; lc.fillRect(0, 0, cw, ch); lc.globalAlpha = 1;
       lc.globalCompositeOperation = 'source-over';
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
       var FAR = cw + 200, sa = (.14 + .2 * env2.lum);

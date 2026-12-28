@@ -1,3 +1,8 @@
+# Stylista 4.37.0-hub
+- Tolta la riga verticale sul ponte delle montature base.
+- Foto importate: bordi ammorbiditi, lenti più trasparenti (ricalcolate al primo avvio).
+- Le scritte dei pulsanti non restano più nel campo «Dettaglio occasione».
+
 # Stylista 4.36.0-hub
 - Con la tastiera aperta il campo dello stilista resta sopra di essa e la barra si nasconde.
 
