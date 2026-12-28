@@ -1843,7 +1843,8 @@ ${window.stylistaShoppingPrompt ? window.stylistaShoppingPrompt(occasion) : ''}
         setStatus(status, 'Contributi: '+resultLabel+'.', 'ok');
       } catch(err) {
         const msg = (err && err.message) ? err.message : 'Errore AI. Riprova.';
-        if (/offline|Failed to fetch|network|NetworkError/i.test(msg)) {
+        if (Date.now() - (window.stylistaAICancelled || 0) < 3000) setStatus(status, 'Richiesta annullata.');
+        else if (/offline|Failed to fetch|network|NetworkError/i.test(msg)) {
           const words = question.toLowerCase().split(/\s+/).filter(w => w.length > 3);
           let found = null;
           for (let i = 0; i < stylistLog.length - 1; i++) { if (stylistLog[i].role === 'user' && stylistLog[i + 1].role === 'assistant' && words.some(w => stylistLog[i].text.toLowerCase().includes(w))) found = stylistLog[i + 1].text; }
@@ -1852,7 +1853,7 @@ ${window.stylistaShoppingPrompt ? window.stylistaShoppingPrompt(occasion) : ''}
         } else if (!/Accesso AI annullato|Autorizza prima/.test(msg)) {
           // L'AI non è disponibile (quota finita, errore del fornitore…): risposta locale di riserva
           const localText=localStylistAnswer(question);
-          addStylistMessage('user', question); addStylistMessage('assistant', 'Risposta locale, senza AI (motivo: '+msg.slice(0,160)+')\n\n'+localText);
+          addStylistMessage('user', question); addStylistMessage('assistant', localText+'\n\nSenza AI: '+msg.slice(0,120));
           setStatus(status,'AI non disponibile: ti ho risposto con le regole locali dell\u2019app.','err');
         } else setStatus(status, msg, 'err');
       }
@@ -2006,7 +2007,7 @@ ${window.stylistaShoppingPrompt ? window.stylistaShoppingPrompt(occasion) : ''}
         const k=m.id+'|'+size;if(swatchCache.has(k))return swatchCache.get(k);
         // Prefer photorealistic texture if available
         if(m.img){
-          const u=m.img+(m.img.indexOf('?')>=0?'&':'?')+'v=4.34.0';
+          const u=m.img+(m.img.indexOf('?')>=0?'&':'?')+'v=4.36.0';
           swatchCache.set(k,u);return u;
         }
         const c=document.createElement('canvas');c.width=c.height=size;paintMaterial(c.getContext('2d'),size,m);

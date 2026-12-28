@@ -422,7 +422,7 @@ async function perceptualHash(dataUrl) {
       catch(e){if(e&&e.name==='AbortError')throw e;if(!(e instanceof TypeError))throw e;throw new Error('Proxy non raggiungibile o origine non autorizzata (CORS). Nel Worker imposta ALLOWED_ORIGIN = '+location.origin+' e ripubblicalo; controlla anche che l\u2019URL del Worker sia corretto.');}
       const data=await res.json().catch(()=>({}));
       if(data&&data.usage)showAiUsage(data.usage);
-      if(!res.ok){const err=new Error(data.error||('Proxy HTTP '+res.status));err.code=data.code||'';throw err;}
+      if(!res.ok){const err=new Error((data.error&&data.error.message)||(typeof data.error==='string'&&data.error)||('Proxy HTTP '+res.status));err.code=data.code||'';throw err;}
       return data;
     }
     function stylistaUserId(){try{let u=localStorage.getItem('stylista_uid');if(!u){u=((crypto.randomUUID&&crypto.randomUUID())||(Date.now().toString(36)+Math.random().toString(36).slice(2))).replace(/[^A-Za-z0-9_-]/g,'');localStorage.setItem('stylista_uid',u);}return u;}catch(e){return '';}}
@@ -749,27 +749,33 @@ async function perceptualHash(dataUrl) {
       }
     }
     function localStylistAnswer(question){
-      const lines=['Risposta locale (senza AI): regole di abbigliamento, armocromia e abbinamenti dal tuo armadio.',''];
-      const DC=window.StylistaDressCode;
-      const det=DC&&DC.detect?DC.detect(question):null;
-      const thread=(window.stylistaGetThread&&window.stylistaGetThread({occasion:question}))||{};
-      if(det&&det.known){
-        lines.push('Codice: '+det.label+(det.sub?' ('+det.sub+')':'')+'.');
-        const c=det.code||{};
-        if(c.what)lines.push(c.what);
-        if(c.men)lines.push('Uomo: '+c.men);
-        if(c.women)lines.push('Donna: '+c.women);
-        (det.notes||[]).forEach(n=>lines.push('• '+n));
-      } else lines.push('Non riconosco un\u2019occasione precisa: scrivi per esempio «matrimonio di sera», «colloquio di lavoro» o «aperitivo» per avere le regole del codice di abbigliamento.');
-      if(thread.seasonLabel){lines.push('');lines.push('Armocromia '+thread.seasonLabel+': '+(thread.palette||'')+'.'+(thread.metals?' Metalli: '+thread.metals+'.':'')+(thread.avoid?' Da evitare vicino al viso: '+thread.avoid+'.':''));}
-      const eligible=state.wardrobe.filter(i=>i.availability!=='wash'&&i.availability!=='unavailable');
-      if(eligible.length){
-        try{
-          const pack=buildLocalOutfits(eligible,question,document.getElementById('weatherInput')?.value||'',upcomingWeatherInput?.value||'');
-          const name=id=>{const it=state.wardrobe.find(x=>x.id===id);return it?(it.sub_category||it.category)+(it.primary_color?' '+it.primary_color:''):id;};
-          if(pack.outfits&&pack.outfits.length){lines.push('');lines.push('Dal tuo armadio:');pack.outfits.forEach(o=>lines.push('• '+o.title+': '+o.item_ids.map(name).join(' + ')));}
-        }catch(e){}
-      } else lines.push('','Aggiungi capi all\u2019armadio per avere abbinamenti personalizzati.');
+      const items=state.wardrobe.filter(i=>i.availability!=='wash'&&i.availability!=='unavailable');
+      if(!items.length)return 'L’AI non risponde. Aggiungi capi all’armadio per avere abbinamenti anche senza AI.';
+      const colorOf=i=>String(i.primary_color||i.color||'');
+      const name=i=>(String(i.sub_category||i.category||'capo').replace(/\s*\([^)]*\)/g,'').split(' / ')[0]+' '+colorOf(i)).trim().toLowerCase();
+      const words=String(question||'').toLowerCase().split(/[^a-zà-ù]+/).filter(w=>w.length>2).map(w=>w.slice(0,Math.max(3,w.length-1)));
+      const score=i=>words.filter(w=>name(i).toLowerCase().includes(w)).length;
+      const anchor=items.map(i=>[score(i),i]).filter(x=>x[0]>0).sort((a,b)=>b[0]-a[0]).map(x=>x[1])[0];
+      const neutral=i=>/bianc|ner|beige|crema|panna|grigi|cammello|blu|avorio/i.test(colorOf(i))?0:1;
+      const pool=cats=>items.filter(i=>cats.includes(i.category)&&i!==anchor).sort((a,b)=>neutral(a)-neutral(b));
+      const tops=pool(['top','knit']),bottoms=pool(['bottom']),shoes=pool(['shoes']),outer=pool(['outer']),sets=pool(['sets']);
+      const out=[];
+      for(let n=0;n<3;n++){
+        const pick=a=>a.length?a[n%a.length]:null, cat=anchor&&anchor.category;
+        let look;
+        if(cat==='bottom')look=[anchor,pick(tops),pick(shoes),n===1?pick(outer):null];
+        else if(cat==='top'||cat==='knit')look=[anchor,pick(bottoms),pick(shoes),n===1?pick(outer):null];
+        else if(cat==='sets')look=[anchor,pick(shoes),pick(outer)];
+        else if(cat==='shoes'||cat==='outer')look=[pick(tops),pick(bottoms),anchor,cat==='outer'?pick(shoes):null];
+        else look=n===2&&sets.length?[pick(sets),pick(shoes)]:[pick(tops),pick(bottoms),pick(shoes)];
+        look=look.filter(Boolean);
+        const line=look.map(name).join(' + ');
+        if(look.length>1&&!out.includes(line))out.push(line);
+      }
+      const DC=window.StylistaDressCode, det=DC&&DC.detect?DC.detect(question):null;
+      const lines=[anchor?'Con '+name(anchor)+' dal tuo armadio:':'Dal tuo armadio:'];
+      lines.push(...(out.length?out.map(l=>'• '+l):['• Non ho abbastanza capi diversi per un abbinamento completo.']));
+      if(det&&det.known)lines.push('','Occasione: '+det.label+'.');
       return lines.join('\n');
     }
     function sanitizeStylistAnswer(text) {

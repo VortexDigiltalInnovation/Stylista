@@ -9,7 +9,7 @@
     box = document.createElement('div'); box.className = 'ai-wait'; box.hidden = true; box.setAttribute('role', 'status');
     box.innerHTML = '<p class="ai-wait-msg"></p><div class="ai-wait-sk"><span class="skeleton line"></span><span class="skeleton line s"></span></div><div class="ai-wait-row"><small></small><button type="button"></button></div>';
     box.querySelector('button').addEventListener('click', () => {
-      if (live.size) { blockedUntil = Date.now() + 3000; live.forEach(c => c.abort()); }
+      if (live.size) { window.stylistaAICancelled = Date.now(); blockedUntil = Date.now() + 3000; live.forEach(c => c.abort()); }
       close();
     });
     document.body.appendChild(box); return box;

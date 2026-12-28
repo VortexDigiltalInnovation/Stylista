@@ -1316,3 +1316,15 @@ html body .stylist-chips .event-chip.active{
 /* 4.33: icona Stilista più grande, etichetta leggibile sulla barra scura */
 html body .tabs .tab-stylist-center .nav-icon-center svg{width:32px !important;height:32px !important}
 html body .tabs .tab-stylist-center .tab-stylist-label{color:#ece6da !important;opacity:1 !important}
+
+/* 4.35: stilista come una chat */
+html body #panel-stylist{padding-bottom:110px}
+html body #panel-stylist #stylistForm{position:fixed;left:8px;right:8px;bottom:calc(96px + env(safe-area-inset-bottom,0px));z-index:30;display:flex;gap:8px;align-items:flex-end;margin:0;padding:8px;background:var(--card,var(--bg,#161412));border:1px solid rgba(176,141,87,.4);border-radius:22px;box-shadow:0 8px 24px rgba(0,0,0,.28);max-width:700px;margin-inline:auto}
+html body #panel-stylist #stylistQuestion{flex:1;min-width:0;min-height:44px;height:44px;max-height:120px;margin:0;resize:none}
+html body #panel-stylist #stylistSend{width:auto;min-height:44px;margin:0;flex:none}
+#panel-stylist .st-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+html body #panel-stylist,html body #panel-stylist .card{animation:none!important;transform:none!important;filter:none!important;backdrop-filter:none!important;contain:none!important;will-change:auto!important;perspective:none!important}
+html body #panel-stylist #stylistForm{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+html body #panel-stylist .stylist-chips{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;gap:8px}
+html body #panel-stylist .stylist-chips .event-chip{flex:none;min-height:44px}
+html body.st-kb .tabs{display:none!important}

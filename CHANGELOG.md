@@ -1,3 +1,9 @@
+# Stylista 4.36.0-hub
+- Con la tastiera aperta il campo dello stilista resta sopra di essa e la barra si nasconde.
+
+# Stylista 4.35.0-hub
+- Chat dello stilista con campo fisso in basso; Annulla non chiama più la riserva; risposta di riserva breve sui capi dell'armadio.
+
 # Stylista 4.34.0-hub
 - Chat dello stilista: Groq per primo; massimo 25 secondi per fornitore.
 

@@ -196,3 +196,18 @@
     });
   });
 })();
+
+/* Stilista: con la tastiera aperta il campo di scrittura le resta sopra. */
+(function () {
+  var vv = window.visualViewport, q = document.getElementById('stylistQuestion'), f = document.getElementById('stylistForm');
+  if (!vv || !q || !f) return;
+  function place() {
+    var gap = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+    var open = document.activeElement === q && window.screen.height - vv.height > window.screen.height * 0.3;
+    if (open) f.style.setProperty('bottom', (gap + 8) + 'px', 'important'); else f.style.removeProperty('bottom');
+    document.body.classList.toggle('st-kb', open);
+  }
+  vv.addEventListener('resize', place); vv.addEventListener('scroll', place);
+  q.addEventListener('focus', function () { setTimeout(place, 300); });
+  q.addEventListener('blur', function () { setTimeout(place, 150); });
+})();

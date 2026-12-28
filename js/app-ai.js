@@ -198,6 +198,7 @@
           breakdown.push({provider:st.provider,model:st.model,status:'ok',stage:stageLabel,data});
           return {results:[{provider:st.provider,model:st.model,data}],failures:failed,breakdown,usedProvidersLabel:st.provider+' · '+st.model};
         }catch(err){
+          if(Date.now()-(window.stylistaAICancelled||0)<3000)throw new Error('Richiesta annullata.');
           const msg=(err&&err.message)||'errore sconosciuto';
           if((err&&err.code==='budget')||/Accesso AI annullato|Sei offline|Autorizza/.test(msg))throw err;
           failed.push(st.provider+': '+msg);breakdown.push({provider:st.provider,model:st.model,status:'error',stage:stageLabel,error:msg});
